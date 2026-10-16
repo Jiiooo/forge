@@ -1,0 +1,31 @@
+# Transkrip sesi perencanaan (pribadi, tidak ikut repo)
+transkrip-sesi-perencanaan.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+
+# Rahasia & data lokal
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+logs/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Pengaturan lokal Claude Code (launch.json tetap ikut)
+.claude/settings.local.json

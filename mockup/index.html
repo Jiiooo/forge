@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#131722">
+<title>TradeDesk Mockup</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-m="chart">
+<header id="top">
+  <div class="brand" title="TradeDesk — mockup aplikasi trading"><span class="logo">◆</span><span class="lbl">TradeDesk</span></div>
+  <button class="tb symbtn" id="symBtn" title="Cari simbol"><svg viewBox="0 0 20 20" width="16" height="16"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.6"/></svg><b id="symName">XAUUSD</b></button>
+  <div class="vsep"></div>
+  <div class="tfs" id="tfs"></div>
+  <div class="vsep"></div>
+  <div class="dd"><button class="tb" id="ctypeBtn" title="Tipe chart"></button><div class="menu" id="ctypeMenu"></div></div>
+  <button class="tb" id="indBtn" title="Indikator (/)"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 15l4-5 4 3 6-8"/><path d="M14 5h2v2"/></svg><span class="lbl">Indikator</span></button>
+  <button class="tb" id="alertBtn" title="Buat alert harga (Alt+A)"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="11" r="6"/><path d="M10 8v3l2 1M4 4l2-2M16 4l-2-2"/></svg><span class="lbl">Alert</span></button>
+  <button class="tb" id="replayBtn" title="Replay — putar ulang pasar bar demi bar (Shift+→ maju, Spasi play/pause)"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5L3 10l6 5V5zM17 5l-6 5 6 5V5z"/></svg><span class="lbl">Replay</span></button>
+  <div class="dd"><button class="tb" id="layoutBtn" title="Layout multi-chart"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg></button><div class="menu" id="layoutMenu"></div></div>
+  <button class="tb hide-m" id="undoBtn" title="Undo (Ctrl+Z)">↶</button>
+  <button class="tb hide-m" id="redoBtn" title="Redo (Ctrl+Y)">↷</button>
+  <div class="grow"></div>
+  <button class="tb plan-btn" id="planBtn" title="Rencana proyek: arsitektur, API, tahapan, checklist"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="3" width="12" height="15" rx="1.5"/><path d="M7 3V2h6v1M7 8h6M7 11h6M7 14h4"/></svg><span class="lbl">Rencana</span></button>
+  <div class="conn hide-m" title="Status koneksi ke terminal MT5 (di mockup: data simulasi)"><i></i><span>MT5 · simulasi</span></div>
+  <button class="tb" id="themeBtn" title="Tema terang/gelap">◐</button>
+  <div class="dd"><button class="acct" id="acctBtn"><span class="badge demo" id="acctBadge">DEMO</span><span class="lbl" id="acctName">Exness</span><span class="caret">▾</span></button><div class="menu right" id="acctMenu"></div></div>
+</header>
+<div id="realBanner" hidden>⚠ AKUN REAL — setiap order memakai uang sungguhan. (Di mockup ini tetap simulasi.)</div>
+<main id="main">
+  <nav id="toolbar" aria-label="Alat gambar"></nav>
+  <div id="center">
+    <section id="charts" class="l1"></section>
+    <section id="bottom">
+      <div class="btabs" id="btabs">
+        <button data-t="pos" class="on">Posisi <span class="cnt" id="cntPos"></span></button>
+        <button data-t="ord">Order <span class="cnt" id="cntOrd"></span></button>
+        <button data-t="hist">Riwayat</button>
+        <button data-t="alert">Alert <span class="cnt" id="cntAlert"></span></button>
+        <button data-t="jour">Jurnal</button>
+        <div class="grow"></div>
+        <div class="acctsum" id="acctSum"></div>
+        <button class="icon-btn" id="bottomToggle" title="Ciutkan / buka panel">▾</button>
+      </div>
+      <div class="bbody" id="bbody"></div>
+    </section>
+  </div>
+  <aside id="side">
+    <div class="stabs"><button data-s="watch" class="on">Watchlist</button><button data-s="obj">Pohon objek</button></div>
+    <div id="watch" class="spane"></div>
+    <div id="objtree" class="spane" hidden></div>
+    <div id="orderPanel"></div>
+  </aside>
+</main>
+<nav id="mnav">
+  <button data-m="chart" class="on"><span>📈</span>Chart</button>
+  <button data-m="tools"><span>✎</span>Alat</button>
+  <button data-m="watch"><span>☰</span>Watchlist</button>
+  <button data-m="order"><span>⇅</span>Order</button>
+  <button data-m="pos"><span>▤</span>Posisi</button>
+</nav>
+<section id="planView" hidden>
+  <div class="pv-top">
+    <h1>📋 Rencana Proyek TradeDesk</h1>
+    <span class="pill blue">dari perencanaan → eksekusi</span>
+    <div class="grow"></div>
+    <span class="muted" id="pvProgTxt" style="font-size:12px"></span>
+    <div class="pv-prog"><i id="pvProg"></i></div>
+    <button class="btn" id="planClose">Kembali ke mockup ✕</button>
+  </div>
+  <div class="pv-body">
+    <nav class="pv-nav" id="pvNav">
+      <a href="#pv-ringkas">1. Ringkasan &amp; keputusan</a>
+      <a href="#pv-arsitektur">2. Arsitektur</a>
+      <a href="#pv-alur">3. Alur data (teknis)</a>
+      <a href="#pv-stack">4. Teknologi</a>
+      <a href="#pv-folder">5. Struktur folder</a>
+      <a href="#pv-api">6. Kontrak API</a>
+      <a href="#pv-data">7. Model data</a>
+      <a href="#pv-chart">8. Chart, alat gambar &amp; replay</a>
+      <a href="#pv-tahap">9. Tahapan &amp; checklist</a>
+      <a href="#pv-kerja">10. Alur kerja (gstack)</a>
+      <a href="#pv-risiko">11. Risiko &amp; mitigasi</a>
+      <a href="#pv-aturan">12. Aturan keamanan</a>
+    </nav>
+    <div class="pv-main" id="pvMain">
+
+      <section id="pv-ringkas">
+        <h2>1. Ringkasan &amp; keputusan</h2>
+        <p class="lead">Aplikasi trading pribadi berbasis web (PC &amp; HP) untuk analisis chart selengkap TradingView — bahkan lebih — dan trading manual ke akun MT5 (Exness atau broker MT5 lain) lewat jalur resmi.</p>
+        <div class="cards">
+          <div class="card"><b>🎯 Tujuan utama</b><span>Chart + alat gambar lengkap, trading manual, replay, alert — semua dari satu aplikasi.</span></div>
+          <div class="card"><b>🔌 Koneksi broker</b><span>Paket Python resmi <code>MetaTrader5</code> → terminal MT5 yang login di Windows. Bukan klien tiruan.</span></div>
+          <div class="card"><b>📈 Chart</b><span>KLineChart (Apache 2.0). Bisa diganti TradingView Advanced Charts nanti tanpa mengubah backend.</span></div>
+          <div class="card"><b>🖥️ Lokasi jalan</b><span>PC dulu → VPS Windows nanti. Akses HP lewat jaringan rumah / VPN pribadi (Tailscale).</span></div>
+          <div class="card"><b>⏸️ Ditunda</b><span>EA MQL5 &amp; bot Python. Fokus: aplikasi berjalan + alat chart lengkap dulu.</span></div>
+          <div class="card"><b>🧪 Pengujian</b><span>Selalu di akun <b>demo</b>. Tidak ada order ke akun real selama pengembangan.</span></div>
+        </div>
+      </section>
+
+      <section id="pv-arsitektur">
+        <h2>2. Arsitektur</h2>
+        <p class="lead">Empat lapisan. Hanya backend yang berbicara dengan MT5; frontend hanya berbicara dengan backend.</p>
+        <div class="arch">
+          <div class="node mt5"><h4>Terminal MT5</h4><ul><li>Windows PC / VPS</li><li>Login akun (oleh Anda)</li><li>Algo Trading aktif</li><li>1 terminal = 1 akun</li></ul></div>
+          <div class="link"><b>⇄</b>paket Python<br>MetaTrader5</div>
+          <div class="node be"><h4>Backend · FastAPI</h4><ul><li>Konektor broker (MT5)</li><li>Market: candle, tick, simbol</li><li>Trading: order, posisi, pengaman risiko</li><li>Alert (dicek di server)</li><li>Storage: SQLite → PostgreSQL</li></ul></div>
+          <div class="link"><b>⇄</b>REST +<br>WebSocket</div>
+          <div class="node fe"><h4>Frontend · React + TS</h4><ul><li>KLineChart + overlay kustom</li><li>Toolbar alat + submenu</li><li>Panel order, posisi, jurnal</li><li>Replay (di sisi klien)</li><li>Layout PC &amp; HP (PWA)</li></ul></div>
+          <div class="link"><b>⇄</b>HTTPS lewat<br>LAN / Tailscale</div>
+          <div class="node cl"><h4>Perangkat</h4><ul><li>Browser PC</li><li>Browser HP / PWA</li><li>Notifikasi alert</li></ul></div>
+        </div>
+        <p>Lapisan <b>konektor</b> memakai antarmuka yang sama untuk semua broker (<code>get_symbols</code>, <code>get_candles</code>, <code>poll_ticks</code>, <code>place_order</code>, <code>modify</code>, <code>close</code>, <code>positions</code>, <code>account</code>). MT5 dibuat pertama; MT4 (perlu jembatan EA + socket) dan cTrader/API broker lain bisa ditambah tanpa mengubah frontend.</p>
+      </section>
+
+      <section id="pv-alur">
+        <h2>3. Alur data (teknis)</h2>
+        <h3>a. Chart realtime</h3>
+        <ol class="flow">
+          <li>Frontend membuka chart → <code>GET /api/candles?symbol=XAUUSD&amp;tf=M15&amp;limit=1000</code> → backend memanggil <code>mt5.copy_rates_from_pos()</code>.</li>
+          <li>Frontend mengirim <code>{"type":"subscribe","symbol":"XAUUSD","tf":"M15"}</code> lewat WebSocket <code>/ws</code>.</li>
+          <li>Satu <b>worker MT5</b> di backend (paket MetaTrader5 tidak aman dipanggil dari banyak thread) mem-polling <code>mt5.symbol_info_tick()</code> tiap 100–250 ms untuk simbol yang di-subscribe.</li>
+          <li>Jika tick berubah → backend memperbarui candle berjalan per timeframe dan mengirim <code>{"type":"tick",...}</code> + <code>{"type":"bar",...}</code>.</li>
+          <li>Frontend memanggil <code>chart.updateData(bar)</code> di KLineChart; saat bar baru dimulai, bar sebelumnya dianggap final.</li>
+          <li>Scroll ke kiri (data lama) → <code>GET /api/candles?...&amp;to=&lt;waktu bar pertama&gt;</code> (lazy-load riwayat).</li>
+        </ol>
+        <h3>b. Order</h3>
+        <ol class="flow">
+          <li>Klik BUY/SELL (panel, klik kanan, atau alat Long/Short → “Kirim ke order”).</li>
+          <li>Dialog konfirmasi (selalu muncul di akun REAL).</li>
+          <li><code>POST /api/orders</code> → <b>pengaman risiko</b> di backend: batas lot, batas jumlah posisi, SL/TP valid, mode akun (demo/real), free margin.</li>
+          <li>Backend memanggil <code>mt5.order_check()</code> lalu <code>mt5.order_send()</code>; <code>retcode</code> diterjemahkan ke pesan yang jelas.</li>
+          <li>Hasil dicatat di jurnal; event <code>{"type":"positions"}</code> dikirim lewat WebSocket → tabel posisi &amp; garis di chart diperbarui.</li>
+          <li>Geser garis SL/TP di chart → <code>PATCH /api/positions/{ticket}</code> → <code>TRADE_ACTION_SLTP</code>.</li>
+        </ol>
+        <h3>c. Penyimpanan gambar chart</h3>
+        <ol class="flow">
+          <li>Setiap gambar = JSON <code>{tool, points:[{t, p}], style, text, locked, hidden}</code>; titik memakai <b>waktu + harga</b> (bukan indeks bar) supaya tetap pas saat timeframe berganti.</li>
+          <li>Disimpan per <b>akun + simbol + timeframe</b> (atau per simbol saja saat sinkron antar-TF aktif) lewat <code>PUT /api/drawings</code> (debounce ±500 ms).</li>
+        </ol>
+      </section>
+
+      <section id="pv-stack">
+        <h2>4. Teknologi</h2>
+        <table>
+          <tr><th>Bagian</th><th>Pilihan</th><th>Catatan</th></tr>
+          <tr><td>Backend</td><td>Python, FastAPI, Uvicorn, WebSocket, <code>MetaTrader5</code>, Pydantic</td><td>Cek dulu wheel <code>MetaTrader5</code> untuk Python 3.14; bila belum ada, venv proyek memakai Python 3.13.</td></tr>
+          <tr><td>Database</td><td>SQLite (SQLAlchemy + Alembic)</td><td>Naik ke PostgreSQL saat di VPS bila perlu.</td></tr>
+          <tr><td>Frontend</td><td>React, TypeScript, Vite, KLineChart, Zustand (state)</td><td>CSS variabel untuk tema gelap/terang seperti mockup.</td></tr>
+          <tr><td>Indikator</td><td>Bawaan KLineChart (MA, EMA, BOLL, MACD, RSI, KDJ, SAR, CCI, OBV, VOL, …) + indikator kustom</td><td>Backend memakai <code>pandas</code> nanti untuk bot/backtest.</td></tr>
+          <tr><td>Tes</td><td>pytest (backend, konektor di-mock), Vitest (frontend), Playwright (alur UI)</td><td>Konektor palsu (<code>FakeConnector</code>) agar tes jalan tanpa MT5.</td></tr>
+          <tr><td>HP</td><td>PWA (manifest + service worker)</td><td>Bisa “Add to Home Screen”.</td></tr>
+          <tr><td>Akses jarak jauh</td><td>Tailscale</td><td>Tidak membuka port ke internet.</td></tr>
+          <tr><td>Versi kode</td><td>Git + repo GitHub privat</td><td>Dibutuhkan juga oleh alur gstack (<code>/ship</code>, <code>/review</code>).</td></tr>
+        </table>
+      </section>
+
+      <section id="pv-folder">
+        <h2>5. Struktur folder</h2>
+<pre>trading-app/
+├── CLAUDE.md                 # ringkasan proyek untuk sesi Claude Code
+├── mockup/                   # mockup interaktif ini (acuan tampilan)
+├── backend/
+│   ├── app/
+│   │   ├── main.py           # FastAPI app, router, startup MT5 worker
+│   │   ├── config.py         # pengaturan (.env), mode demo/real, batas risiko
+│   │   ├── connectors/       # base.py (antarmuka), mt5.py, fake.py (untuk tes)
+│   │   ├── market/           # simbol, candle, agregasi tick → bar
+│   │   ├── trading/          # order, posisi, riwayat, risk_guard.py
+│   │   ├── alerts/           # pengecekan alert di server
+│   │   ├── storage/          # model SQLAlchemy, repo, migrasi Alembic
+│   │   └── api/              # rest/*.py, ws.py
+│   └── tests/
+├── frontend/
+│   ├── src/
+│   │   ├── chart/            # wrapper KLineChart, overlays/ (alat kustom), indicators/
+│   │   ├── toolbar/          # toolbar kiri + submenu flyout + favorit
+│   │   ├── trading/          # panel order, tabel posisi/order/riwayat
+│   │   ├── replay/           # ReplayController, bar replay, replay trading
+│   │   ├── layout/           # topbar, side panel, bottom panel, layout HP
+│   │   ├── api/              # klien REST + WebSocket
+│   │   └── store/            # state (Zustand)
+│   └── tests/
+└── docs/                     # catatan setup, cara pakai, keputusan arsitektur</pre>
+      </section>
+
+      <section id="pv-api">
+        <h2>6. Kontrak API</h2>
+        <h3>REST</h3>
+        <table>
+          <tr><th>Metode</th><th>Endpoint</th><th>Fungsi</th><th>MT5</th></tr>
+          <tr><td>GET</td><td><code>/api/status</code></td><td>Status koneksi terminal, versi, akun aktif</td><td><code>terminal_info</code></td></tr>
+          <tr><td>GET</td><td><code>/api/account</code></td><td>Balance, equity, margin, leverage, demo/real</td><td><code>account_info</code></td></tr>
+          <tr><td>GET</td><td><code>/api/symbols</code></td><td>Daftar simbol + digit, pip, contract size</td><td><code>symbols_get</code></td></tr>
+          <tr><td>GET</td><td><code>/api/candles?symbol&amp;tf&amp;limit&amp;to</code></td><td>Candle riwayat (juga untuk replay)</td><td><code>copy_rates_from_pos / copy_rates_range</code></td></tr>
+          <tr><td>GET</td><td><code>/api/positions</code> · <code>/api/orders</code></td><td>Posisi terbuka · pending order</td><td><code>positions_get / orders_get</code></td></tr>
+          <tr><td>POST</td><td><code>/api/orders</code></td><td>Market / limit / stop, lot, SL, TP</td><td><code>order_check + order_send</code></td></tr>
+          <tr><td>PATCH</td><td><code>/api/positions/{ticket}</code></td><td>Ubah SL/TP</td><td><code>TRADE_ACTION_SLTP</code></td></tr>
+          <tr><td>DELETE</td><td><code>/api/positions/{ticket}?volume=</code></td><td>Tutup penuh / sebagian</td><td><code>order_send</code> (lawan arah)</td></tr>
+          <tr><td>PATCH/DELETE</td><td><code>/api/orders/{ticket}</code></td><td>Ubah / batalkan pending order</td><td><code>TRADE_ACTION_MODIFY / REMOVE</code></td></tr>
+          <tr><td>GET</td><td><code>/api/history?from&amp;to</code></td><td>Riwayat deal</td><td><code>history_deals_get</code></td></tr>
+          <tr><td>GET/PUT</td><td><code>/api/drawings?account&amp;symbol&amp;tf</code></td><td>Gambar chart</td><td>—</td></tr>
+          <tr><td>GET/PUT</td><td><code>/api/layouts</code> · <code>/api/settings</code></td><td>Layout multi-chart, indikator, favorit, template</td><td>—</td></tr>
+          <tr><td>CRUD</td><td><code>/api/alerts</code></td><td>Alert harga</td><td>—</td></tr>
+          <tr><td>GET</td><td><code>/api/journal</code></td><td>Log order, perubahan, alert, sesi replay</td><td>—</td></tr>
+        </table>
+        <h3>WebSocket <code>/ws</code></h3>
+<pre>klien → server  {"type":"subscribe",   "symbol":"XAUUSD", "tf":"M15"}
+klien → server  {"type":"unsubscribe", "symbol":"XAUUSD", "tf":"M15"}
+server → klien  {"type":"tick",  "symbol":"XAUUSD", "bid":4180.7, "ask":4180.86, "time":1760600000123}
+server → klien  {"type":"bar",   "symbol":"XAUUSD", "tf":"M15", "t":1760599800000, "o":..., "h":..., "l":..., "c":..., "v":...}
+server → klien  {"type":"positions" | "orders" | "account", "data":[...]}
+server → klien  {"type":"alert", "id":"...", "symbol":"XAUUSD", "price":4170.0}
+server → klien  {"type":"status", "mt5":"connected" | "disconnected"}</pre>
+      </section>
+
+      <section id="pv-data">
+        <h2>7. Model data</h2>
+        <table>
+          <tr><th>Tabel</th><th>Kolom utama</th></tr>
+          <tr><td><code>accounts</code></td><td>id, broker, login, server, type (demo/real), terminal_path, leverage — <b>tanpa password</b></td></tr>
+          <tr><td><code>drawings</code></td><td>id, account_id, symbol, timeframe ('*' bila sinkron), tool, points (JSON), style (JSON), text, locked, hidden, z_order, updated_at</td></tr>
+          <tr><td><code>layouts</code></td><td>id, name, grid (1/2/3/4), charts (JSON: simbol, TF, tipe chart, indikator + parameter)</td></tr>
+          <tr><td><code>settings</code></td><td>key, value (JSON): favorit alat, template gaya, tema, risiko %, konfirmasi order</td></tr>
+          <tr><td><code>alerts</code></td><td>id, account_id, symbol, condition, price, message, status, created_at, fired_at</td></tr>
+          <tr><td><code>journal</code></td><td>id, time, kind (order/modify/close/alert/replay/system), payload (JSON)</td></tr>
+          <tr><td><code>replay_sessions</code></td><td>id, symbol, timeframe, start_time, trades (JSON), result</td></tr>
+        </table>
+      </section>
+
+      <section id="pv-chart">
+        <h2>8. Chart, alat gambar &amp; replay</h2>
+        <h3>Alat gambar → KLineChart</h3>
+        <p>KLineChart punya overlay bawaan (mis. garis horizontal/vertikal, ray, segment, straight line, price line, parallel line, price channel, fibonacci line, anotasi &amp; tag). Sisanya dibuat sebagai <b>overlay kustom</b> (<code>registerOverlay</code>) memakai logika render yang sama seperti di mockup (<code>mockup/tools.js</code>).</p>
+        <table>
+          <tr><th>Grup</th><th>Isi</th><th>Sumber</th></tr>
+          <tr><td>Lines</td><td>Trend line, ray, info line, extended, trend angle, horizontal line/ray, vertical, cross line</td><td><span class="pill ok">sebagian bawaan</span> + kustom</td></tr>
+          <tr><td>Channels &amp; Pitchforks</td><td>Parallel, regression, flat top/bottom, disjoint · 4 jenis pitchfork</td><td><span class="pill warn">kustom</span></td></tr>
+          <tr><td>Fibonacci &amp; Gann</td><td>Retracement, extension, channel, time zone, fan, circles, spiral, arcs, wedge · Gann box/square/fan</td><td><span class="pill ok">retracement bawaan</span> + kustom</td></tr>
+          <tr><td>Patterns &amp; Elliott &amp; Cycles</td><td>XABCD, Cypher, H&amp;S, ABCD, triangle, three drives · 5 Elliott wave · cyclic, time cycles, sine</td><td><span class="pill warn">kustom</span></td></tr>
+          <tr><td>Projection &amp; Measure</td><td>Long/Short position (R:R + lot dari % risiko), forecast, bars pattern, ghost feed, anchored VWAP, volume profile, price/date range</td><td><span class="pill warn">kustom</span></td></tr>
+          <tr><td>Shapes, Text, Icons</td><td>Brush, highlighter, panah, rectangle, ellipse, path, polyline, arc, curve · text, note, callout, price label, signpost, flag, table · emoji</td><td><span class="pill warn">kustom</span></td></tr>
+          <tr><td>Utilitas</td><td>Ruler, zoom, magnet weak/strong, stay in drawing mode, lock, hide, remove, undo/redo</td><td>logika aplikasi</td></tr>
+          <tr><td>Lebih dari TradingView</td><td>Kirim alat Long/Short ke panel order, garis SL/TP tersambung ke MT5, sinkron gambar antar-TF, template gaya, pohon objek, bar favorit</td><td>logika aplikasi</td></tr>
+        </table>
+        <h3>Replay (seperti TradingView Bar Replay)</h3>
+        <ol class="flow">
+          <li>Tombol <b>Replay</b> → mode “pilih bar” (garis biru + area kanan diredupkan) atau lompat ke tanggal.</li>
+          <li>Frontend mengambil riwayat cukup panjang (<code>/api/candles?to=…</code>) lalu memotong data di bar terpilih.</li>
+          <li><b>ReplayController</b> menambah 1 bar tiap interval (0,5–10 bar/detik) lewat <code>chart.updateData</code>; ada maju/mundur 1 bar, play/pause, kembali ke realtime.</li>
+          <li>Indikator dan gambar ikut dihitung ulang dari data yang terlihat saja (tanpa “bocoran” bar masa depan).</li>
+          <li><b>Replay trading</b> = simulasi lokal (BUY/SELL/Flat, P/L, win rate). <b>Tidak pernah</b> dikirim ke MT5. Hasil sesi dicatat di jurnal (<code>replay_sessions</code>).</li>
+          <li>Tahap lanjut: replay dari data M1 untuk pergerakan di dalam bar (intrabar) yang lebih realistis.</li>
+        </ol>
+      </section>
+
+      <section id="pv-tahap">
+        <h2>9. Tahapan &amp; checklist</h2>
+        <p class="lead">Urutan pengerjaan. Setiap tahap selesai dengan uji coba + demo ke Anda sebelum lanjut. Centang tersimpan di browser ini.</p>
+
+        <details class="phase" open data-ph="0"><summary><span class="ph-n">0</span><span class="ph-t"><b>Persiapan</b><span>Lingkungan kerja &amp; fondasi repo</span></span><span class="ph-p"></span></summary><div class="ph-body">
+          <ul class="tasks">
+            <li data-k="0a">Akun demo Exness MT5 login di terminal, Algo Trading aktif</li>
+            <li data-k="0b">Cek wheel <code>MetaTrader5</code> untuk Python 3.14 (fallback 3.13), buat venv backend</li>
+            <li data-k="0c">Pasang Node.js LTS, buat proyek Vite React-TS</li>
+            <li data-k="0d"><code>git init</code>, <code>.gitignore</code> (venv, node_modules, .env, *.db), repo GitHub privat</li>
+            <li data-k="0e">Skrip uji koneksi: <code>mt5.initialize()</code> → cetak <code>account_info()</code> &amp; 5 candle XAUUSD</li>
+            <li data-k="0f">(Opsional) Pasang gstack, jalankan <code>/office-hours</code> untuk dokumen desain awal</li>
+          </ul>
+          <div class="dod"><b>Selesai bila:</b> skrip uji menampilkan data akun demo dan candle; repo berisi kerangka backend + frontend yang bisa dijalankan.</div>
+        </div></details>
+
+        <details class="phase" data-ph="1"><summary><span class="ph-n">1</span><span class="ph-t"><b>Fondasi &amp; chart live (MVP)</b><span>Backend tersambung MT5, chart realtime di browser PC &amp; HP</span></span><span class="ph-p"></span></summary><div class="ph-body">
+          <ul class="tasks">
+            <li data-k="1a">Antarmuka konektor + <code>MT5Connector</code> + <code>FakeConnector</code> (untuk tes)</li>
+            <li data-k="1b">Worker MT5 tunggal (antrean perintah) + reconnect otomatis bila terminal tertutup</li>
+            <li data-k="1c"><code>/api/status</code>, <code>/api/symbols</code>, <code>/api/candles</code> (+ lazy-load riwayat)</li>
+            <li data-k="1d">WebSocket <code>/ws</code>: subscribe, polling tick, agregasi tick → bar per TF</li>
+            <li data-k="1e">Kerangka UI sesuai mockup: topbar, toolbar (kosong), watchlist, panel bawah, tema</li>
+            <li data-k="1f">Integrasi KLineChart: candle, ganti simbol &amp; TF (M1–MN), tipe chart, crosshair, zoom/pan</li>
+            <li data-k="1g">Indikator dasar (VOL, MA, EMA, BOLL, RSI, MACD) + dialog indikator + pengaturan</li>
+            <li data-k="1h">Watchlist live + status koneksi MT5 di header</li>
+            <li data-k="1i">Uji dari HP lewat jaringan rumah</li>
+          </ul>
+          <div class="dod"><b>Selesai bila:</b> chart XAUUSD demo bergerak realtime, ganti TF &lt; 1 detik, tidak ada error saat terminal ditutup lalu dibuka lagi, tampil baik di HP.</div>
+        </div></details>
+
+        <details class="phase" data-ph="2"><summary><span class="ph-n">2</span><span class="ph-t"><b>Trading manual</b><span>Order, posisi, SL/TP di chart, pengaman risiko</span></span><span class="ph-p"></span></summary><div class="ph-body">
+          <ul class="tasks">
+            <li data-k="2a"><code>/api/account</code>, <code>/api/positions</code>, <code>/api/orders</code>, <code>/api/history</code></li>
+            <li data-k="2b"><code>risk_guard</code>: batas lot, jumlah posisi, validasi SL/TP, free margin, demo/real</li>
+            <li data-k="2c"><code>POST /api/orders</code> (market/limit/stop) + terjemahan <code>retcode</code> + tes unit</li>
+            <li data-k="2d">Panel order: lot, SL/TP, hitung lot dari risiko %, info margin &amp; nilai pip, konfirmasi</li>
+            <li data-k="2e">Garis entry/SL/TP/pending di chart; geser = modify; ✕ = tutup/batal</li>
+            <li data-k="2f">Tutup penuh/sebagian, tutup semua; klik kanan → order cepat</li>
+            <li data-k="2g">Tabel posisi/order/riwayat + ringkasan akun + jurnal</li>
+            <li data-k="2h">Penanda besar akun REAL + konfirmasi wajib</li>
+          </ul>
+          <div class="dod"><b>Selesai bila:</b> di akun demo bisa buka, ubah SL/TP (dari panel &amp; dengan menggeser garis), tutup sebagian/penuh; semua tercatat di jurnal; tes unit risk_guard lulus.</div>
+        </div></details>
+
+        <details class="phase" data-ph="3"><summary><span class="ph-n">3</span><span class="ph-t"><b>Alat gambar lengkap</b><span>Toolbar + submenu, ±80 alat, penyimpanan</span></span><span class="ph-p"></span></summary><div class="ph-body">
+          <ul class="tasks">
+            <li data-k="3a">Toolbar kiri + flyout submenu + favorit ★ + shortcut keyboard</li>
+            <li data-k="3b">Simpan/muat gambar per akun-simbol-TF (<code>/api/drawings</code>), undo/redo</li>
+            <li data-k="3c">Batch 1: Lines + Fibonacci retracement/extension + Text + Ruler + Zoom</li>
+            <li data-k="3d">Batch 2: Shapes &amp; Brushes + Long/Short position (+ “Kirim ke order”)</li>
+            <li data-k="3e">Batch 3: Channels + Pitchforks + Fib lainnya + Gann</li>
+            <li data-k="3f">Batch 4: Patterns + Elliott + Cycles + Projection &amp; Volume-based</li>
+            <li data-k="3g">Bar properti, dialog pengaturan, template gaya, pohon objek</li>
+            <li data-k="3h">Magnet, stay in drawing mode, lock, hide, remove, sinkron antar-TF</li>
+            <li data-k="3i">Multi-chart layout (1/2/3/4)</li>
+          </ul>
+          <div class="dod"><b>Selesai bila:</b> setiap alat di mockup tersedia dan bisa dibuat, dipindah, diubah, dihapus; gambar tetap ada setelah reload &amp; ganti TF.</div>
+        </div></details>
+
+        <details class="phase" data-ph="4"><summary><span class="ph-n">4</span><span class="ph-t"><b>Replay &amp; alert</b><span>Bar replay + replay trading, alert harga</span></span><span class="ph-p"></span></summary><div class="ph-body">
+          <ul class="tasks">
+            <li data-k="4a">ReplayController: pilih bar / tanggal, play/pause, maju/mundur, kecepatan</li>
+            <li data-k="4b">Replay trading lokal (BUY/SELL/Flat, P/L, win rate) + simpan sesi</li>
+            <li data-k="4c">Alert CRUD, pengecekan di backend (tetap jalan saat browser tertutup)</li>
+            <li data-k="4d">Garis alert di chart (bisa digeser) + notifikasi browser</li>
+          </ul>
+          <div class="dod"><b>Selesai bila:</b> replay berjalan tanpa melihat bar masa depan; hasil replay tercatat; alert terpicu &amp; muncul notifikasi.</div>
+        </div></details>
+
+        <details class="phase" data-ph="5"><summary><span class="ph-n">5</span><span class="ph-t"><b>HP, keamanan &amp; VPS</b><span>PWA, login aplikasi, akses jarak jauh, pindah ke VPS</span></span><span class="ph-p"></span></summary><div class="ph-body">
+          <ul class="tasks">
+            <li data-k="5a">Layout HP final + PWA (ikon, offline shell, notifikasi push)</li>
+            <li data-k="5b">Login aplikasi (password app di-hash) + token sesi; backend hanya listen di LAN/Tailscale</li>
+            <li data-k="5c">Audit keamanan (<code>/cso</code> bila memakai gstack)</li>
+            <li data-k="5d">VPS Windows: terminal MT5 + backend jalan otomatis saat boot (Task Scheduler/NSSM)</li>
+            <li data-k="5e">Backup database terjadwal + log rotasi</li>
+            <li data-k="5f">Multi-akun / multi-terminal</li>
+          </ul>
+          <div class="dod"><b>Selesai bila:</b> aplikasi bisa dibuka dari HP di luar rumah lewat Tailscale, berjalan 24/7 di VPS, dan pulih sendiri setelah VPS restart.</div>
+        </div></details>
+
+        <details class="phase later" data-ph="6"><summary><span class="ph-n">6</span><span class="ph-t"><b>(Ditunda) EA &amp; bot</b><span>Dikerjakan setelah tahap 0–5 stabil</span></span><span class="ph-p"></span></summary><div class="ph-body">
+          <ul class="tasks">
+            <li data-k="6a">Pengelola EA MQL5 (.ex5/.mq5): salin ke <code>MQL5\Experts</code>, pasang via konfigurasi terminal, pantau magic number</li>
+            <li data-k="6b">Mesin bot Python (<code>on_bar</code>/<code>on_tick</code>) + backtest + mode paper</li>
+            <li data-k="6c">Pengaman bot: batas rugi harian, batas posisi, kill switch global, log keputusan</li>
+          </ul>
+          <div class="dod"><b>Selesai bila:</b> bot berjalan di demo dengan semua pengaman aktif dan dapat dihentikan seketika.</div>
+        </div></details>
+      </section>
+
+      <section id="pv-kerja">
+        <h2>10. Alur kerja per fitur (dengan gstack)</h2>
+        <p class="lead"><a href="https://github.com/garrytan/gstack" target="_blank" rel="noopener" style="color:var(--accent)">gstack</a> adalah kumpulan slash command untuk Claude Code (MIT) yang memberi “peran” perencana, reviewer, QA, dan rilis. Cocok untuk membuat proyek ini terstruktur; urutan di bawah dipakai untuk setiap tahap.</p>
+        <div class="gs"><code>/office-hours</code><span class="ar">→</span><code>/plan-ceo-review</code><span class="ar">→</span><code>/plan-eng-review</code><span class="ar">→</span><code>/plan-design-review</code><span class="ar">→</span><code>implementasi</code><span class="ar">→</span><code>/review</code><span class="ar">→</span><code>/qa</code><span class="ar">→</span><code>/ship</code><span class="ar">→</span><code>/document-release</code></div>
+        <table>
+          <tr><th>Langkah</th><th>Perintah</th><th>Hasil untuk proyek ini</th></tr>
+          <tr><td>Sekali di awal</td><td><code>/office-hours</code></td><td>Dokumen desain dari rencana ini (tujuan, batasan, cakupan MVP)</td></tr>
+          <tr><td>Sebelum tiap tahap</td><td><code>/plan-ceo-review</code>, <code>/plan-eng-review</code></td><td>Cakupan dikunci; arsitektur, alur data, kasus tepi, dan rencana tes ditetapkan</td></tr>
+          <tr><td>Untuk tahap UI (1, 3, 5)</td><td><code>/plan-design-review</code></td><td>Tampilan dibandingkan dengan mockup ini</td></tr>
+          <tr><td>Setelah kode jadi</td><td><code>/review</code>, <code>/qa</code></td><td>Bug dicari, alur UI dites di browser, tes regresi ditulis</td></tr>
+          <tr><td>Menyimpan pekerjaan</td><td><code>/ship</code></td><td>Tes dijalankan, commit + PR ke repo GitHub privat</td></tr>
+          <tr><td>Saat menyentuh order/akun</td><td><code>/careful</code> atau <code>/guard</code></td><td>Peringatan sebelum perintah berbahaya; edit dibatasi ke folder tertentu</td></tr>
+          <tr><td>Sebelum VPS</td><td><code>/cso</code></td><td>Audit keamanan</td></tr>
+          <tr><td>Mingguan</td><td><code>/retro</code></td><td>Evaluasi progres</td></tr>
+        </table>
+        <h3>Yang perlu diketahui sebelum memasang</h3>
+        <ul>
+          <li>Butuh <b>Git</b>, <b>Bun</b>, dan (di Windows) <b>Node.js</b>. Dipasang ke <code>~/.claude/skills/gstack</code> lewat <code>git clone</code> + <code>./setup</code>.</li>
+          <li><code>./setup</code> mengunduh Chromium untuk browser bawaannya dan menambahkan <i>Stop hook</i> ke <code>~/.claude/settings.json</code> (bisa dimatikan dengan <code>--no-timeline-stop-hook</code>).</li>
+          <li><b>Review dari pihak luar aktif secara bawaan</b> — potongan kode dikirim ke Codex/OpenAI memakai login Anda. Untuk proyek trading pribadi sebaiknya dimatikan: <code>gstack-config set codex_reviews disabled</code>.</li>
+          <li><code>/ship</code> dan <code>/review</code> mengasumsikan repo Git (+ GitHub untuk PR) — karena itu <code>git init</code> masuk Tahap 0.</li>
+          <li>Tidak wajib: tanpa gstack, alur yang sama tetap bisa dijalankan (rencana → implementasi → review → tes → commit) dengan Claude Code biasa.</li>
+        </ul>
+      </section>
+
+      <section id="pv-risiko">
+        <h2>11. Risiko &amp; mitigasi</h2>
+        <table>
+          <tr><th>Risiko</th><th>Dampak</th><th>Mitigasi</th></tr>
+          <tr><td>Paket <code>MetaTrader5</code> belum mendukung Python 3.14</td><td>Backend tidak bisa tersambung</td><td>Cek di Tahap 0; venv Python 3.13 bila perlu</td></tr>
+          <tr><td>Terminal MT5 tertutup / putus</td><td>Data &amp; order berhenti</td><td>Worker reconnect otomatis, status di header, order ditolak saat terputus</td></tr>
+          <tr><td>Paket MT5 tidak thread-safe</td><td>Error acak</td><td>Semua panggilan MT5 lewat satu worker + antrean</td></tr>
+          <tr><td>Order salah kirim (lot/akun)</td><td>Kerugian uang</td><td>risk_guard, konfirmasi, penanda REAL, batas lot, uji hanya di demo</td></tr>
+          <tr><td>Alat gambar kustom lambat dengan banyak objek</td><td>Chart patah-patah</td><td>Render hanya objek terlihat, uji dengan ratusan gambar</td></tr>
+          <tr><td>Akses dari luar rumah</td><td>Aplikasi bisa diserang</td><td>Tailscale, tanpa port terbuka, login aplikasi</td></tr>
+          <tr><td>PC mati / tidur</td><td>Alert &amp; data berhenti</td><td>Pindah ke VPS di Tahap 5</td></tr>
+          <tr><td>Lingkup melebar</td><td>Proyek tidak selesai</td><td>Kerjakan per tahap, DoD jelas, EA/bot ditunda</td></tr>
+        </table>
+      </section>
+
+      <section id="pv-aturan">
+        <h2>12. Aturan keamanan (wajib)</h2>
+        <ul>
+          <li>Semua pengujian di akun <b>demo</b>; tidak ada order ke akun real selama pengembangan.</li>
+          <li>Password akun broker <b>tidak pernah</b> disimpan di kode, file, atau database — login dilakukan di terminal MT5.</li>
+          <li>Hanya jalur resmi (terminal MT5 + paket <code>MetaTrader5</code>); tidak ada klien tiruan ke server broker.</li>
+          <li>Replay trading dan mockup = simulasi, tidak pernah tersambung ke akun.</li>
+          <li>Setiap tahap selesai dengan uji coba dan demo sebelum lanjut.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+<div id="sheetShade"></div>
+<div id="flyout" hidden></div>
+<div id="ctx" hidden></div>
+<div id="propbar" hidden></div>
+<div id="favbar" hidden></div>
+<div id="modalWrap" hidden><div id="modal"></div></div>
+<div id="toasts"></div>
+<textarea id="textEd" hidden placeholder="Ketik teks… (Enter = simpan, Shift+Enter = baris baru)"></textarea>
+<script src="tools.js"></script>
+<script src="chart.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
