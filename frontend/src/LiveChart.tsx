@@ -82,7 +82,11 @@ export function LiveChart({ accountId, health }: { accountId: string; health: He
         </div>
       </div>
       {error && <div className="error">{error}</div>}
-      {ready ? <div ref={el} className="chart" /> : <div className="chart placeholder">Menunggu akun terhubung…</div>}
+      {/* Elemen chart selalu ada: kalau diganti placeholder, dispose() KLineChart gagal (removeChild). */}
+      <div className="chart-wrap">
+        <div ref={el} className="chart" />
+        {!ready && <div className="placeholder">Menunggu akun terhubung…</div>}
+      </div>
     </div>
   )
 }

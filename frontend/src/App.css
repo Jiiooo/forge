@@ -16,8 +16,9 @@ header { padding: 10px 14px; background: #1e222d; border-bottom: 1px solid #2a2e
 .tfs { display: flex; gap: 2px; flex-wrap: wrap; }
 .tfs button { background: none; color: #d1d4dc; border: 0; border-radius: 4px; padding: 4px 7px; cursor: pointer; font-weight: 600; }
 .tfs button.on { background: #2a2e39; color: #2962ff; }
+.chart-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
 .chart { flex: 1; min-height: 0; }
-.placeholder { display: flex; align-items: center; justify-content: center; color: #787b86; }
+.placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #787b86; background: #1e222d; }
 .error { color: #f23645; padding: 6px 10px; }
 .error.big { margin: 12px; padding: 12px; background: rgba(242,54,69,.12); border-radius: 6px; }
 @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
