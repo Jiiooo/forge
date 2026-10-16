@@ -52,7 +52,7 @@ docs/designs/  dokumen desain + laporan review
 2. Build frontend: `cd frontend && npm run build` (backend menyajikan `frontend/dist`).
 3. Jalankan: `cd backend && .venv\Scripts\python -m tradedesk.api` → buka http://127.0.0.1:8000 (satu origin; API di `/api/*`, WS di `/api/ws`).
 4. Dev frontend: `npm run dev` di 5173, proxy `/api` ke 8000.
-5. Dari HP: hanya lewat Tailscale (`TRADEDESK_HOST=<ip-tailscale>`, `TRADEDESK_ALLOW_REMOTE=1`, opsional `TRADEDESK_PUBLIC_ORIGINS=http://<nama-magicdns>:8000`). IP LAN dan 0.0.0.0 ditolak.
+5. Dari HP: `powershell -ExecutionPolicy Bypass -File backend\run-tailscale.ps1` (Tailscale PC `jiiooo-1`, aturan firewall "TradeDesk (Tailscale)" port 8000 hanya dari 100.64.0.0/10 sudah dibuat). Hanya lewat Tailscale (`TRADEDESK_HOST=<ip-tailscale>`, `TRADEDESK_ALLOW_REMOTE=1`, opsional `TRADEDESK_PUBLIC_ORIGINS=http://<nama-magicdns>:8000`). IP LAN dan 0.0.0.0 ditolak.
 
 ## Testing
 - Backend: `backend/.venv/Scripts/python -m pytest -q` (dari folder `backend/`). Tes memakai `tests/fake_mt5.py`, tidak butuh terminal MT5.

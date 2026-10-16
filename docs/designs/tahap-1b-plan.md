@@ -345,7 +345,7 @@ Synthesized from this review's findings. Each task derives from a specific findi
   - Surfaced by: rencana:63-92
   - Files: frontend/src/components/*.tsx + tes Vitest
   - Verify: `npm test`; buka di browser PC dan lebar 375 px
-- [ ] **T8 (P1, human: ~1h)** — manual — Pasang Tailscale di PC dan HP; uji login + chart + watchlist dari HP
+- [x] **T8 (P1, human: ~1h)** — manual — Pasang Tailscale di PC dan HP; uji login + chart + watchlist dari HP
   - Surfaced by: R1 (D3); Section 3 [→E2E]
   - Files: —
   - Verify: dari HP: login, chart live, watchlist berkedip, logout
