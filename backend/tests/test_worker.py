@@ -96,6 +96,22 @@ def test_tick_none_goes_degraded_then_recovers():
     assert core.state == State.HEALTHY
 
 
+def test_zero_tick_after_select_is_not_emitted():
+    """Tick nol (bid 0, time 0) sesaat setelah symbol_select bukan harga: tidak dikirim, tidak memicu offset."""
+    core, fake, events, _ = make()
+    core.start()
+    core.handle(Subscribe("XAUUSD"))
+    fake.tick_zero = True
+    core.poll()
+    core.poll()
+    assert not [e for e in events if isinstance(e, Tick)]
+    assert core.offset_known is False
+    fake.tick_zero = False
+    core.poll()
+    ticks = [e for e in events if isinstance(e, Tick)]
+    assert len(ticks) == 1 and ticks[0].bid > 0
+
+
 def test_symbols_and_candles_replies():
     core, fake, events, _ = make()
     core.start()

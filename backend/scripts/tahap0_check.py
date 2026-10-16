@@ -34,13 +34,20 @@ def check(spec: AccountSpec, out) -> None:
     state = core.start()
     result = {"id": spec.id, "state": state.value, "detail": core.detail, "trade_mode": core.trade_mode, "tick": None}
     if state == State.HEALTHY:
+        import time
+
         for sym in ("XAUUSD", "XAUUSDm", "EURUSD", "EURUSDm"):
             core.handle(Subscribe(sym))
-            if sym in core.tick_symbols:
+            if sym not in core.tick_symbols:
+                continue
+            for _ in range(20):  # kuotasi pertama bisa butuh beberapa detik setelah symbol_select
                 t = gw.symbol_info_tick(sym)
-                if t is not None:
-                    result["tick"] = f"{sym} bid={t.bid} ask={t.ask} server_time={t.time}"
+                if t is not None and t.bid > 0 and t.time > 0:
+                    result["tick"] = f"{sym} bid={t.bid} ask={t.ask} offset_server={round((t.time - time.time()) / 1800) * 0.5:+.1f} jam"
                     break
+                time.sleep(0.5)
+            if result["tick"]:
+                break
     gw.shutdown()
     out.put(result)
 
@@ -66,9 +73,10 @@ def main() -> int:
     print("== Pemeriksaan per akun (proses terpisah) ==")
     for spec in specs:
         r = run(spec)
-        good = r["state"] == "HEALTHY" and r.get("trade_mode") == "demo"
+        good = r["state"] == "HEALTHY" and r.get("trade_mode") == "demo" and bool(r.get("tick"))
         ok &= good
-        print(f"[{'OK ' if good else 'GAGAL'}] {r['id']}: {r['state']} mode={r.get('trade_mode')} {r.get('tick') or ''} {r.get('detail') or ''}")
+        tick = r.get("tick") or "TIDAK ADA TICK VALID (pasar tutup atau simbol tanpa kuotasi?)"
+        print(f"[{'OK ' if good else 'GAGAL'}] {r['id']}: {r['state']} mode={r.get('trade_mode')} {tick} {r.get('detail') or ''}")
         if r.get("trade_mode") == "real":
             print("        ! Akun REAL terdeteksi. Tahap 0/1a hanya untuk akun demo.")
     a, b = specs[0], specs[1]

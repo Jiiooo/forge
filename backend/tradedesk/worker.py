@@ -172,6 +172,10 @@ class WorkerCore:
                 code, msg = self.gw.last_error()
                 errors.append(f"{sym}: tick kosong ({code}) {msg}")
                 continue
+            if not t.time_msc or t.bid <= 0:
+                # Sesaat setelah symbol_select, MT5 mengembalikan tick nol sebelum kuotasi pertama tiba.
+                # Itu bukan harga: jangan dikirim dan jangan dipakai untuk offset.
+                continue
             prev = self.last_tick_msc.get(sym)
             if prev is not None and t.time_msc > prev:  # tick baru = pasar sedang bergerak
                 freshest = t.time if freshest is None else max(freshest, t.time)

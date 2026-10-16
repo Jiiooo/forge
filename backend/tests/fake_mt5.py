@@ -26,6 +26,7 @@ class FakeMT5:
         self.init_calls: list[tuple[str, bool]] = []
         self.fail_initialize = False
         self.tick_none = False       # paksa symbol_info_tick -> None
+        self.tick_zero = False       # tick nol seperti sesaat setelah symbol_select
         self.rates_none = False      # paksa copy_rates -> None
         self.market_closed = False   # tick tidak bergerak (akhir pekan)
         self._last_tick_server_s: float | None = None
@@ -77,6 +78,8 @@ class FakeMT5:
         if self.tick_none or symbol not in self.selected:
             self.error = (-4, "symbol not selected" if symbol not in self.selected else "no tick")
             return None
+        if self.tick_zero:
+            return SimpleNamespace(bid=0.0, ask=0.0, time=0, time_msc=0)
         if self.market_closed:
             # tick terakhir sebelum pasar tutup: Jumat 2 jam yang lalu (tidak bergerak)
             t = self._last_tick_server_s or (self.server_now() - 50 * 3600)
