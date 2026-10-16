@@ -258,6 +258,14 @@ server → klien  {"type":"status", "mt5":"connected" | "disconnected"}</pre>
       <section id="pv-tahap">
         <h2>9. Tahapan &amp; checklist</h2>
         <p class="lead">Urutan pengerjaan. Setiap tahap selesai dengan uji coba + demo ke Anda sebelum lanjut. Centang tersimpan di browser ini.</p>
+        <div class="dod" style="margin-bottom:12px"><b>Diperbarui 2026-10-16 (office-hours + eng review):</b> tabel tahapan otoritatif kini ada di <code>docs/designs/tradedesk-foundation.md</code>. Perubahan utama:
+          <ul style="margin:6px 0 0">
+            <li>Multi-akun dipindah ke fondasi.</li>
+            <li>Tahap 1 dipecah menjadi <b>1a Spike multi-terminal</b> (supervisor + 1 worker per terminal portable, 2 chart live, uji 48 jam, tanpa order) dan <b>1b Chart live penuh</b> (login aplikasi, UI, pemetaan simbol, HP).</li>
+            <li>Tahap 2 trading manual dengan rekonsiliasi order; Tahap 3 alat gambar diawali spike KLineChart; Tahap 4 replay &amp; alert; Tahap 5 HP/keamanan/VPS/risk cockpit; Tahap 6 EA &amp; bot (ditunda).</li>
+            <li>Semua waktu MT5 dinormalisasi ke UTC.</li>
+          </ul>
+          Checklist di bawah adalah versi awal sebagai referensi.</div>
 
         <details class="phase" open data-ph="0"><summary><span class="ph-n">0</span><span class="ph-t"><b>Persiapan</b><span>Lingkungan kerja &amp; fondasi repo</span></span><span class="ph-p"></span></summary><div class="ph-body">
           <ul class="tasks">

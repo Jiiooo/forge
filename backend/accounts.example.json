@@ -1,0 +1,16 @@
+[
+  {
+    "id": "exness-demo-1",
+    "broker": "Exness",
+    "login": 12345678,
+    "server": "Exness-MT5Trial9",
+    "terminal_path": "D:\\MT5\\exness-demo-1\\terminal64.exe"
+  },
+  {
+    "id": "broker2-demo",
+    "broker": "Broker MT5 kedua",
+    "login": 87654321,
+    "server": "Broker2-Demo",
+    "terminal_path": "D:\\MT5\\broker2-demo\\terminal64.exe"
+  }
+]

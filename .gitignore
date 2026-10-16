@@ -29,3 +29,9 @@ Thumbs.db
 
 # Pengaturan lokal Claude Code (launch.json tetap ikut)
 .claude/settings.local.json
+
+# Backend lokal
+backend/accounts.json
+backend/data/
+backend/metrics/
+*.egg-info/

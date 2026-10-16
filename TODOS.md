@@ -1,0 +1,34 @@
+# TODOS
+
+## Review
+
+### Bawa catatan reviewer office-hours ke review Tahap 2 dan 3
+
+**What:** Selesaikan catatan reviewer R3-3..R3-7 dan R3-13 di `/plan-eng-review` Tahap 2, serta R3-9, R3-10, R3-15 di `/plan-eng-review` Tahap 3.
+
+**Why:** Catatan ini sengaja ditunda saat review Tahap 0 + 1a (keputusan D2). Kalau terlewat, aturan order seperti partial fill, batas panjang comment `td:<client_id>`, dan status hasil konfirmasi pengguna bisa hilang dari implementasi Tahap 2.
+
+**Pros:** Catatan muncul otomatis di Scope Challenge review berikutnya (cross-reference TODOS).
+
+**Cons:** Satu file tambahan yang perlu dirawat; item ini harus dipindah ke Completed setelah kedua review selesai.
+
+**Context:** Teks lengkap tiap catatan ada di `docs/designs/tradedesk-foundation.md`, bagian "Reviewer Concerns".
+- Tahap 2 (order):
+  - R3-3: kewajiban menulis `td:<client_id>` ke comment, dan batas panjangnya;
+  - R3-4: perintah `QUEUED` saat restart menjadi `NOT_EXECUTED`;
+  - R3-5: status setelah tombol "Sudah/Tidak tereksekusi";
+  - R3-6: field waktu per jenis objek (`time` vs `time_setup`);
+  - R3-7: partial fill;
+  - R3-13: garis entry hanya untuk pending order.
+- Tahap 3 (alat gambar):
+  - R3-9: perangkat dan alat ukur untuk ambang 16 ms;
+  - R3-10: urutan fallback `klinecharts/pro` / `lightweight-charts` sebelum mesin sendiri;
+  - R3-15: kunci gambar untuk simbol tanpa peta, dan migrasinya.
+
+Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** Tahap 1a selesai (spike multi-terminal + uji 48 jam)
+
+## Completed

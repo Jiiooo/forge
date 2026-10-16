@@ -1,0 +1,273 @@
+"""Supervisor: menjalankan dan mengawasi satu proses worker per akun.
+
+`AccountSupervisor` = state machine murni satu akun (dites dengan jam palsu).
+`Supervisor` = pengelola proses, antrian, langganan, dan permintaan REST ke worker.
+"""
+from __future__ import annotations
+
+import asyncio
+import multiprocessing as mp
+import queue
+import time
+import uuid
+from collections import deque
+from dataclasses import asdict
+from typing import Any, Callable, Protocol
+
+from .protocol import (
+    AccountSpec, Bar, GetCandles, GetSymbols, Heartbeat, HealthView, OffsetUpdate, Reply, Shutdown, State,
+    Subscribe, Tick, Unsubscribe,
+)
+
+BACKOFF_S = (2, 4, 8, 16, 32, 60)
+HEARTBEAT_TIMEOUT_S = 5
+MAX_RESTARTS = 5
+RESTART_WINDOW_S = 600
+STABLE_RESET_S = 600
+STOP_STATES = {State.IDENTITY_MISMATCH, State.NEEDS_LOGIN}  # dari worker: jangan restart otomatis
+
+
+class WorkerHandle(Protocol):
+    def alive(self) -> bool: ...
+    def kill(self) -> None: ...
+    def send(self, cmd: object) -> None: ...
+
+
+class AccountSupervisor:
+    def __init__(self, spec: AccountSpec, spawn: Callable[[AccountSpec], WorkerHandle], now: Callable[[], float] = time.monotonic) -> None:
+        self.spec = spec
+        self.spawn = spawn
+        self.now = now
+        self.state = State.STARTING
+        self.detail = ""
+        self.handle: WorkerHandle | None = None
+        self.restart_times: deque[float] = deque()
+        self.next_restart_at: float | None = None
+        self.last_hb = 0.0
+        self.healthy_since: float | None = None
+        self.total_restarts = 0
+        self.last_heartbeat: Heartbeat | None = None
+        self.on_started: Callable[[], None] = lambda: None
+
+    def start(self) -> None:
+        self.handle = self.spawn(self.spec)
+        self.state, self.detail = State.STARTING, ""
+        self.last_hb = self.now()
+        self.next_restart_at = None
+        self.on_started()
+
+    def on_heartbeat(self, hb: Heartbeat) -> None:
+        self.last_hb = self.now()
+        self.last_heartbeat = hb
+        if self.state in (State.FAILED, *STOP_STATES):
+            return
+        self.state, self.detail = hb.state, hb.detail
+        if hb.state in STOP_STATES:
+            self._kill()
+            return
+        if hb.state == State.HEALTHY and self.healthy_since is None:
+            self.healthy_since = self.now()
+
+    def tick(self) -> None:
+        now = self.now()
+        if self.state in (State.FAILED, *STOP_STATES):
+            return
+        if self.state == State.RESTARTING:
+            if self.next_restart_at is not None and now >= self.next_restart_at:
+                self.start()
+            return
+        if self.handle is not None and (not self.handle.alive() or now - self.last_hb > HEARTBEAT_TIMEOUT_S):
+            reason = "Proses worker berhenti" if not self.handle.alive() else f"Heartbeat hilang > {HEARTBEAT_TIMEOUT_S} dtk"
+            self.schedule_restart(reason)
+            return
+        if self.healthy_since is not None and now - self.healthy_since >= STABLE_RESET_S:
+            self.restart_times.clear()
+
+    def schedule_restart(self, reason: str) -> None:
+        now = self.now()
+        self._kill()
+        self.healthy_since = None
+        while self.restart_times and now - self.restart_times[0] > RESTART_WINDOW_S:
+            self.restart_times.popleft()
+        if len(self.restart_times) >= MAX_RESTARTS:
+            self.state = State.FAILED
+            self.detail = f"{reason}. Lebih dari {MAX_RESTARTS} restart dalam {RESTART_WINDOW_S // 60} menit; tekan Coba lagi."
+            self.next_restart_at = None
+            return
+        delay = BACKOFF_S[min(len(self.restart_times), len(BACKOFF_S) - 1)]
+        self.restart_times.append(now)
+        self.total_restarts += 1
+        self.state = State.RESTARTING
+        self.detail = f"{reason}. Mencoba lagi dalam {delay} dtk."
+        self.next_restart_at = now + delay
+
+    def retry(self) -> None:
+        """Tombol "Coba lagi": hitungan restart di-reset dan worker dijalankan ulang."""
+        self._kill()
+        self.restart_times.clear()
+        self.healthy_since = None
+        self.start()
+
+    def stop(self) -> None:
+        if self.handle is not None:
+            try:
+                self.handle.send(Shutdown())
+            except Exception:
+                pass
+        self._kill()
+
+    def _kill(self) -> None:
+        if self.handle is not None:
+            self.handle.kill()
+            self.handle = None
+
+    def health(self) -> HealthView:
+        hb = self.last_heartbeat
+        return HealthView(
+            account_id=self.spec.id, state=self.state, detail=self.detail, restarts=self.total_restarts,
+            offset_known=bool(hb and hb.offset_known), trade_mode=hb.trade_mode if hb else None,
+            last_tick_age_ms=hb.last_tick_age_ms if hb else None,
+        )
+
+
+class ProcessHandle:
+    """Proses worker nyata (multiprocessing spawn) dengan antrian perintah dan event sendiri."""
+
+    def __init__(self, spec: AccountSpec, ctx, target) -> None:
+        self.cmd_q = ctx.Queue()
+        self.evt_q = ctx.Queue()
+        self.proc = ctx.Process(target=target, args=(spec, self.cmd_q, self.evt_q), daemon=True, name=f"worker-{spec.id}")
+        self.proc.start()
+
+    def alive(self) -> bool:
+        return self.proc.is_alive()
+
+    def kill(self) -> None:
+        if self.proc.is_alive():
+            self.proc.terminate()
+            self.proc.join(timeout=3)
+
+    def send(self, cmd: object) -> None:
+        self.cmd_q.put(cmd)
+
+
+class Supervisor:
+    def __init__(self, specs: list[AccountSpec], *, on_event: Callable[[dict], Any],
+                 on_offset: Callable[[str, int], None] = lambda a, o: None,
+                 on_heartbeat: Callable[[Heartbeat], None] = lambda hb: None,
+                 spawn: Callable[[AccountSpec], WorkerHandle] | None = None, request_timeout_s: float = 10.0) -> None:
+        self.on_event = on_event
+        self.on_offset = on_offset
+        self.on_heartbeat_cb = on_heartbeat
+        self.request_timeout_s = request_timeout_s
+        self.pending: dict[str, asyncio.Future] = {}
+        self.subs: dict[str, dict[tuple[str, str | None], int]] = {s.id: {} for s in specs}
+        if spawn is None:
+            from .worker import run_worker
+            ctx = mp.get_context("spawn")
+            spawn = lambda spec: ProcessHandle(spec, ctx, run_worker)  # noqa: E731
+        self.accounts: dict[str, AccountSupervisor] = {}
+        for spec in specs:
+            acc = AccountSupervisor(spec, spawn)
+            acc.on_started = (lambda a=acc: self._resubscribe(a))
+            self.accounts[spec.id] = acc
+        self._last_health: dict[str, dict] = {}
+        self._task: asyncio.Task | None = None
+
+    # ---------- siklus hidup ----------
+    def start(self) -> None:
+        for acc in self.accounts.values():
+            acc.start()
+        self._task = asyncio.get_running_loop().create_task(self._loop())
+
+    async def stop(self) -> None:
+        if self._task:
+            self._task.cancel()
+        for acc in self.accounts.values():
+            acc.stop()
+
+    async def _loop(self) -> None:
+        while True:
+            self.pump()
+            await asyncio.sleep(0.02)
+
+    def pump(self) -> None:
+        """Kuras event dari semua worker, jalankan state machine, kirim perubahan status."""
+        for acc in self.accounts.values():
+            h = acc.handle
+            evt_q = getattr(h, "evt_q", None)
+            while evt_q is not None:
+                try:
+                    evt = evt_q.get_nowait()
+                except (queue.Empty, OSError, EOFError):
+                    break
+                self.dispatch(acc, evt)
+            acc.tick()
+            health = acc.health().to_json()
+            if self._last_health.get(acc.spec.id) != health:
+                self._last_health[acc.spec.id] = health
+                self.on_event(health)
+
+    def dispatch(self, acc: AccountSupervisor, evt: object) -> None:
+        if isinstance(evt, Heartbeat):
+            acc.on_heartbeat(evt)
+            self.on_heartbeat_cb(evt)
+        elif isinstance(evt, Tick):
+            self.on_event({"type": "tick", **asdict(evt)})
+        elif isinstance(evt, Bar):
+            self.on_event({"type": "bar", **asdict(evt)})
+        elif isinstance(evt, OffsetUpdate):
+            self.on_offset(evt.account_id, evt.offset_s)
+        elif isinstance(evt, Reply):
+            fut = self.pending.pop(evt.req_id, None)
+            if fut is not None and not fut.done():
+                fut.set_result(evt)
+
+    # ---------- langganan ----------
+    def _resubscribe(self, acc: AccountSupervisor) -> None:
+        for (sym, tf) in self.subs.get(acc.spec.id, {}):
+            acc.handle.send(Subscribe(sym, tf))
+
+    def subscribe(self, account_id: str, symbol: str, tf: str | None) -> None:
+        subs = self.subs[account_id]
+        key = (symbol, tf)
+        subs[key] = subs.get(key, 0) + 1
+        acc = self.accounts[account_id]
+        if subs[key] == 1 and acc.handle is not None:
+            acc.handle.send(Subscribe(symbol, tf))
+
+    def unsubscribe(self, account_id: str, symbol: str, tf: str | None) -> None:
+        subs = self.subs[account_id]
+        key = (symbol, tf)
+        if key not in subs:
+            return
+        subs[key] -= 1
+        if subs[key] <= 0:
+            del subs[key]
+            acc = self.accounts[account_id]
+            if acc.handle is not None:
+                acc.handle.send(Unsubscribe(symbol, tf))
+
+    # ---------- permintaan ke worker ----------
+    async def request(self, account_id: str, make_cmd: Callable[[str], object]) -> Reply:
+        acc = self.accounts[account_id]
+        if acc.handle is None or acc.state not in (State.HEALTHY, State.DEGRADED):
+            return Reply("", False, error=f"Akun {account_id} tidak siap ({acc.state.value})")
+        req_id = uuid.uuid4().hex
+        fut = asyncio.get_running_loop().create_future()
+        self.pending[req_id] = fut
+        acc.handle.send(make_cmd(req_id))
+        try:
+            return await asyncio.wait_for(fut, self.request_timeout_s)
+        except asyncio.TimeoutError:
+            self.pending.pop(req_id, None)
+            return Reply(req_id, False, error="Worker tidak menjawab dalam batas waktu")
+
+    async def symbols(self, account_id: str) -> Reply:
+        return await self.request(account_id, lambda rid: GetSymbols(rid))
+
+    async def candles(self, account_id: str, symbol: str, tf: str, limit: int, to_ms: int | None) -> Reply:
+        return await self.request(account_id, lambda rid: GetCandles(rid, symbol, tf, limit, to_ms))
+
+    def retry(self, account_id: str) -> None:
+        self.accounts[account_id].retry()
