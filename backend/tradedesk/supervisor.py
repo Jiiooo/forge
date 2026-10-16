@@ -25,6 +25,7 @@ MAX_RESTARTS = 5
 RESTART_WINDOW_S = 600
 STABLE_RESET_S = 600
 STOP_STATES = {State.IDENTITY_MISMATCH, State.NEEDS_LOGIN}  # dari worker: jangan restart otomatis
+SYMBOLS_CACHE_S = 600
 
 
 class WorkerHandle(Protocol):
@@ -172,6 +173,7 @@ class Supervisor:
             acc.on_started = (lambda a=acc: self._resubscribe(a))
             self.accounts[spec.id] = acc
         self._last_health: dict[str, dict] = {}
+        self._symbols_cache: dict[str, tuple[float, Reply]] = {}
         self._task: asyncio.Task | None = None
 
     # ---------- siklus hidup ----------
@@ -264,7 +266,14 @@ class Supervisor:
             return Reply(req_id, False, error="Worker tidak menjawab dalam batas waktu")
 
     async def symbols(self, account_id: str) -> Reply:
-        return await self.request(account_id, lambda rid: GetSymbols(rid))
+        """Daftar simbol (±300 per akun) di-cache 10 menit agar dialog cari dan layar peta tidak membebani worker."""
+        hit = self._symbols_cache.get(account_id)
+        if hit and time.monotonic() - hit[0] < SYMBOLS_CACHE_S:
+            return hit[1]
+        reply = await self.request(account_id, lambda rid: GetSymbols(rid))
+        if reply.ok:
+            self._symbols_cache[account_id] = (time.monotonic(), reply)
+        return reply
 
     async def candles(self, account_id: str, symbol: str, tf: str, limit: int, to_ms: int | None) -> Reply:
         return await self.request(account_id, lambda rid: GetCandles(rid, symbol, tf, limit, to_ms))

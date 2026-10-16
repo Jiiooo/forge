@@ -134,7 +134,9 @@ class WorkerCore:
             code, msg = self.gw.last_error()
             return Reply(cmd.req_id, False, error=f"symbols_get gagal ({code}): {msg}")
         return Reply(cmd.req_id, True, [
-            {"name": s.name, "description": s.description, "digits": int(s.digits), "visible": bool(s.visible)}
+            {"name": s.name, "description": s.description, "digits": int(s.digits), "visible": bool(s.visible),
+             "currency_base": getattr(s, "currency_base", ""), "currency_profit": getattr(s, "currency_profit", ""),
+             "path": getattr(s, "path", "")}
             for s in rows
         ])
 

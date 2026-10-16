@@ -7,10 +7,13 @@ from starlette.websockets import WebSocketDisconnect
 
 from fake_mt5 import FakeMT5
 from tradedesk.api import create_app
+from tradedesk.auth import Auth
 from tradedesk.config import Settings
+from tradedesk.registry import Registry
 from tradedesk.worker import WorkerCore
 
-ORIGIN = "http://127.0.0.1:5173"
+ORIGIN = "http://127.0.0.1:8000"
+PASSWORD = "rahasia-aman"
 
 
 class InProcHandle:
@@ -39,8 +42,14 @@ def env(tmp_path):
         {"id": "ic1", "broker": "IC", "login": 2002, "server": "IC-Demo", "terminal_path": str(tmp_path / "b" / "terminal64.exe")},
     ]
     (tmp_path / "accounts.json").write_text(json.dumps(accounts), encoding="utf-8")
-    settings = Settings(host="127.0.0.1", db_path=tmp_path / "td.db", accounts_file=tmp_path / "accounts.json",
-                        metrics_dir=tmp_path / "metrics", allowed_origins=(ORIGIN,))
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>TradeDesk</html>", encoding="utf-8")
+    settings = Settings(host="127.0.0.1", port=8000, db_path=tmp_path / "td.db", accounts_file=tmp_path / "accounts.json",
+                        metrics_dir=tmp_path / "metrics", frontend_dist=dist)
+    reg = Registry(settings.db_path)
+    Auth(reg).set_password(PASSWORD)
+    reg.close()
     handles: dict[str, InProcHandle] = {}
 
     def spawn(spec):
@@ -48,69 +57,135 @@ def env(tmp_path):
         handles[spec.id] = InProcHandle(spec, fake)
         return handles[spec.id]
 
-    with TestClient(create_app(settings, spawn=spawn)) as client:
+    with TestClient(create_app(settings, spawn=spawn), base_url=ORIGIN) as client:
         yield client, handles
 
 
-def test_accounts_lists_health(env):
-    client, _ = env
-    r = client.get("/accounts")
+def login(client):
+    r = client.post("/api/login", json={"password": PASSWORD})
     assert r.status_code == 200
-    ids = {a["id"] for a in r.json()}
-    assert ids == {"ex1", "ic1"}
-    assert all("password" not in json.dumps(a).lower() for a in r.json())
+    return r
 
 
-def test_symbols_and_candles(env):
+ROUTES = [("get", "/api/me"), ("get", "/api/accounts"), ("post", "/api/accounts/ex1/retry"),
+          ("get", "/api/symbols?account_id=ex1"), ("get", "/api/symbol-map?account_id=ex1"),
+          ("put", "/api/symbol-map/ex1"), ("get", "/api/watchlist/ex1"), ("put", "/api/watchlist/ex1"),
+          ("get", "/api/settings/ui"), ("put", "/api/settings/ui"), ("post", "/api/logout"),
+          ("get", "/api/candles?account_id=ex1&symbol=XAUUSD&tf=M15")]
+
+
+@pytest.mark.parametrize("method,path", ROUTES)
+def test_every_api_route_requires_session(env, method, path):
     client, _ = env
-    r = client.get("/symbols", params={"account_id": "ex1"})
-    assert r.status_code == 200 and {s["name"] for s in r.json()} == {"XAUUSD", "EURUSD"}
-    r = client.get("/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": "M15", "limit": 50})
+    r = client.request(method.upper(), path, json={})
+    assert r.status_code == 401
+
+
+def test_login_sets_httponly_strict_cookie(env):
+    client, _ = env
+    r = login(client)
+    cookie = r.headers["set-cookie"].lower()
+    assert "td_session=" in cookie and "httponly" in cookie and "samesite=strict" in cookie
+    assert client.get("/api/me").status_code == 200
+    assert client.post("/api/login", json={"password": "salah"}).status_code == 401
+
+
+def test_logout_ends_session(env):
+    client, _ = env
+    login(client)
+    assert client.post("/api/logout").status_code == 200
+    assert client.get("/api/me").status_code == 401
+
+
+def test_frontend_served_without_session(env):
+    client, _ = env
+    r = client.get("/")
+    assert r.status_code == 200 and "TradeDesk" in r.text
+
+
+def test_no_cors_headers(env):
+    client, _ = env
+    login(client)
+    r = client.get("/api/accounts", headers={"origin": "https://evil.example"})
+    assert r.headers.get("access-control-allow-origin") is None
+
+
+def test_accounts_symbols_and_candles(env):
+    client, _ = env
+    login(client)
+    assert {a["id"] for a in client.get("/api/accounts").json()} == {"ex1", "ic1"}
+    syms = client.get("/api/symbols", params={"account_id": "ex1"}).json()
+    by = {s["name"]: s for s in syms}
+    assert by["XAUUSD"]["canonical"] == "XAUUSD" and by["XAUUSD"]["map_status"] == "proposed"
+    r = client.get("/api/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": "M15", "limit": 50})
     assert r.status_code == 200 and len(r.json()["bars"]) == 50
 
 
 def test_candles_validation(env):
     client, _ = env
-    assert client.get("/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": "M15", "limit": 5001}).status_code == 422
-    assert client.get("/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": "X7"}).status_code == 422
-    assert client.get("/candles", params={"account_id": "nope", "symbol": "XAUUSD", "tf": "M15"}).status_code == 404
+    login(client)
+    assert client.get("/api/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": "M15", "limit": 5001}).status_code == 422
+    assert client.get("/api/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": "X7"}).status_code == 422
+    assert client.get("/api/candles", params={"account_id": "nope", "symbol": "XAUUSD", "tf": "M15"}).status_code == 404
 
 
-def test_ws_rejects_foreign_origin(env):
+def test_symbol_map_confirm_and_validation(env):
+    client, _ = env
+    login(client)
+    r = client.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "xauusd"}]})
+    assert r.status_code == 200
+    rows = {m["broker_symbol"]: m for m in r.json()["rows"]}
+    assert rows["XAUUSD"]["status"] == "confirmed" and rows["XAUUSD"]["canonical"] == "XAUUSD"
+    assert client.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "NOPE", "canonical": "X"}]}).status_code == 422
+    assert client.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "bad name!"}]}).status_code == 422
+
+
+def test_watchlist_default_and_update(env):
+    client, _ = env
+    login(client)
+    assert client.get("/api/watchlist/ex1").json() == {"symbols": ["XAUUSD", "EURUSD"]}  # bawaan yang ada di akun
+    r = client.put("/api/watchlist/ex1", json={"symbols": ["EURUSD", "XAUUSD", "EURUSD"]})
+    assert r.json() == {"symbols": ["EURUSD", "XAUUSD"]}
+    assert client.put("/api/watchlist/ex1", json={"symbols": ["X"] * 51}).status_code == 422
+
+
+def test_ui_settings_roundtrip(env):
+    client, _ = env
+    login(client)
+    assert client.get("/api/settings/ui").json() == {}
+    client.put("/api/settings/ui", json={"account": "ex1", "tf": "H1"})
+    assert client.get("/api/settings/ui").json() == {"account": "ex1", "tf": "H1"}
+    assert client.put("/api/settings/ui", json={"x": "a" * 30_000}).status_code == 413
+
+
+def test_ws_requires_session_and_origin(env):
     client, _ = env
     with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect("/ws", headers={"origin": "https://evil.example"}) as ws:
+        with client.websocket_connect("/api/ws", headers={"origin": ORIGIN}) as ws:  # belum login
             ws.receive_json()
+    login(client)
+    cookie = f"td_session={client.cookies['td_session']}"
     with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect("/ws") as ws:  # tanpa Origin
+        with client.websocket_connect("/api/ws", headers={"origin": "https://evil.example", "cookie": cookie}) as ws:
             ws.receive_json()
 
 
-def test_rest_no_wildcard_cors(env):
-    client, _ = env
-    r = client.get("/accounts", headers={"origin": "https://evil.example"})
-    assert r.headers.get("access-control-allow-origin") is None
-    r = client.get("/accounts", headers={"origin": ORIGIN})
-    assert r.headers.get("access-control-allow-origin") == ORIGIN
-
-
-def test_ws_health_then_ticks_after_subscribe(env):
+def test_ws_health_bars_and_coalesced_quotes(env):
     client, handles = env
-    with client.websocket_connect("/ws", headers={"origin": ORIGIN}) as ws:
-        first = [ws.receive_json(), ws.receive_json()]
-        assert {e["type"] for e in first} == {"health"}
+    login(client)
+    # Browser mengirim cookie sesi pada handshake WS ke origin yang sama; TestClient perlu diberi eksplisit.
+    cookie = f"td_session={client.cookies['td_session']}"
+    with client.websocket_connect("/api/ws", headers={"origin": ORIGIN, "cookie": cookie}) as ws:
+        assert {ws.receive_json()["type"], ws.receive_json()["type"]} == {"health"}
         ws.send_json({"type": "subscribe", "account_id": "ex1", "symbol": "XAUUSD", "tf": "M1"})
-        got = set()
-        for _ in range(20):
+        ws.send_json({"type": "subscribe", "account_id": "ex1", "symbol": "EURUSD", "tf": None})
+        got = {}
+        for _ in range(40):
             handles["ex1"].core.poll()
             evt = ws.receive_json()
-            got.add(evt["type"])
-            if {"tick", "bar"} <= got:
+            got.setdefault(evt["type"], evt)
+            if {"bar", "quote"} <= set(got):
                 break
-        assert {"tick", "bar"} <= got
-
-
-def test_retry_endpoint(env):
-    client, _ = env
-    assert client.post("/accounts/ex1/retry").json() == {"ok": True}
-    assert client.post("/accounts/nope/retry").status_code == 404
+        assert {"bar", "quote"} <= set(got)
+        q = got["quote"]
+        assert q["symbol"] == "EURUSD" and q["bid"] > 0 and q["held_ms"] >= 0

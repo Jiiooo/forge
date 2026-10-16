@@ -1,10 +1,15 @@
-"""Registry akun di SQLite (sqlite3 bawaan). Tidak pernah menyimpan password."""
+"""Penyimpanan SQLite (sqlite3 bawaan): akun, settings, sesi, peta simbol, watchlist.
+
+Tidak pernah menyimpan password broker. Password aplikasi hanya sebagai hash argon2 (lihat auth.py).
+"""
 from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time
 from pathlib import Path
+from typing import Any
 
 from .protocol import AccountSpec
 
@@ -37,36 +42,130 @@ def load_accounts_file(path: Path) -> list[AccountSpec]:
     return specs
 
 
+SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS accounts (
+         id TEXT PRIMARY KEY, broker TEXT NOT NULL, login INTEGER NOT NULL, server TEXT NOT NULL,
+         terminal_path TEXT NOT NULL, offset_s INTEGER, offset_updated INTEGER)""",
+    "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    """CREATE TABLE IF NOT EXISTS sessions (
+         token_hash TEXT PRIMARY KEY, created INTEGER NOT NULL, expires INTEGER NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS symbol_map (
+         account_id TEXT NOT NULL, broker_symbol TEXT NOT NULL, canonical TEXT NOT NULL,
+         status TEXT NOT NULL CHECK (status IN ('proposed', 'confirmed')),
+         PRIMARY KEY (account_id, broker_symbol))""",
+    """CREATE TABLE IF NOT EXISTS watchlists (
+         account_id TEXT NOT NULL, symbol TEXT NOT NULL, position INTEGER NOT NULL,
+         PRIMARY KEY (account_id, symbol))""",
+)
+
+
 class Registry:
+    """Pemilik tunggal koneksi SQLite. Semua akses lewat satu kunci (dipanggil dari threadpool FastAPI)."""
+
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(path, check_same_thread=False)
-        self.conn.execute(
-            """CREATE TABLE IF NOT EXISTS accounts (
-                 id TEXT PRIMARY KEY, broker TEXT NOT NULL, login INTEGER NOT NULL, server TEXT NOT NULL,
-                 terminal_path TEXT NOT NULL, offset_s INTEGER, offset_updated INTEGER)"""
-        )
-        self.conn.commit()
+        self.lock = threading.Lock()
+        with self.lock:
+            for stmt in SCHEMA:
+                self.conn.execute(stmt)
+            self.conn.commit()
 
+    def _write(self, sql: str, params: tuple = ()) -> None:
+        with self.lock:
+            self.conn.execute(sql, params)
+            self.conn.commit()
+
+    def _read(self, sql: str, params: tuple = ()) -> list[tuple]:
+        with self.lock:
+            return self.conn.execute(sql, params).fetchall()
+
+    # ---------- akun ----------
     def upsert(self, spec: AccountSpec) -> None:
         """Simpan/ubah data akun, offset yang sudah diketahui dipertahankan."""
-        self.conn.execute(
+        self._write(
             """INSERT INTO accounts (id, broker, login, server, terminal_path) VALUES (?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET broker=excluded.broker, login=excluded.login,
                  server=excluded.server, terminal_path=excluded.terminal_path""",
             (spec.id, spec.broker, spec.login, spec.server, spec.terminal_path),
         )
-        self.conn.commit()
 
     def save_offset(self, account_id: str, offset_s: int) -> None:
-        self.conn.execute("UPDATE accounts SET offset_s=?, offset_updated=? WHERE id=?",
-                          (offset_s, int(time.time()), account_id))
-        self.conn.commit()
+        self._write("UPDATE accounts SET offset_s=?, offset_updated=? WHERE id=?",
+                    (offset_s, int(time.time()), account_id))
 
     def list(self, only: set[str] | None = None) -> list[AccountSpec]:
-        rows = self.conn.execute(
-            "SELECT id, broker, login, server, terminal_path, offset_s FROM accounts ORDER BY id").fetchall()
+        rows = self._read("SELECT id, broker, login, server, terminal_path, offset_s FROM accounts ORDER BY id")
         return [AccountSpec(*r) for r in rows if only is None or r[0] in only]
 
+    # ---------- settings (JSON) ----------
+    def get_setting(self, key: str, default: Any = None) -> Any:
+        rows = self._read("SELECT value FROM settings WHERE key=?", (key,))
+        if not rows:
+            return default
+        try:
+            return json.loads(rows[0][0])
+        except ValueError:
+            return default  # data rusak: kembali ke bawaan
+
+    def set_setting(self, key: str, value: Any) -> None:
+        self._write("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (key, json.dumps(value)))
+
+    # ---------- sesi (hanya hash token yang disimpan) ----------
+    def create_session(self, token_hash: str, expires: int) -> None:
+        self._write("INSERT INTO sessions (token_hash, created, expires) VALUES (?, ?, ?)",
+                    (token_hash, int(time.time()), expires))
+
+    def session_expires(self, token_hash: str) -> int | None:
+        rows = self._read("SELECT expires FROM sessions WHERE token_hash=?", (token_hash,))
+        return rows[0][0] if rows else None
+
+    def extend_session(self, token_hash: str, expires: int) -> None:
+        self._write("UPDATE sessions SET expires=? WHERE token_hash=?", (expires, token_hash))
+
+    def delete_session(self, token_hash: str) -> None:
+        self._write("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
+
+    def purge_sessions(self, now: int) -> None:
+        self._write("DELETE FROM sessions WHERE expires<=?", (now,))
+
+    # ---------- peta simbol ----------
+    def symbol_map(self, account_id: str) -> list[dict]:
+        rows = self._read("SELECT broker_symbol, canonical, status FROM symbol_map WHERE account_id=? ORDER BY broker_symbol",
+                          (account_id,))
+        return [{"broker_symbol": b, "canonical": c, "status": s} for b, c, s in rows]
+
+    def save_symbol_map(self, account_id: str, rows: list[dict], *, keep_confirmed: bool = False) -> None:
+        """Simpan baris peta. keep_confirmed=True: usulan baru tidak menimpa baris yang sudah dikonfirmasi."""
+        with self.lock:
+            for r in rows:
+                if keep_confirmed:
+                    self.conn.execute(
+                        """INSERT INTO symbol_map (account_id, broker_symbol, canonical, status) VALUES (?, ?, ?, ?)
+                           ON CONFLICT(account_id, broker_symbol) DO UPDATE SET canonical=excluded.canonical,
+                             status=excluded.status WHERE symbol_map.status <> 'confirmed'""",
+                        (account_id, r["broker_symbol"], r["canonical"], r["status"]))
+                else:
+                    self.conn.execute(
+                        """INSERT INTO symbol_map (account_id, broker_symbol, canonical, status) VALUES (?, ?, ?, ?)
+                           ON CONFLICT(account_id, broker_symbol) DO UPDATE SET canonical=excluded.canonical,
+                             status=excluded.status""",
+                        (account_id, r["broker_symbol"], r["canonical"], r["status"]))
+            self.conn.commit()
+
+    # ---------- watchlist ----------
+    def watchlist(self, account_id: str) -> list[str] | None:
+        rows = self._read("SELECT symbol FROM watchlists WHERE account_id=? ORDER BY position", (account_id,))
+        return [r[0] for r in rows] if rows else None
+
+    def set_watchlist(self, account_id: str, symbols: list[str]) -> None:
+        with self.lock:
+            self.conn.execute("DELETE FROM watchlists WHERE account_id=?", (account_id,))
+            self.conn.executemany("INSERT INTO watchlists (account_id, symbol, position) VALUES (?, ?, ?)",
+                                  [(account_id, s, i) for i, s in enumerate(dict.fromkeys(symbols))])
+            self.conn.commit()
+
     def close(self) -> None:
-        self.conn.close()
+        with self.lock:
+            self.conn.close()

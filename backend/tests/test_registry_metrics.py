@@ -3,7 +3,6 @@ import json
 
 import pytest
 
-from tradedesk.config import Settings
 from tradedesk.metrics import MetricsLogger
 from tradedesk.protocol import AccountSpec, Heartbeat, State
 from tradedesk.registry import Registry, load_accounts_file
@@ -37,10 +36,6 @@ def test_accounts_file_rejects_shared_terminal(tmp_path):
         load_accounts_file(p)
 
 
-def test_bind_must_be_loopback():
-    Settings(host="127.0.0.1").check_bind()
-    with pytest.raises(SystemExit):
-        Settings(host="0.0.0.0").check_bind()
 
 
 def test_metrics_csv_row_per_minute(tmp_path):

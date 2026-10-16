@@ -1,4 +1,4 @@
-"""Pengaturan dari variabel lingkungan (bawaan aman untuk Tahap 1a)."""
+"""Pengaturan dari variabel lingkungan, dengan bawaan yang aman."""
 from __future__ import annotations
 
 import ipaddress
@@ -7,10 +7,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+FRONTEND_DIST = BACKEND_DIR.parent / "frontend" / "dist"
+TAILSCALE_NET = ipaddress.ip_network("100.64.0.0/10")  # rentang CGNAT yang dipakai Tailscale
+DEV_ORIGINS = ("http://127.0.0.1:5173", "http://localhost:5173")
 
 
-def _list(env: str, default: str) -> tuple[str, ...]:
-    return tuple(x.strip() for x in os.environ.get(env, default).split(",") if x.strip())
+def _list(env: str, default: str = "") -> tuple[str, ...]:
+    return tuple(x.strip().rstrip("/") for x in os.environ.get(env, default).split(",") if x.strip())
+
+
+class BindError(SystemExit):
+    pass
 
 
 @dataclass(frozen=True)
@@ -20,15 +27,42 @@ class Settings:
     db_path: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_DB", BACKEND_DIR / "data" / "tradedesk.db")))
     accounts_file: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_ACCOUNTS", BACKEND_DIR / "accounts.json")))
     metrics_dir: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_METRICS", BACKEND_DIR / "metrics")))
-    allowed_origins: tuple[str, ...] = field(default_factory=lambda: _list(
-        "TRADEDESK_ALLOWED_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173"))
+    frontend_dist: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_FRONTEND", FRONTEND_DIST)))
+    public_origins: tuple[str, ...] = field(default_factory=lambda: _list("TRADEDESK_PUBLIC_ORIGINS"))
+    allow_remote: bool = field(default_factory=lambda: os.environ.get("TRADEDESK_ALLOW_REMOTE") == "1")
     poll_ms: int = field(default_factory=lambda: int(os.environ.get("TRADEDESK_POLL_MS", "200")))
 
-    def check_bind(self) -> None:
-        """Tahap 1a belum punya login aplikasi: server hanya boleh bind ke loopback."""
+    @property
+    def allowed_origins(self) -> tuple[str, ...]:
+        """Origin halaman yang boleh memakai API/WS: alamat bind sendiri, origin publik (mis. MagicDNS), dev Vite."""
+        own = [f"http://{self.host}:{self.port}"]
+        if self.host in ("127.0.0.1", "localhost"):
+            own += [f"http://127.0.0.1:{self.port}", f"http://localhost:{self.port}"]
+        return tuple(dict.fromkeys([*own, *self.public_origins, *DEV_ORIGINS]))
+
+    def is_loopback(self) -> bool:
+        if self.host == "localhost":
+            return True
         try:
-            loopback = self.host == "localhost" or ipaddress.ip_address(self.host).is_loopback
+            return ipaddress.ip_address(self.host).is_loopback
         except ValueError:
-            loopback = False
-        if not loopback:
-            raise SystemExit(f"TRADEDESK_HOST={self.host} ditolak: Tahap 1a hanya boleh bind ke 127.0.0.1 (belum ada login).")
+            return False
+
+    def check_bind(self, has_password: bool) -> None:
+        """Loopback selalu boleh. Selain itu hanya IP Tailscale, dengan password aplikasi + izin eksplisit."""
+        if self.is_loopback():
+            return
+        try:
+            ip = ipaddress.ip_address(self.host)
+        except ValueError:
+            raise BindError(f"TRADEDESK_HOST={self.host} ditolak: pakai alamat IP Tailscale (100.x.y.z), bukan nama host.")
+        if ip.is_unspecified:
+            raise BindError("TRADEDESK_HOST=0.0.0.0 ditolak: server tidak boleh terbuka di semua jaringan.")
+        if ip not in TAILSCALE_NET:
+            raise BindError(
+                f"TRADEDESK_HOST={self.host} ditolak: akses jarak jauh hanya lewat Tailscale (100.64.0.0/10), "
+                "karena HTTP di LAN tidak terenkripsi. Pasang Tailscale lalu pakai IP Tailscale PC ini.")
+        if not has_password:
+            raise BindError("Akses jarak jauh butuh password aplikasi. Jalankan: python -m tradedesk.auth set-password")
+        if not self.allow_remote:
+            raise BindError("Akses jarak jauh harus diizinkan eksplisit: set TRADEDESK_ALLOW_REMOTE=1")

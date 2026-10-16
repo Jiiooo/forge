@@ -59,7 +59,8 @@ class FakeMT5:
 
     def symbols_get(self):
         return [SimpleNamespace(name=n, description=f"{n} desc", digits=2 if n.startswith("XAU") else 5,
-                                visible=n in self.selected) for n in self.prices]
+                                visible=n in self.selected, currency_base=n[:3], currency_profit=n[3:6],
+                                path=("Metals\\" if n.startswith("XA") else "Forex\\") + n) for n in self.prices]
 
     def symbol_select(self, symbol: str, enable: bool) -> bool:
         if symbol not in self.prices:

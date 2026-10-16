@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { HealthBadge } from './HealthBadge'
-import type { AccountState, Health } from './api'
+import type { AccountState, Health } from '../api'
 
 const h = (state: AccountState, extra: Partial<Health> = {}): Health => ({
   type: 'health', account_id: 'ex1', state, detail: '', restarts: 0, offset_known: true,

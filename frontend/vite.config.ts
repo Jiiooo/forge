@@ -1,9 +1,15 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-// Port 5173 di 127.0.0.1 harus sama dengan daftar izin Origin backend (TRADEDESK_ALLOWED_ORIGINS).
+// Dev: Vite di 127.0.0.1:5173 memproksi /api (REST + WebSocket) ke backend 127.0.0.1:8000.
+// Produksi: backend menyajikan frontend/dist sendiri (satu origin).
 export default defineConfig({
   plugins: [react()],
-  server: { host: '127.0.0.1', port: 5173, strictPort: true },
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
+    proxy: { '/api': { target: 'http://127.0.0.1:8000', ws: true, changeOrigin: false } },
+  },
   test: { environment: 'jsdom' },
 })

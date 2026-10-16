@@ -1,4 +1,4 @@
-import type { AccountState, Health } from './api'
+import type { AccountState, Health } from '../api'
 
 const LOOK: Record<AccountState, { label: string; color: string }> = {
   STARTING: { label: 'Memulai', color: '#787b86' },
