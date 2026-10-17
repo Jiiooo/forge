@@ -66,17 +66,19 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     chart.setDataLoader({
       getBars: async ({ type, timestamp, callback }) => {
         try {
+          // KLineChart v10: 'forward' = data LEBIH LAMA (ditempel di kiri), 'backward' = data lebih baru (di kanan).
+          // Data baru datang lewat subscribeBar, jadi 'backward' tidak pernah diminta.
           if (type === 'init') {
             const r = await api.candles(accountId, symbol, tf, 1000)
-            callback(r.bars.map(toK), { backward: r.bars.length > 0 })
+            callback(r.bars.map(toK), { forward: r.bars.length > 0, backward: false })
             setDataReady((n) => n + 1)  // garis trading butuh bar terakhir sebagai titik waktu
-          } else if (type === 'backward' && timestamp != null) {
+          } else if (type === 'forward' && timestamp != null) {
             // riwayat lebih lama: lazy-load lewat parameter `to` (maks 5000 per permintaan)
             const r = await api.candles(accountId, symbol, tf, 1000, timestamp - 1)
             const older = r.bars.filter((b) => b.t < timestamp)
-            callback(older.map(toK), { backward: older.length > 0 })
+            callback(older.map(toK), { forward: older.length > 0 })
           } else {
-            callback([], false)
+            callback([], { backward: false })
           }
         } catch (e) {
           setError((e as Error).message)

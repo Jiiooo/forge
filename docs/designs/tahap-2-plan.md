@@ -727,7 +727,7 @@ Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC).
   - Surfaced by: rencana §8 (R3-13)
   - Files: frontend/src/chart/tradeLines.ts, frontend/src/components/LiveChart.tsx
   - Verify: `npm test` + cek manual di PC dan HP
-- [ ] **T6 (P1, human: ~3 jam / CC: ~20 menit)** — uji nyata — tahap2_check.py + uji manual di akun demo, termasuk comment Exness (S3) dan crash setelah SENDING
+- [x] **T6 (P1, human: ~3 jam / CC: ~20 menit)** — uji nyata — tahap2_check.py + uji manual di akun demo, termasuk comment Exness (S3) dan crash setelah SENDING
   - Surfaced by: Scope Challenge S3; Section 4 P3
   - Files: backend/scripts/tahap2_check.py
   - Verify: skrip lulus di 2 akun demo Exness; p95 polling < 300 ms dengan snapshot aktif
@@ -750,6 +750,63 @@ Tidak ada.
 - Outside voice: codex, disabled (codex_reviews dimatikan)
 - Parallelization: 2 lanes, 2 parallel / 1 sequential (uji nyata)
 - Lake Score: 4/5 = answers picking a 10/10 option / answers scored for Completeness (D3 A=9/10 dipilih)
+
+
+## Hasil uji nyata Tahap 2 (T6, 2026-10-17, akun demo Exness, BTCUSD karena akhir pekan)
+
+Skrip `scripts/tahap2_check.py` (lewat API, server lokal):
+
+| Langkah | exness-demo-1 | exness-demo-2 |
+|---|---|---|
+| Market BUY 0.02 + SL → FILLED, posisi muncul | lulus | lulus |
+| Comment `td:<client_id>` dipertahankan Exness (S3) | ya | ya |
+| Ubah SL/TP → DONE, nilai terbaca | lulus | lulus |
+| Tutup sebagian 0.01, lalu sisa | lulus | lulus |
+| BUY LIMIT → PLACED, ubah harga, batal | lulus | lulus |
+| Market order XAUUSD (pasar tutup) → REJECTED "Pasar tutup" | lulus | lulus |
+| Tanpa header X-TradeDesk → 403; client_id sama isi beda → 409 | lulus | lulus |
+| **Total** | **16/16** | **16/16** |
+
+Uji UI di browser (PC 1100×760 dan HP 375×812):
+
+- Panel order:
+  - risiko $ dan % muncul setelah SL diisi;
+  - dialog konfirmasi berisi badge DEMO;
+  - BUY 0.01 BTCUSD → posisi tampil di tab Posisi dan sebagai garis di chart.
+- Garis chart:
+  - entry posisi terkunci 🔒;
+  - TP dipilih, digeser, lalu chip menampilkan harga dan P/L (+10,04 USD);
+  - tanpa ✓ selama 10 dtk, garis kembali dan tidak ada perintah terkirim;
+  - dengan ✓, satu `modify_sltp` DONE dan TP di MT5 berubah;
+  - entry pending order bisa digeser.
+- Tutup posisi lewat dialog → FILLED. Jurnal mencatat setiap perintah tepat satu kali.
+- HP: chart penuh, lembar "▲ Order", tab Trade/Akun.
+
+Uji crash setelah SENDING (`TRADEDESK_TEST_CRASH_AFTER_SENDING=1`, akun demo):
+
+- worker mati, lalu supervisor me-restart-nya dalam ±3 dtk;
+- order tidak pernah dikirim ulang;
+- sekitar 30 dtk kemudian status UNKNOWN ("Tidak ditemukan di terminal");
+- "Tidak tereksekusi" → NOT_EXECUTED (resolved_by=user);
+- tidak ada posisi yang terbuka.
+
+Bug yang ditemukan dan diperbaiki saat uji:
+
+1. **Arah lazy-load KLineChart v10 terbalik (sejak 1b).** Di v10, `forward` = data lebih lama dan `backward` = data lebih baru. Akibatnya riwayat lama tertempel di kanan chart.
+2. **Kanvas chart tidak mengecil saat jendela diperkecil.** Penyebabnya `min-width: auto` pada flex.
+3. **Ringkasan akun di HP terdorong keluar layar.** Sekarang ringkasan pindah ke baris sendiri.
+4. **Garis 1 px sulit dipilih.** Ditambah area klik transparen ±6 px.
+5. **Nama aksesibilitas tombol ✕ dialog bentrok dengan tombol "Tutup".** Diganti menjadi "Tutup dialog".
+6. **Worker yatim tetap hidup setelah server dimatikan paksa.** Worker itu memegang terminal dan socket yang diwarisi. Sekarang worker berhenti bila proses induknya mati.
+
+Catatan:
+
+- `order_calc_margin` untuk BTCUSD Exness mengembalikan 0 di kalkulator panel, padahal margin posisi nyata 2,03 USD. Ini hanya kosmetik; perlu dicek di simbol lain saat pasar buka.
+- Belum diuji:
+  - simbol forex/emas saat pasar buka (Senin);
+  - akses HP lewat Tailscale (Tailscale PC belum tersambung ke server koordinasi);
+  - tekan lama 500 ms di layar sentuh nyata.
+- Ditunda: menambah SL/TP lewat garis di ±ATR. Untuk sementara pakai tombol SL/TP di tab Posisi.
 
 ## GSTACK REVIEW REPORT
 

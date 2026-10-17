@@ -8,8 +8,9 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 3. [mockup/index.html](mockup/index.html): acuan tampilan dan perilaku (±80 alat gambar + submenu, replay, panel order, tampilan HP, halaman "Rencana"). Data simulasi; mesin chart mockup hanya peraga, aplikasi nyata memakai KLineChart. Jalankan dengan `python -m http.server 8765 --directory mockup` (`.claude/launch.json`).
 
 ## Status saat ini
-- Tahap 0 + 1a sedang dikerjakan (review eng selesai 2026-10-16, pengguna memilih "mulai implementasi").
-- Tahap 1b dan seterusnya: **wajib `/plan-eng-review` sendiri sebelum dibangun**. Jangan eksekusi tahap berikutnya sebelum pengguna menyetujui.
+- Tahap 0, 1a, 1b selesai. **Tahap 2 (trading manual) selesai dan lulus uji nyata di 2 akun demo** (2026-10-17). Rencana, review, dan hasil uji ada di [docs/designs/tahap-2-plan.md](docs/designs/tahap-2-plan.md). Uji nyata ulang: `scripts/tahap2_check.py`.
+- Setiap tahap berikutnya: **wajib `/plan-eng-review` sendiri sebelum dibangun**. Jangan eksekusi tahap berikutnya sebelum pengguna menyetujui.
+- Uji di luar database pengguna: jalankan server dengan `TRADEDESK_DB=<file lain>` dan password uji sendiri. Jangan pernah menimpa password aplikasi pengguna.
 
 ## Tahapan (otoritatif)
 | Tahap | Nama | Isi utama |

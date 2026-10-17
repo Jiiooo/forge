@@ -43,7 +43,8 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 
 /* chart */
 .chart-wrap { position: relative; flex: 1; min-height: 0; display: flex; background: var(--bg); }
-.chart { flex: 1; min-height: 0; }
+.chart { flex: 1; min-height: 0; min-width: 0; }   /* min-width 0: kanvas lebar tidak menahan chart saat jendela mengecil */
+.chart-wrap { min-width: 0; overflow: hidden; }
 .placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--bg); }
 .chart-error { position: absolute; left: 8px; bottom: 8px; color: var(--down); background: var(--panel); padding: 4px 8px; border-radius: 4px; cursor: pointer; z-index: 5; }
 /* chip konfirmasi geser garis (Tahap 2) */
@@ -190,7 +191,9 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
   .view-trade .chart-wrap, .view-trade .side, .view-accounts .chart-wrap, .view-accounts .side { display: none; }
   .view-trade .trade, .view-accounts .trade { height: auto; flex: 1; }
   .view-accounts .btabs > button { display: none; }
-  .acctsum { gap: 10px; }
+  .btabs { flex-wrap: wrap; }
+  .btabs .grow { display: none; }
+  .acctsum { gap: 10px; width: 100%; padding: 4px 4px 2px; flex-wrap: wrap; }
   .mnav { display: flex; flex: none; height: 56px; background: var(--panel); border-top: 1px solid var(--border); }
   .mnav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--muted); }
   .mnav button span { font-size: 18px; line-height: 1; }

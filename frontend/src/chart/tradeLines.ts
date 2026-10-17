@@ -94,6 +94,9 @@ export function registerTradeLineOverlay() {
       if (!e || y === undefined) return []
       const color = LINE_COLORS[e.kind]
       const figs: OverlayFigure[] = [
+        // area klik transparen ±6 px: garis 1 px sulit dikenai mouse/jari
+        { type: 'rect', attrs: { x: 0, y: y - 6, width: bounding.width, height: 12 },
+          styles: { style: 'fill', color: 'rgba(0,0,0,0)' } },
         { type: 'line', attrs: { coordinates: [{ x: 0, y }, { x: bounding.width, y }] },
           styles: { color, size: e.selected ? 2 : 1, style: e.kind === 'entry' ? 'solid' : 'dashed', dashedValue: [4, 3] } },
         { type: 'text', attrs: { x: 6, y: y - 2, text: e.draggable ? e.label : `${e.label} 🔒`, align: 'left', baseline: 'bottom' },
