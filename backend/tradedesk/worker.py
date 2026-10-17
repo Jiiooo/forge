@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import multiprocessing as mp
 import os
 import queue
 import time
@@ -485,8 +486,12 @@ def run_worker(spec: AccountSpec, cmd_q, evt_q, poll_ms: int = 200, gw_factory: 
             store.close()
         return  # supervisor memutuskan restart atau berhenti berdasarkan status ini
     last_hb = time.time()
+    # Bila server dimatikan paksa, worker yatim tetap memegang terminal (dan socket server yang diwarisi di Windows).
+    parent = mp.parent_process()
     try:
         while core.running:
+            if parent is not None and not parent.is_alive():
+                break
             t0 = time.time()
             while True:
                 try:

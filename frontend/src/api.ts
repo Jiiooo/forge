@@ -1,4 +1,5 @@
-// Klien REST + WebSocket TradeDesk Tahap 1b. Satu origin: semua lewat /api (Vite dev memproksi ke backend).
+// Klien REST + WebSocket TradeDesk. Satu origin: semua lewat /api (Vite dev memproksi ke backend).
+// Tahap 2: perintah trading wajib header X-TradeDesk (CSRF); server memblokir akun selain demo.
 
 export type AccountState =
   | 'STARTING' | 'HEALTHY' | 'DEGRADED' | 'RESTARTING' | 'IDENTITY_MISMATCH' | 'NEEDS_LOGIN' | 'FAILED'
@@ -24,6 +25,53 @@ export interface SymbolRow {
 export interface MapRow { broker_symbol: string; canonical: string; status: 'proposed' | 'confirmed' }
 export interface Quote { account_id: string; symbol: string; bid: number; ask: number; time_ms: number; detected_ms: number; held_ms: number }
 
+// ---- Tahap 2: trading ----
+export type Side = 'buy' | 'sell'
+export type OrderType = 'market' | 'limit' | 'stop'
+export type CommandKind = 'open' | 'close' | 'modify_sltp' | 'modify_pending' | 'cancel_pending'
+export type CommandStatus = 'QUEUED' | 'SENDING' | 'FILLED' | 'PLACED' | 'DONE' | 'REJECTED' | 'NOT_EXECUTED' | 'UNKNOWN'
+export interface Command {
+  client_id: string; account_id: string; kind: CommandKind; request: Record<string, any>; status: CommandStatus
+  created_at: number; finished_at: number | null; retcode: number | null; retcode_text: string | null
+  order_ticket: number | null; deal_ticket: number | null; position_ticket: number | null; filled_volume: number | null
+  candidates: { ticket: number; source?: string; volume?: number }[]; resolved_by: string | null
+}
+export interface Position {
+  ticket: number; symbol: string; side: Side; volume: number; price_open: number; price_current: number
+  sl: number; tp: number; swap: number; profit: number; time_ms: number; comment: string; magic: number
+}
+export interface PendingOrder {
+  ticket: number; symbol: string; side: Side; type: 'limit' | 'stop' | 'other'; volume: number; price_open: number
+  sl: number; tp: number; time_setup_ms: number; comment: string; magic: number
+}
+export interface AccountSnap {
+  account_id: string; balance: number; equity: number; margin: number; margin_free: number; margin_level: number
+  profit: number; currency: string; leverage: number; trade_mode: string | null
+}
+export interface SymbolSpec {
+  name: string; digits: number; point: number; volume_min: number; volume_max: number; volume_step: number
+  trade_stops_level: number; trade_contract_size: number; filling_mode: number; bid: number; ask: number
+}
+export interface TradeSettings { max_lot: number; deviation: number; one_click: boolean }
+export interface Deal {
+  ticket: number; order: number; position_id: number; symbol: string; side: Side | 'other'; entry: string
+  volume: number; price: number; profit: number; swap: number; commission: number; time_ms: number; comment: string
+}
+export interface CalcResult { volume: number; risk_money: number; risk_pct: number; margin: number | null; currency: string; note: string }
+export type TradeEvent =
+  | ({ type: 'account' } & AccountSnap)
+  | { type: 'positions'; account_id: string; items: Position[] }
+  | { type: 'orders'; account_id: string; items: PendingOrder[] }
+  | { type: 'command'; account_id: string; command: Command }
+
+/** client_id 8 karakter [a-z0-9]: dibuat sekali per order, dipakai ulang bila POST diulang (idempotensi). */
+export function newClientId(): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
+  const b = new Uint8Array(8)
+  crypto.getRandomValues(b)
+  return Array.from(b, (x) => chars[x % chars.length]).join('')
+}
+
 export const TIMEFRAMES = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN1'] as const
 export type Tf = (typeof TIMEFRAMES)[number]
 
@@ -33,11 +81,14 @@ let onUnauthorized: () => void = () => {}
 /** Dipanggil saat sesi habis (401 atau WS ditutup 1008): App kembali ke halaman login. */
 export function setUnauthorizedHandler(f: () => void) { onUnauthorized = f }
 
-async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function req<T>(method: string, path: string, body?: unknown, trade = false): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (trade) headers['X-TradeDesk'] = '1'
   const r = await fetch('/api' + path, {
     method,
     credentials: 'same-origin',
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
   if (r.status === 401) {
@@ -81,6 +132,36 @@ export const api = {
   candles: (id: string, symbol: string, tf: Tf, limit = 1000, to?: number) =>
     req<{ offset_known: boolean; bars: Bar[] }>('GET',
       `/candles?account_id=${q(id)}&symbol=${q(symbol)}&tf=${tf}&limit=${limit}` + (to !== undefined ? `&to=${to}` : '')),
+  // ---- trading ----
+  symbolInfo: (id: string, symbol: string) => req<SymbolSpec>('GET', `/symbol-info?account_id=${q(id)}&symbol=${q(symbol)}`),
+  calc: (body: { account_id: string; symbol: string; side: Side; price: number; sl: number; volume?: number; risk_pct?: number }) =>
+    req<CalcResult>('POST', '/calc', body),
+  commands: (id: string, limit = 100) => req<Command[]>('GET', `/commands?account_id=${q(id)}&limit=${limit}`),
+  createCommand: (client_id: string, account_id: string, kind: CommandKind, request: Record<string, unknown>) =>
+    req<{ command: Command; created: boolean }>('POST', '/commands', { client_id, account_id, kind, request }, true),
+  resolve: (client_id: string, executed: boolean, ticket?: number) =>
+    req<{ command: Command }>('POST', `/commands/${q(client_id)}/resolve`, { executed, ticket }, true),
+  positions: (id: string) => req<Position[]>('GET', `/positions?account_id=${q(id)}`),
+  orders: (id: string) => req<PendingOrder[]>('GET', `/orders?account_id=${q(id)}`),
+  accountSnapshot: (id: string) => req<AccountSnap>('GET', `/account-snapshot?account_id=${q(id)}`),
+  history: (id: string, from: number, to: number) =>
+    req<{ offset_known: boolean; deals: Deal[] }>('GET', `/history?account_id=${q(id)}&from=${from}&to=${to}`),
+  tradeSettings: (id: string) => req<TradeSettings>('GET', `/trade-settings/${q(id)}`),
+  putTradeSettings: (id: string, v: Partial<TradeSettings>) => req<TradeSettings>('PUT', `/trade-settings/${q(id)}`, v, true),
+}
+
+/** Kirim perintah. Bila jaringan putus sebelum ada jawaban, kirim ulang dengan client_id yang SAMA:
+ *  server mengembalikan perintah yang sudah ada, jadi tidak ada order ganda. */
+export async function sendCommand(client_id: string, account_id: string, kind: CommandKind, request: Record<string, unknown>,
+                                  attempts = 3): Promise<Command> {
+  for (let i = 1; ; i++) {
+    try {
+      return (await api.createCommand(client_id, account_id, kind, request)).command
+    } catch (e) {
+      if (!(e instanceof TypeError) || i >= attempts) throw e  // TypeError = fetch gagal di jaringan
+      await new Promise((r) => setTimeout(r, 500 * i))
+    }
+  }
 }
 
 type Listener<T> = (v: T) => void
@@ -90,6 +171,9 @@ class Live {
   private ws: WebSocket | null = null
   private subs = new Map<string, { accountId: string; symbol: string; tf: Tf | null; listeners: Set<Listener<any>> }>()
   private health = new Set<Listener<Health>>()
+  private trade = new Set<Listener<TradeEvent>>()
+  private resync = new Set<() => void>()
+  private everOpened = false
   private lastLatencySent = new Map<string, number>()
   private reconnectTimer: number | undefined
   private stopped = false
@@ -102,6 +186,9 @@ class Live {
     this.ws = ws
     ws.onopen = () => {
       for (const s of this.subs.values()) this.send({ type: 'subscribe', account_id: s.accountId, symbol: s.symbol, tf: s.tf })
+      // event selama koneksi putus tidak pernah sampai: muat ulang keadaan trading lewat REST
+      if (this.everOpened) this.resync.forEach((l) => l())
+      this.everOpened = true
     }
     ws.onmessage = (m) => this.onMessage(JSON.parse(m.data))
     ws.onclose = (e) => {
@@ -136,13 +223,17 @@ class Live {
         this.lastLatencySent.set(evt.account_id, now)
         this.send({ type: 'latency', account_id: evt.account_id, ms: now - evt.detected_ms - evt.held_ms })
       }
-    } else if (evt.type === 'error') console.warn('TradeDesk WS:', evt.error)
+    } else if (evt.type === 'account' || evt.type === 'positions' || evt.type === 'orders' || evt.type === 'command') {
+      this.trade.forEach((l) => l(evt as TradeEvent))
+    } else if (evt.type === 'resync') this.resync.forEach((l) => l())  // D7: ada event yang terbuang di server
+    else if (evt.type === 'error') console.warn('TradeDesk WS:', evt.error)
   }
 
   start() { this.stopped = false; this.connect() }
 
   stop() {
     this.stopped = true
+    this.everOpened = false
     window.clearTimeout(this.reconnectTimer)
     this.ws?.close()
     this.ws = null
@@ -151,6 +242,16 @@ class Live {
   onHealth(l: Listener<Health>): () => void {
     this.health.add(l)
     return () => this.health.delete(l)
+  }
+
+  onTrade(l: Listener<TradeEvent>): () => void {
+    this.trade.add(l)
+    return () => this.trade.delete(l)
+  }
+
+  onResync(l: () => void): () => void {
+    this.resync.add(l)
+    return () => this.resync.delete(l)
   }
 
   private subscribe<T>(accountId: string, symbol: string, tf: Tf | null, l: Listener<T>): () => void {

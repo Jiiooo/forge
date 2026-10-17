@@ -1,6 +1,8 @@
-export type MobileView = 'chart' | 'watch' | 'accounts'
+export type MobileView = 'chart' | 'watch' | 'trade' | 'accounts'
 
-const ITEMS: [MobileView, string, string][] = [['chart', '📈', 'Chart'], ['watch', '☰', 'Watchlist'], ['accounts', '◉', 'Akun']]
+const ITEMS: [MobileView, string, string][] = [
+  ['chart', '📈', 'Chart'], ['watch', '☰', 'Watchlist'], ['trade', '⇅', 'Trade'], ['accounts', '◉', 'Akun'],
+]
 
 export function MobileNav({ view, onView }: { view: MobileView; onView: (v: MobileView) => void }) {
   return (

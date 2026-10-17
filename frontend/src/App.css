@@ -47,8 +47,8 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--bg); }
 .chart-error { position: absolute; left: 8px; bottom: 8px; color: var(--down); background: var(--panel); padding: 4px 8px; border-radius: 4px; }
 
-/* panel status */
-.status { flex: none; max-height: 30%; overflow: auto; background: var(--panel); }
+/* panel status (tab Akun) */
+.status { overflow: auto; }
 .status table { width: 100%; border-collapse: collapse; }
 .status th, .status td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .status th { color: var(--muted); font-weight: 500; font-size: 11px; }
@@ -56,8 +56,73 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .hint { color: var(--warn); font-size: 11px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .retry { background: var(--accent); color: #fff; border-radius: 4px; padding: 2px 10px; }
 
+/* panel bawah: posisi / order / riwayat / jurnal / akun (Tahap 2) */
+.trade { flex: none; height: 240px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.btabs { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--border); flex: none; overflow-x: auto; scrollbar-width: none; }
+.btabs > button { padding: 6px 10px; border-radius: 4px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.btabs > button.on { color: var(--text); background: var(--panel2); }
+.cnt { background: var(--accent); color: #fff; border-radius: 8px; font-size: 10px; padding: 0 5px; margin-left: 4px; }
+.cnt.warn-bg { background: var(--warn); }
+.acctsum { display: flex; gap: 14px; font-size: 12px; color: var(--muted); white-space: nowrap; padding-right: 6px; }
+.acctsum b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.acctsum b.up { color: var(--up); } .acctsum b.down { color: var(--down); }
+.bbody { flex: 1; overflow: auto; }
+table.tt { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tt th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 500; font-size: 11px; text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tt td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tt th:first-child, .tt td:first-child { text-align: left; }
+.tt tr:hover td { background: var(--panel2); }
+.tt .acts { display: flex; gap: 4px; justify-content: flex-end; }
+.tt .x { padding: 3px 8px; border-radius: 3px; background: var(--panel2); }
+.tt .x.close:hover:not(:disabled) { background: var(--down); color: #fff; }
+.tt .x:disabled { opacity: .4; cursor: default; }
+.side-b { font-weight: 700; } .side-b.buy { color: var(--accent); } .side-b.sell { color: var(--down); }
+.empty { padding: 26px; text-align: center; color: var(--muted); }
+.jour { padding: 4px 10px; font-size: 12px; }
+.jrow { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--border); align-items: baseline; }
+.jrow time { color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+.warn-t { color: var(--warn); }
+.unknown { border: 1px solid var(--warn); border-radius: 6px; padding: 8px 10px; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; background: rgba(255,152,0,.06); }
+.small-seg { max-width: 360px; margin: 6px 10px; }
+
+/* kolom kanan: watchlist + panel order */
+.side { width: 280px; flex: none; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.order-panel { background: var(--panel); padding: 10px 12px 12px; flex: none; overflow-y: auto; max-height: 62%; }
+.sheet-handle { display: none; }
+.op-sym { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.op-sym b { font-size: 15px; }
+.seg { display: flex; background: var(--panel2); border-radius: 4px; padding: 2px; margin-bottom: 8px; }
+.seg button { flex: 1; padding: 5px; border-radius: 3px; color: var(--muted); font-weight: 600; }
+.seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.bs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: stretch; margin-bottom: 8px; }
+.bs button { border-radius: 4px; padding: 7px 4px; color: #fff; text-align: center; line-height: 1.2; }
+.bs .sell { background: var(--down); } .bs .buy { background: var(--accent); }
+.bs button:hover:not(:disabled) { filter: brightness(1.12); }
+.bs button:disabled { opacity: .45; cursor: default; }
+.bs button small { display: block; font-size: 10px; opacity: .85; }
+.bs button b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.bs .spr { display: flex; align-items: center; color: var(--muted); font-size: 11px; }
+.fld { display: grid; grid-template-columns: 74px 1fr; gap: 6px; align-items: center; margin-bottom: 6px; }
+.fld label { color: var(--muted); font-size: 12px; }
+.stepper { display: flex; }
+.stepper input { flex: 1; border-radius: 0; text-align: center; width: 0; }
+.stepper button { width: 28px; background: var(--panel2); border: 1px solid var(--border); }
+.stepper button:first-child { border-radius: 4px 0 0 4px; border-right: 0; } .stepper button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+.row-inline { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row-inline input { flex: 1; width: 0; min-width: 70px; }
+.op-info { font-size: 11px; color: var(--muted); margin: 6px 0 2px; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.op-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.blocked { background: rgba(242,54,69,.15); color: var(--down); font-weight: 700; padding: 6px 8px; border-radius: 4px; margin: 0 0 8px; }
+.ghost { background: var(--panel2); border-radius: 4px; padding: 6px 10px; white-space: nowrap; }
+.ghost:disabled { opacity: .5; }
+
+/* dialog konfirmasi */
+.kv div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--border); padding: 6px 0; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.primary.tone-buy { background: var(--accent); } .primary.tone-sell { background: var(--down); }
+
 /* watchlist */
-.watch { width: 280px; flex: none; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.watch { flex: 1; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 .watch-head, .watch-row { display: grid; grid-template-columns: 1fr 86px 62px 20px; gap: 6px; padding: 6px 10px; align-items: center; }
 .watch-head { color: var(--muted); font-size: 11px; grid-template-columns: 1fr 86px 62px 20px; }
 .watch-head span:not(:first-child), .watch-row span { text-align: right; }
@@ -103,12 +168,23 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 @media (max-width: 820px) {
   .hide-m { display: none; }
   .toolbar { display: none; }
-  .watch { width: auto; flex: 1; }
-  .view-chart .watch, .view-chart .status { display: none; }
-  .view-watch .center { display: none; }
-  .view-accounts .watch, .view-accounts .chart-wrap { display: none; }
-  .view-accounts .status { max-height: none; flex: 1; }
   .app { height: 100dvh; }
+  .side { width: auto; }
+  /* Chart: chart penuh + panel order sebagai lembar bawah */
+  .view-chart .trade, .view-chart .watch { display: none; }
+  .view-chart .body { position: relative; }
+  .view-chart .side { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; }
+  .view-chart .order-panel { max-height: 46px; overflow: hidden; border-radius: 12px 12px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.4); padding-top: 0; }
+  .view-chart .order-panel.open { max-height: 72vh; overflow-y: auto; }
+  .sheet-handle { display: block; width: 100%; padding: 12px 0; color: var(--muted); font-weight: 600; }
+  /* Watchlist */
+  .view-watch .center, .view-watch .order-panel { display: none; }
+  .view-watch .side { flex: 1; }
+  /* Trade & Akun: panel bawah memenuhi layar */
+  .view-trade .chart-wrap, .view-trade .side, .view-accounts .chart-wrap, .view-accounts .side { display: none; }
+  .view-trade .trade, .view-accounts .trade { height: auto; flex: 1; }
+  .view-accounts .btabs > button { display: none; }
+  .acctsum { gap: 10px; }
   .mnav { display: flex; flex: none; height: 56px; background: var(--panel); border-top: 1px solid var(--border); }
   .mnav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--muted); }
   .mnav button span { font-size: 18px; line-height: 1; }

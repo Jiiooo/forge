@@ -719,7 +719,7 @@ Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC).
   - Surfaced by: Section 1 A2 (D6); Section 2 Q1 (D7); D1
   - Files: backend/tradedesk/api.py, backend/tests/{test_trade_api,test_quotes}.py
   - Verify: `pytest -q` (semua hijau, termasuk regresi test_quotes/test_supervisor)
-- [ ] **T4 (P1, human: ~2 hari / CC: ~45 menit)** — frontend — OrderPanel, ConfirmDialog, TradeTabs (Posisi/Order/Riwayat/Jurnal/Akun), resync, tampilan HP
+- [x] **T4 (P1, human: ~2 hari / CC: ~45 menit)** — frontend — OrderPanel, ConfirmDialog, TradeTabs (Posisi/Order/Riwayat/Jurnal/Akun), resync, tampilan HP
   - Surfaced by: struktur D2; D1; D7
   - Files: frontend/src/trading/*, frontend/src/api.ts, frontend/src/store.ts, frontend/src/App.tsx
   - Verify: `npm test` di frontend/
