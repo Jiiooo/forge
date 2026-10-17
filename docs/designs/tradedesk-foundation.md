@@ -68,7 +68,7 @@ Supervisor (FastAPI app, 1 proses)
 ```
 - Komunikasi supervisor ↔ worker: antrian proses (multiprocessing Queue) atau pipe; semua panggilan MT5 hanya di dalam worker (paket tidak thread-safe).
 - Semua endpoint dan pesan WebSocket membawa `account_id`.
-- Gambar chart disimpan per akun + simbol kanonik + timeframe (atau per simbol kanonik bila sinkron antar-akun diaktifkan nanti).
+- Gambar chart disimpan per akun + simbol kanonik (atau per simbol kanonik bila sinkron antar-akun diaktifkan nanti). Setiap gambar punya visibilitas timeframe: bawaan semua TF, atau TF tertentu. Ini diubah dari "per akun + simbol + timeframe" lewat keputusan D5 eng review Tahap 3, 2026-10-17.
 
 ### Pengaman wajib (berlaku sejak kode pertama)
 1. **Verifikasi identitas terminal.** Setelah `initialize(path=...)` dan setelah setiap reconnect, worker membandingkan `account_info().login` dan `.server` dengan baris registry. Jika berbeda: status `IDENTITY_MISMATCH`, worker tidak melaporkan sehat dan menolak semua perintah (data maupun order). Pemeriksaan ini juga ada di skrip uji Tahap 0 dan menjadi kriteria lulus Tahap 1a.

@@ -43,4 +43,28 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P1 sebelum Tahap 5
 **Depends on:** Tahap 2 selesai
 
+### Template gambar (Tahap 5)
+
+**What:** Menyimpan gaya alat gambar (warna, tebal, level Fib, teks) sebagai template bernama, lalu memakainya saat menggambar.
+
+**Why:** Ada di daftar "Lebih dari TradingView" (CLAUDE.md). Ditunda lewat keputusan D1 eng review Tahap 3 agar Tahap 3 fokus pada alat, penyimpanan, dan kinerja.
+
+**Context:** `drawings.style` disimpan sebagai JSON, jadi template cukup berupa tabel kecil `drawing_templates(tool, name, style)` tanpa migrasi gambar.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** Tahap 3 selesai
+
+### Volume profile dengan data tick (Tahap 5)
+
+**What:** Histogram volume per level harga untuk rentang yang dipilih.
+
+**Why:** Ada di mockup. Ditunda lewat keputusan D2 eng review Tahap 3 karena versi dari bar hanya perkiraan dan bisa menyesatkan.
+
+**Context:** Worker sudah membaca tick (`symbol_info_tick`); butuh `copy_ticks_range` dan agregasi per harga di backend.
+
+**Effort:** M
+**Priority:** P3
+**Depends on:** Tahap 3 selesai
+
 ## Completed
