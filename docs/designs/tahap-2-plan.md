@@ -723,7 +723,7 @@ Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC).
   - Surfaced by: struktur D2; D1; D7
   - Files: frontend/src/trading/*, frontend/src/api.ts, frontend/src/store.ts, frontend/src/App.tsx
   - Verify: `npm test` di frontend/
-- [ ] **T5 (P1, human: ~1 hari / CC: ~30 menit)** — chart — Garis entry/SL/TP + geser dengan chip konfirmasi; entry posisi terkunci
+- [x] **T5 (P1, human: ~1 hari / CC: ~30 menit)** — chart — Garis entry/SL/TP + geser dengan chip konfirmasi; entry posisi terkunci
   - Surfaced by: rencana §8 (R3-13)
   - Files: frontend/src/chart/tradeLines.ts, frontend/src/components/LiveChart.tsx
   - Verify: `npm test` + cek manual di PC dan HP

@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { dispose, init, type Chart, type KLineData, type Period } from 'klinecharts'
-import { api, live, type Bar, type Health, type Tf } from '../api'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { dispose, init, type Chart, type KLineData, type OverlayEvent, type Period } from 'klinecharts'
+import { api, live, newClientId, sendCommand, type Bar, type Health, type PendingOrder, type Position, type Tf } from '../api'
 import { INDICATORS, type ChartType, type IndicatorPref } from '../store'
+import { TradeLineChip, type PendingMove } from '../chart/TradeLineChip'
+import {
+  GROUP_ID, LONG_PRESS_MS, OVERLAY_NAME, linesFor, linesKey, modifyRequest, plSign, registerTradeLineOverlay,
+  type LineExtend, type TradeLine,
+} from '../chart/tradeLines'
+import { money } from '../trading/validate'
 
 const PERIOD: Record<Tf, Period> = {
   M1: { type: 'minute', span: 1 }, M5: { type: 'minute', span: 5 }, M15: { type: 'minute', span: 15 },
@@ -30,12 +36,17 @@ interface Props {
   chartType: ChartType
   indicators: IndicatorPref[]
   health: Health | undefined
+  positions?: Position[]
+  orders?: PendingOrder[]
+  canTrade?: boolean
 }
 
-export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators, health }: Props) {
+export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators, health,
+                            positions = [], orders = [], canTrade = false }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const chartRef = useRef<Chart | null>(null)
   const [error, setError] = useState('')
+  const [dataReady, setDataReady] = useState(0)
   const ready = health?.state === 'HEALTHY' || health?.state === 'DEGRADED'
   const offsetKnown = health?.offset_known ?? false
   const latest = useRef({ chartType, indicators })
@@ -58,6 +69,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
           if (type === 'init') {
             const r = await api.candles(accountId, symbol, tf, 1000)
             callback(r.bars.map(toK), { backward: r.bars.length > 0 })
+            setDataReady((n) => n + 1)  // garis trading butuh bar terakhir sebagai titik waktu
           } else if (type === 'backward' && timestamp != null) {
             // riwayat lebih lama: lazy-load lewat parameter `to` (maks 5000 per permintaan)
             const r = await api.candles(accountId, symbol, tf, 1000, timestamp - 1)
@@ -93,12 +105,132 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
   useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, indicators) }, [indicators])
 
+  // ---------- garis entry/SL/TP + geser-untuk-ubah (Tahap 2) ----------
+  const lines = useMemo(() => linesFor(positions, orders, symbol, digits), [positions, orders, symbol, digits])
+  const key = linesKey(lines)
+  const linesRef = useRef<TradeLine[]>(lines)
+  linesRef.current = lines
+  const tradeRef = useRef({ positions, orders })
+  tradeRef.current = { positions, orders }
+  const selected = useRef<string | null>(null)
+  const touch = useRef({ isTouch: false, down: 0, held: 0 })
+  const [move, setMove] = useState<PendingMove | null>(null)
+  const moveRef = useRef<PendingMove | null>(null)
+  moveRef.current = move
+  const [busy, setBusy] = useState(false)
+  const [rebuild, setRebuild] = useState(0)
+
+  // HP: garis baru bisa digeser setelah ditekan lama 500 ms (desain); PC: cukup klik
+  useEffect(() => {
+    const node = el.current
+    if (!node) return
+    const down = (e: PointerEvent) => { touch.current = { isTouch: e.pointerType === 'touch', down: Date.now(), held: 0 } }
+    const up = () => { touch.current.held = Date.now() - touch.current.down }
+    node.addEventListener('pointerdown', down, true)
+    node.addEventListener('pointerup', up, true)
+    return () => { node.removeEventListener('pointerdown', down, true); node.removeEventListener('pointerup', up, true) }
+  }, [])
+
+  const extendOf = useCallback((line: TradeLine, isSelected: boolean): LineExtend =>
+    ({ ...line, draggable: line.draggable && canTrade, selected: isSelected, digits }), [canTrade, digits])
+
+  const setLine = useCallback((line: TradeLine, opts: { selected: boolean; price?: number }) => {
+    const chart = chartRef.current
+    const last = chart?.getDataList().at(-1)
+    if (!chart || !last) return
+    chart.overrideOverlay({
+      id: line.id, lock: !opts.selected, extendData: extendOf(line, opts.selected),
+      ...(opts.price !== undefined ? { points: [{ timestamp: last.timestamp, value: opts.price }] } : {}),
+    })
+  }, [extendOf])
+
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart || moveRef.current) return  // jangan bangun ulang selama chip konfirmasi terbuka
+    registerTradeLineOverlay()
+    chart.removeOverlay({ groupId: GROUP_ID })
+    selected.current = null
+    const last = chart.getDataList().at(-1)
+    if (!last) return
+    const find = (id: string) => linesRef.current.find((l) => l.id === id)
+    const onClick = ({ overlay }: OverlayEvent<LineExtend>) => {
+      const line = find(overlay.id)
+      if (!line || !line.draggable || !canTrade || moveRef.current) return
+      if (touch.current.isTouch && touch.current.held < LONG_PRESS_MS) return
+      const prev = selected.current && find(selected.current)
+      if (prev && prev.id !== line.id) setLine(prev, { selected: false })
+      selected.current = line.id
+      setLine(line, { selected: true })
+    }
+    const onDeselected = ({ overlay }: OverlayEvent<LineExtend>) => {
+      const line = find(overlay.id)
+      if (!line || moveRef.current || selected.current !== line.id) return
+      selected.current = null
+      setLine(line, { selected: false })
+    }
+    const onPressedMoveEnd = ({ overlay }: OverlayEvent<LineExtend>) => {
+      const line = find(overlay.id)
+      const raw = overlay.points[0]?.value
+      if (!line || raw === undefined || selected.current !== line.id) return
+      const price = Number(raw.toFixed(digits))
+      if (price === line.price) { setLine(line, { selected: true, price: line.price }); return }
+      const coord = chartRef.current?.convertToPixel({ timestamp: overlay.points[0]?.timestamp, value: price },
+                                                    { paneId: CANDLE_PANE }) as { y?: number } | undefined
+      const pending: PendingMove = { line, price, y: coord?.y ?? 40, pl: line.kind === 'entry' && line.owner === 'order' ? '—' : '…' }
+      setMove(pending)
+      if (pending.pl === '…') {
+        // P/L di level itu dihitung terminal (order_calc_profit) untuk akun ini sendiri
+        const open = line.owner === 'order' ? (tradeRef.current.orders.find((o) => o.ticket === line.ticket)?.price_open ?? line.openPrice)
+                                            : line.openPrice
+        api.calc({ account_id: accountId, symbol, side: line.side, price: open, sl: price, volume: line.volume }).then((r) => {
+          const sign = plSign(line.side, open, price)
+          setMove((m) => (m && m.line.id === line.id ? { ...m, pl: `${sign < 0 ? '−' : sign > 0 ? '+' : ''}${money(r.risk_money)} ${r.currency}` } : m))
+        }, () => setMove((m) => (m ? { ...m, pl: '—' } : m)))
+      }
+    }
+    for (const line of linesRef.current) {
+      chart.createOverlay({
+        name: OVERLAY_NAME, groupId: GROUP_ID, id: line.id, paneId: CANDLE_PANE, lock: true, zLevel: 10,
+        points: [{ timestamp: last.timestamp, value: line.price }], extendData: extendOf(line, false),
+        onClick: onClick as never, onDeselected: onDeselected as never, onPressedMoveEnd: onPressedMoveEnd as never,
+      })
+    }
+  }, [key, dataReady, canTrade, rebuild, digits, accountId, symbol, extendOf, setLine])
+
+  const closeMove = useCallback((revert: boolean) => {
+    const m = moveRef.current
+    if (m && revert) setLine(m.line, { selected: false, price: m.line.price })  // garis kembali ke posisi semula
+    selected.current = null
+    setMove(null)
+    setRebuild((n) => n + 1)
+  }, [setLine])
+  const cancelMove = useCallback(() => closeMove(true), [closeMove])
+
+  const confirmMove = async () => {
+    const m = moveRef.current
+    if (!m) return
+    const req = modifyRequest(m.line, m.price, tradeRef.current.positions, tradeRef.current.orders)
+    if (!req) { setError('Posisi/order sudah tidak ada'); closeMove(true); return }
+    setBusy(true)
+    try {
+      const c = await sendCommand(newClientId(), accountId, req.kind, req.request)  // satu konfirmasi = satu modify
+      if (c.status === 'REJECTED') { setError(`Ditolak: ${c.retcode_text ?? ''}`); closeMove(true) }
+      else closeMove(false)
+    } catch (e) {
+      setError((e as Error).message)
+      closeMove(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="chart-wrap">
       {/* Elemen chart selalu ada: kalau diganti placeholder, dispose() KLineChart gagal (removeChild). */}
       <div ref={el} className="chart" />
       {!ready && <div className="placeholder">Menunggu akun terhubung…</div>}
-      {error && <div className="chart-error">{error}</div>}
+      {error && <div className="chart-error" onClick={() => setError('')}>{error} ✕</div>}
+      {move && <TradeLineChip move={move} digits={digits} busy={busy} error="" onConfirm={confirmMove} onCancel={cancelMove} />}
     </div>
   )
 }

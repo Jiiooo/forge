@@ -106,7 +106,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
         <LeftToolbar />
         <main className="center">
           <LiveChart accountId={accountId} symbol={per.symbol} digits={digits(per.symbol)} tf={per.tf}
-                     chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]} />
+                     chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
+                     positions={trading.positions} orders={trading.orders} canTrade={ready && tradeMode === 'demo'} />
           <TradeTabs accountId={accountId} state={trading} digits={digits} display={display}
                      canTrade={ready && tradeMode === 'demo'} tab={view === 'accounts' ? 'accounts' : undefined}
                      accountsPanel={statusPanel} />
