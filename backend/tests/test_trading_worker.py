@@ -19,7 +19,7 @@ BUY = {"symbol": "XAUUSD", "side": "buy", "type": "market", "volume": 0.1, "sl":
 def make(tmp_path, *, trade_mode: int = 0, **fake_kw):
     clock = Clock()
     fake = FakeMT5(now_fn=clock, trade_mode=trade_mode, **fake_kw)
-    fake.selected.add("XAUUSD")
+
     store = CommandStore(tmp_path / "td.db")
     events: list = []
     core = WorkerCore(SPEC, fake, events.append, now=clock, sleep=clock.sleep, store=store)

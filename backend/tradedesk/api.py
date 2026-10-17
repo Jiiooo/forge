@@ -1,4 +1,4 @@
-"""REST + WebSocket TradeDesk (Tahap 1b): satu origin, login wajib, tanpa endpoint order.
+"""REST + WebSocket TradeDesk: satu origin, login wajib (Tahap 1b), trading manual ke akun demo (Tahap 2).
 
 Jalankan (dari folder backend/, venv aktif):
     python -m tradedesk.api
@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .metrics import MetricsLogger
-from .orders import CommandStore
+from .orders import KINDS, CommandStore, ConflictError, ValidationError, canonical_request, validate
 from .protocol import AccountSpec, TIMEFRAMES
 from .registry import Registry, load_accounts_file
 from .supervisor import Supervisor
@@ -35,6 +35,18 @@ MAX_WATCHLIST = 50
 MAX_UI_SETTINGS_BYTES = 20_000
 DEFAULT_WATCHLIST = ("XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD")
 CANONICAL_RE = re.compile(r"^[A-Z0-9._-]{1,20}$")
+TRADE_EVENTS = ("account", "positions", "orders", "command")
+TRADE_FLUSH_EVERY = 2            # flush event trading tiap 2 × 250 ms (≤ 2/dtk per kunci)
+SYMBOL_INFO_CACHE_S = 60
+MAX_HISTORY_MS = 90 * 86_400_000
+TRADE_DEFAULTS = {"max_lot": 1.0, "deviation": 10, "one_click": False}
+REQUEST_FIELDS = {   # field request yang boleh dikirim browser per jenis perintah
+    "open": {"symbol", "side", "type", "volume", "price", "sl", "tp"},
+    "close": {"symbol", "side", "ticket", "volume"},
+    "modify_sltp": {"symbol", "side", "ticket", "sl", "tp"},
+    "modify_pending": {"symbol", "side", "ticket", "price", "sl", "tp"},
+    "cancel_pending": {"symbol", "ticket"},
+}
 
 
 class Client:
@@ -44,12 +56,16 @@ class Client:
         self.bar_subs: set[tuple[str, str, str]] = set()   # (akun, simbol, tf)
         self.quote_subs: set[tuple[str, str]] = set()      # (akun, simbol)
         self.pending_quotes: dict[tuple[str, str], dict] = {}
+        # D7: status trading disimpan latest-wins per kunci, tidak bisa tergeser antrian
+        self.pending_trade: dict[tuple[str, str], dict] = {}
+        self.needs_resync = False
         self.queue: asyncio.Queue[dict] = asyncio.Queue(CLIENT_QUEUE)
 
     def push(self, evt: dict) -> None:
         if self.queue.full():  # klien lambat: buang event tertua, jangan tahan supervisor
             with contextlib.suppress(asyncio.QueueEmpty):
                 self.queue.get_nowait()
+            self.needs_resync = True  # bisa saja status order yang terbuang: browser harus memuat ulang
         self.queue.put_nowait(evt)
 
     def on_event(self, evt: dict) -> None:
@@ -61,6 +77,9 @@ class Client:
         elif t == "tick" and (evt["account_id"], evt["symbol"]) in self.quote_subs:
             # hanya tick terakhir per simbol yang disimpan; dikirim oleh flush_quotes
             self.pending_quotes[(evt["account_id"], evt["symbol"])] = evt
+        elif t in TRADE_EVENTS:
+            key = evt["command"]["client_id"] if t == "command" else evt["account_id"]
+            self.pending_trade[(t, key)] = evt
 
     def flush_quotes(self, now_ms: int) -> None:
         for evt in self.pending_quotes.values():
@@ -68,6 +87,19 @@ class Client:
                        "ask": evt["ask"], "time_ms": evt["time_ms"], "detected_ms": evt["detected_ms"],
                        "held_ms": max(0, now_ms - evt["detected_ms"])})
         self.pending_quotes.clear()
+        self._maybe_resync()
+
+    def flush_trade(self) -> None:
+        for evt in self.pending_trade.values():
+            self.push(evt)
+        self.pending_trade.clear()
+        self._maybe_resync()
+
+    def _maybe_resync(self) -> None:
+        """Setelah ada event terbuang, kirim `resync` begitu antrian longgar; frontend memuat ulang lewat REST."""
+        if self.needs_resync and self.queue.qsize() < CLIENT_QUEUE // 2:
+            self.needs_resync = False
+            self.queue.put_nowait({"type": "resync"})
 
 
 class Hub:
@@ -84,6 +116,20 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     settings = settings or Settings()
     hub = Hub()
     st: dict[str, Any] = {}
+    snapshots: dict[tuple[str, str], dict] = {}            # (jenis, akun) -> snapshot terakhir dari worker
+    symbol_info_cache: dict[tuple[str, str], tuple[float, dict]] = {}
+
+    def on_sup_event(evt: dict) -> None:
+        """Event supervisor → browser. Event command diperkaya dengan baris lengkap dari tabel commands."""
+        t = evt.get("type")
+        if t == "command":
+            row = st["store"].get(evt["client_id"])
+            if row is None:
+                return
+            evt = {"type": "command", "account_id": row["account_id"], "command": row}
+        elif t in ("account", "positions", "orders"):
+            snapshots[(t, evt["account_id"])] = evt
+        hub.broadcast(evt)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -94,7 +140,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         specs = registry.list(only={s.id for s in file_specs})
         metrics = MetricsLogger(settings.metrics_dir, {s.id: s.terminal_path for s in specs})
         store = CommandStore(settings.db_path)
-        sup = Supervisor(specs, on_event=hub.broadcast, on_offset=registry.save_offset,
+        sup = Supervisor(specs, on_event=on_sup_event, on_offset=registry.save_offset,
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path))
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
                   store=store)
@@ -110,11 +156,15 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             registry.close()
 
     async def _quote_loop() -> None:
+        n = 0
         while True:
             await asyncio.sleep(QUOTE_INTERVAL_S)
+            n += 1
             now_ms = int(time.time() * 1000)
             for c in list(hub.clients):
                 c.flush_quotes(now_ms)
+                if n % TRADE_FLUSH_EVERY == 0:
+                    c.flush_trade()
 
     app = FastAPI(title="TradeDesk", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -262,6 +312,192 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             raise HTTPException(503, reply.error)
         return reply.data
 
+    # ---------- trading (Tahap 2) ----------
+    def require_csrf(request: Request) -> None:
+        """Route yang mengubah akun wajib header khusus + JSON (memaksa preflight; tambahan atas SameSite=Strict)."""
+        ctype = request.headers.get("content-type", "")
+        if request.headers.get("x-tradedesk") != "1" or not ctype.startswith("application/json"):
+            raise HTTPException(403, "Permintaan trading wajib header X-TradeDesk dan JSON")
+
+    def trade_mode_of(account_id: str) -> str | None:
+        hb = st["sup"].accounts[account_id].last_heartbeat
+        return hb.trade_mode if hb else None
+
+    def trade_settings(account_id: str) -> dict:
+        saved = st["registry"].get_setting(f"trade:{account_id}", {})
+        out = dict(TRADE_DEFAULTS)
+        if isinstance(saved, dict):
+            out.update({k: saved[k] for k in TRADE_DEFAULTS if k in saved})
+        # D1: one-click hanya berlaku di akun demo, walau tersimpan aktif
+        out["one_click"] = bool(out["one_click"]) and trade_mode_of(account_id) == "demo"
+        return out
+
+    def clean_request(kind: str, raw: Any, deviation: int) -> dict:
+        if kind not in KINDS:
+            raise HTTPException(422, f"Jenis perintah tidak dikenal: {kind}")
+        if not isinstance(raw, dict):
+            raise HTTPException(422, "request wajib berupa objek")
+        extra = set(raw) - REQUEST_FIELDS[kind]
+        if extra:
+            raise HTTPException(422, f"Field tidak dikenal untuk {kind}: {sorted(extra)}")
+        req: dict = {}
+        for k, v in raw.items():
+            if v is None:
+                continue
+            if k in ("symbol", "side", "type"):
+                if not isinstance(v, str) or not 0 < len(v) <= 32:
+                    raise HTTPException(422, f"{k} tidak valid")
+            elif k == "ticket":
+                if not isinstance(v, int) or isinstance(v, bool):
+                    raise HTTPException(422, "ticket harus bilangan bulat")
+            elif not isinstance(v, (int, float)) or isinstance(v, bool):
+                raise HTTPException(422, f"{k} harus angka")
+            req[k] = float(v) if k in ("volume", "price", "sl", "tp") else v
+        if "symbol" not in req:
+            raise HTTPException(422, "symbol wajib diisi")
+        if kind in ("open", "close"):
+            req["deviation"] = int(deviation)
+        return req
+
+    async def fresh_symbol_info(account_id: str, symbol: str) -> dict:
+        reply = await st["sup"].symbol_info(account_id, symbol)
+        if not reply.ok:
+            raise HTTPException(503, reply.error)
+        symbol_info_cache[(account_id, symbol)] = (time.monotonic(), reply.data)
+        return reply.data
+
+    @api.get("/symbol-info")
+    async def symbol_info(account_id: str, symbol: str) -> dict:
+        account(account_id)
+        hit = symbol_info_cache.get((account_id, symbol))
+        if hit and time.monotonic() - hit[0] < SYMBOL_INFO_CACHE_S:
+            return hit[1]
+        return await fresh_symbol_info(account_id, symbol)
+
+    @api.post("/calc")
+    async def calc(body: dict = Body(...)) -> dict:
+        acc_id = str(body.get("account_id", ""))
+        account(acc_id)
+        side, symbol = body.get("side"), body.get("symbol")
+        price, sl = body.get("price"), body.get("sl")
+        volume, risk_pct = body.get("volume"), body.get("risk_pct")
+        nums = [price, sl] + [x for x in (volume, risk_pct) if x is not None]
+        if side not in ("buy", "sell") or not isinstance(symbol, str) or not all(
+                isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 for x in nums):
+            raise HTTPException(422, "Isi simbol, arah, harga, SL, dan lot atau % risiko")
+        if (volume is None) == (risk_pct is None):
+            raise HTTPException(422, "Isi salah satu: lot atau % risiko")
+        if risk_pct is not None and risk_pct > 100:
+            raise HTTPException(422, "% risiko maksimal 100")
+        reply = await st["sup"].calc_risk(acc_id, symbol=symbol, side=side, price=float(price), sl=float(sl),
+                                          volume=None if volume is None else float(volume),
+                                          risk_pct=None if risk_pct is None else float(risk_pct))
+        if not reply.ok:
+            raise HTTPException(503, reply.error)
+        return reply.data
+
+    @api.get("/trade-settings/{account_id}")
+    def get_trade_settings(account_id: str) -> dict:
+        account(account_id)
+        return trade_settings(account_id)
+
+    @api.put("/trade-settings/{account_id}", dependencies=[Depends(require_csrf)])
+    def put_trade_settings(account_id: str, body: dict = Body(...)) -> dict:
+        account(account_id)
+        cur = trade_settings(account_id)
+        max_lot = body.get("max_lot", cur["max_lot"])
+        deviation = body.get("deviation", cur["deviation"])
+        one_click = body.get("one_click", cur["one_click"])
+        if not isinstance(max_lot, (int, float)) or isinstance(max_lot, bool) or not 0 < max_lot <= 100:
+            raise HTTPException(422, "Batas lot harus antara 0 dan 100")
+        if not isinstance(deviation, int) or isinstance(deviation, bool) or not 0 <= deviation <= 1000:
+            raise HTTPException(422, "Deviation harus bilangan bulat 0–1000 point")
+        if not isinstance(one_click, bool):
+            raise HTTPException(422, "one_click harus true/false")
+        if one_click and trade_mode_of(account_id) != "demo":
+            raise HTTPException(403, "One-click trading hanya untuk akun demo")
+        st["registry"].set_setting(f"trade:{account_id}",
+                                   {"max_lot": float(max_lot), "deviation": deviation, "one_click": one_click})
+        return trade_settings(account_id)
+
+    @api.post("/commands", dependencies=[Depends(require_csrf)])
+    async def create_command(body: dict = Body(...)) -> dict:
+        store: CommandStore = st["store"]
+        sup: Supervisor = st["sup"]
+        acc_id, cid, kind = str(body.get("account_id", "")), str(body.get("client_id", "")), str(body.get("kind", ""))
+        account(acc_id)
+        ts = trade_settings(acc_id)
+        req = clean_request(kind, body.get("request"), ts["deviation"])
+        existing = store.get(cid)
+        if existing is not None:
+            # D6: kirim ulang (isi sama) → perintah lama; isi berbeda → 409, tidak ada yang dikirim
+            if existing["account_id"] != acc_id or existing["kind"] != kind or \
+                    canonical_request(existing["request"]) != canonical_request(req):
+                raise HTTPException(409, "client_id sudah dipakai untuk order lain")
+            return {"command": existing, "created": False}
+        block = sup.trade_block_reason(acc_id)
+        if block:
+            raise HTTPException(403, block)
+        info = await fresh_symbol_info(acc_id, req["symbol"])
+        try:
+            validate(kind, req, info, info.get("bid") or None, info.get("ask") or None,
+                     max_lot=float(ts["max_lot"]))
+            row, created = store.create(cid, acc_id, kind, req, int(time.time() * 1000))
+        except ConflictError as e:
+            raise HTTPException(409, str(e))
+        except ValidationError as e:
+            raise HTTPException(422, str(e))
+        if created:
+            sup.submit(acc_id, cid)
+            on_sup_event({"type": "command", "account_id": acc_id, "client_id": cid, "status": row["status"]})
+        return {"command": row, "created": created}
+
+    @api.get("/commands")
+    def list_commands(account_id: str, limit: int = Query(100, ge=1, le=500)) -> list[dict]:
+        account(account_id)
+        return st["store"].list(account_id, limit)
+
+    @api.post("/commands/{client_id}/resolve", dependencies=[Depends(require_csrf)])
+    def resolve_command(client_id: str, body: dict = Body(...)) -> dict:
+        executed, ticket = body.get("executed"), body.get("ticket")
+        if not isinstance(executed, bool) or (ticket is not None and (not isinstance(ticket, int) or isinstance(ticket, bool))):
+            raise HTTPException(422, "executed wajib true/false, ticket bilangan bulat")
+        try:
+            row = st["store"].resolve_by_user(client_id, executed, ticket, int(time.time() * 1000))
+        except ValidationError as e:
+            raise HTTPException(422, str(e))
+        on_sup_event({"type": "command", "account_id": row["account_id"], "client_id": client_id, "status": row["status"]})
+        return {"command": row}
+
+    @api.get("/positions")
+    def positions(account_id: str) -> list[dict]:
+        account(account_id)
+        return snapshots.get(("positions", account_id), {}).get("items", [])
+
+    @api.get("/orders")
+    def pending_orders(account_id: str) -> list[dict]:
+        account(account_id)
+        return snapshots.get(("orders", account_id), {}).get("items", [])
+
+    @api.get("/account-snapshot")
+    def account_snapshot(account_id: str) -> dict:
+        account(account_id)
+        snap = snapshots.get(("account", account_id))
+        if snap is None:
+            raise HTTPException(503, "Data akun belum tersedia")
+        return snap
+
+    @api.get("/history")
+    async def history(account_id: str, from_ms: int = Query(..., alias="from", ge=0),
+                      to_ms: int = Query(..., alias="to", ge=0)) -> dict:
+        account(account_id)
+        if to_ms <= from_ms or to_ms - from_ms > MAX_HISTORY_MS:
+            raise HTTPException(422, "Rentang riwayat harus 1 milidetik sampai 90 hari")
+        reply = await st["sup"].history(account_id, from_ms, to_ms)
+        if not reply.ok:
+            raise HTTPException(503, reply.error)
+        return reply.data
+
     app.include_router(public)
     app.include_router(api)
 
@@ -277,6 +513,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         sup: Supervisor = st["sup"]
         for acc in sup.accounts.values():
             client.push(acc.health().to_json())
+        for snap in list(snapshots.values()):  # keadaan trading terakhir untuk klien baru
+            client.push(snap)
 
         async def sender() -> None:
             last_check = time.monotonic()

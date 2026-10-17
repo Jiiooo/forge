@@ -85,6 +85,25 @@ class GetSymbolInfo:
     symbol: str
 
 
+@dataclass(frozen=True)
+class GetHistory:
+    req_id: str
+    from_ms: int  # UTC ms
+    to_ms: int
+
+
+@dataclass(frozen=True)
+class CalcRisk:
+    """Risiko $ untuk lot tertentu, atau lot dari % risiko (order_calc_profit di akun itu sendiri)."""
+    req_id: str
+    symbol: str
+    side: str            # buy | sell
+    price: float         # harga entry
+    sl: float
+    volume: float | None = None
+    risk_pct: float | None = None
+
+
 # ---- worker -> supervisor ----
 @dataclass(frozen=True)
 class Heartbeat:

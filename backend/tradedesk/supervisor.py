@@ -16,7 +16,8 @@ from typing import Any, Callable, Protocol
 
 from .orders import CommandStore
 from .protocol import (
-    AccountSnapshot, AccountSpec, Bar, CommandUpdate, ExecuteCommand, GetCandles, GetSymbolInfo, GetSymbols,
+    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo,
+    GetSymbols,
     Heartbeat, HealthView, OffsetUpdate, Orders, Positions, Reconcile, Reply, Shutdown, State, Subscribe, Tick,
     Unsubscribe,
 )
@@ -297,6 +298,12 @@ class Supervisor:
 
     async def symbol_info(self, account_id: str, symbol: str) -> Reply:
         return await self.request(account_id, lambda rid: GetSymbolInfo(rid, symbol))
+
+    async def history(self, account_id: str, from_ms: int, to_ms: int) -> Reply:
+        return await self.request(account_id, lambda rid: GetHistory(rid, from_ms, to_ms))
+
+    async def calc_risk(self, account_id: str, **kw: Any) -> Reply:
+        return await self.request(account_id, lambda rid: CalcRisk(rid, **kw))
 
     # ---------- langganan ----------
     def _resubscribe(self, acc: AccountSupervisor) -> None:

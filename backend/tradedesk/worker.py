@@ -14,7 +14,8 @@ from typing import Callable
 from . import orders
 from .mt5gw import ACCOUNT_TRADE_MODE, Gateway
 from .protocol import (
-    AccountSnapshot, AccountSpec, Bar, CommandUpdate, ExecuteCommand, GetCandles, GetSymbolInfo, GetSymbols,
+    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo,
+    GetSymbols,
     Heartbeat, OffsetUpdate, Orders, Positions, Reconcile, Reply, Shutdown, State, Subscribe, Tick, TIMEFRAMES,
     Unsubscribe,
 )
@@ -143,6 +144,10 @@ class WorkerCore:
             self.emit(self.candles(cmd))
         elif isinstance(cmd, GetSymbolInfo):
             self.emit(self.symbol_info(cmd))
+        elif isinstance(cmd, GetHistory):
+            self.emit(self.history(cmd))
+        elif isinstance(cmd, CalcRisk):
+            self.emit(self.calc_risk(cmd))
         elif isinstance(cmd, ExecuteCommand):
             self.execute(cmd.client_id)
         elif isinstance(cmd, Reconcile):
@@ -230,6 +235,58 @@ class WorkerCore:
         self.snapshot()
 
     # ---------- trading (Tahap 2) ----------
+    def history(self, cmd: GetHistory) -> Reply:
+        """Riwayat deal; rentang UTC dikonversi ke jam server, waktu hasil kembali ke UTC."""
+        off = self.offset_s or 0
+        rows = self.gw.history_deals_get(cmd.from_ms // 1000 + off, cmd.to_ms // 1000 + off)
+        if rows is None:
+            code, msg = self.gw.last_error()
+            return Reply(cmd.req_id, False, error=f"history_deals_get gagal ({code}): {msg}")
+        return Reply(cmd.req_id, True, {"offset_known": self.offset_known, "deals": [
+            {"ticket": int(d.ticket), "order": int(d.order), "position_id": int(getattr(d, "position_id", 0)),
+             "symbol": str(d.symbol), "side": "buy" if int(d.type) == 0 else ("sell" if int(d.type) == 1 else "other"),
+             "entry": {0: "in", 1: "out", 2: "inout", 3: "out_by"}.get(int(getattr(d, "entry", 0)), "other"),
+             "volume": float(d.volume), "price": float(getattr(d, "price", 0)), "profit": float(getattr(d, "profit", 0)),
+             "swap": float(getattr(d, "swap", 0)), "commission": float(getattr(d, "commission", 0)),
+             "time_ms": self.to_utc_ms(int(d.time_msc)), "comment": str(getattr(d, "comment", "")),
+             "magic": int(getattr(d, "magic", 0))}
+            for d in rows]})
+
+    def calc_risk(self, cmd: CalcRisk) -> Reply:
+        """Rugi $ di SL untuk lot tertentu, atau lot terbesar (kelipatan step) untuk % risiko dari balance."""
+        info = self.gw.symbol_info(cmd.symbol)
+        ai = self.gw.account_info()
+        if info is None or ai is None:
+            code, msg = self.gw.last_error()
+            return Reply(cmd.req_id, False, error=f"Data simbol/akun tidak tersedia ({code}): {msg}")
+        otype = orders.ORDER_TYPE[(cmd.side, "market")]
+        per_lot = self.gw.order_calc_profit(otype, cmd.symbol, 1.0, cmd.price, cmd.sl)
+        if per_lot is None:
+            code, msg = self.gw.last_error()
+            return Reply(cmd.req_id, False, error=f"order_calc_profit gagal ({code}): {msg}")
+        loss_per_lot = abs(float(per_lot))
+        step, vmin, vmax = float(info.volume_step), float(info.volume_min), float(info.volume_max)
+        balance = float(getattr(ai, "balance", 0))
+        volume = cmd.volume
+        if cmd.risk_pct is not None:
+            if loss_per_lot <= 0:
+                return Reply(cmd.req_id, False, error="SL sama dengan harga entry")
+            raw = balance * cmd.risk_pct / 100 / loss_per_lot
+            volume = min(vmax, int(raw / step + 1e-9) * step)
+            volume = round(volume, 8)
+            if volume < vmin:
+                return Reply(cmd.req_id, True, {"volume": 0.0, "risk_money": 0.0, "risk_pct": 0.0, "margin": 0.0,
+                                                "currency": str(getattr(ai, "currency", "")),
+                                                "note": f"Risiko {cmd.risk_pct:g}% terlalu kecil untuk lot minimum {vmin:g}"})
+        if volume is None:
+            return Reply(cmd.req_id, False, error="Isi lot atau % risiko")
+        margin = self.gw.order_calc_margin(otype, cmd.symbol, volume, cmd.price)
+        risk = round(loss_per_lot * volume, 2)
+        return Reply(cmd.req_id, True, {"volume": volume, "risk_money": risk,
+                                        "risk_pct": round(risk / balance * 100, 2) if balance else 0.0,
+                                        "margin": float(margin) if margin is not None else None,
+                                        "currency": str(getattr(ai, "currency", "")), "note": ""})
+
     def symbol_info(self, cmd: GetSymbolInfo) -> Reply:
         info = self.gw.symbol_info(cmd.symbol)
         if info is None:
@@ -280,6 +337,7 @@ class WorkerCore:
         if block:
             self._reject_queued(client_id, block)
             return
+        self.gw.symbol_select(req["symbol"], True)  # tick hanya tersedia untuk simbol di Market Watch
         info = self.gw.symbol_info(req["symbol"])
         tick = self.gw.symbol_info_tick(req["symbol"])
         if info is None or tick is None or not tick.bid:
@@ -405,7 +463,8 @@ def symbol_spec(info) -> dict:
             "volume_max": float(g("volume_max")), "volume_step": float(g("volume_step")),
             "trade_stops_level": int(g("trade_stops_level")), "trade_freeze_level": int(g("trade_freeze_level")),
             "filling_mode": int(g("filling_mode")), "trade_mode": int(g("trade_mode")),
-            "trade_exemode": int(g("trade_exemode")), "currency_profit": str(g("currency_profit", ""))}
+            "trade_exemode": int(g("trade_exemode")), "currency_profit": str(g("currency_profit", "")),
+            "bid": float(g("bid")), "ask": float(g("ask"))}
 
 
 def run_worker(spec: AccountSpec, cmd_q, evt_q, poll_ms: int = 200, gw_factory: Callable[[], Gateway] | None = None,

@@ -151,7 +151,18 @@ class FakeMT5:
                                trade_contract_size=100.0 if xau else 100000.0, trade_tick_value=1.0,
                                trade_tick_size=0.01 if xau else 0.00001, volume_min=0.01, volume_max=100.0,
                                volume_step=0.01, trade_stops_level=0, trade_freeze_level=0,
-                               filling_mode=self.filling_mode, trade_mode=4, trade_exemode=2, currency_profit="USD")
+                               filling_mode=self.filling_mode, trade_mode=4, trade_exemode=2, currency_profit="USD",
+                               bid=self.prices[symbol], ask=round(self.prices[symbol] + 0.0002, 5))
+
+    def _contract(self, symbol: str) -> float:
+        return 100.0 if symbol.startswith("XAU") else 100000.0
+
+    def order_calc_profit(self, order_type: int, symbol: str, volume: float, price_open: float, price_close: float):
+        sign = 1 if order_type == 0 else -1
+        return round((price_close - price_open) * sign * volume * self._contract(symbol), 2)
+
+    def order_calc_margin(self, order_type: int, symbol: str, volume: float, price: float):
+        return round(volume * self._contract(symbol) * price / 200, 2)
 
     # send_mode:
     #   ok        – dieksekusi, retcode 10009

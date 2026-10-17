@@ -58,3 +58,57 @@ def test_four_flushes_per_second_bound():
     c.flush_quotes(now_ms=1000)
     sent += len(drain(c))
     assert sent <= 4
+
+
+# ---------- Tahap 2 (D7): event trading latest-wins + resync ----------
+def cmd_evt(cid, status):
+    return {"type": "command", "account_id": "ex1", "command": {"client_id": cid, "status": status}}
+
+
+def test_trade_events_are_latest_wins_per_key_and_flushed_together():
+    c = Client(DummyWS(), "tok")
+    for i in range(5):
+        c.on_event({"type": "positions", "account_id": "ex1", "items": [{"ticket": 1, "profit": i}]})
+    c.on_event({"type": "positions", "account_id": "ic1", "items": []})
+    c.on_event(cmd_evt("aaaa1111", "SENDING"))
+    c.on_event(cmd_evt("aaaa1111", "FILLED"))
+    c.on_event(cmd_evt("bbbb2222", "QUEUED"))
+    assert drain(c) == []           # belum dikirim sebelum flush
+    out = drain_after(c.flush_trade, c)
+    pos = [e for e in out if e["type"] == "positions"]
+    assert len(pos) == 2 and next(p for p in pos if p["account_id"] == "ex1")["items"][0]["profit"] == 4
+    assert sorted((e["command"]["client_id"], e["command"]["status"]) for e in out if e["type"] == "command") == [
+        ("aaaa1111", "FILLED"), ("bbbb2222", "QUEUED")]
+    c.flush_trade()
+    assert drain(c) == []
+
+
+def drain_after(fn, c):
+    fn()
+    return drain(c)
+
+
+def test_overflow_sends_resync_once_queue_has_room():
+    from tradedesk.api import CLIENT_QUEUE
+
+    c = Client(DummyWS(), "tok")
+    for i in range(CLIENT_QUEUE + 5):    # klien lambat: antrian meluap, event tertua terbuang
+        c.push({"type": "health", "n": i})
+    assert c.needs_resync
+    c.flush_trade()
+    assert c.needs_resync                 # antrian masih penuh: resync ditunda
+    for _ in range(CLIENT_QUEUE // 2 + 2):
+        c.queue.get_nowait()              # browser mulai membaca lagi
+    c.on_event(cmd_evt("aaaa1111", "FILLED"))
+    c.flush_trade()
+    rest = drain(c)
+    assert rest[-1] == {"type": "resync"} and not c.needs_resync
+    assert sum(1 for e in rest if e["type"] == "resync") == 1
+
+
+def test_no_resync_without_overflow():
+    c = Client(DummyWS(), "tok")
+    c.on_event(cmd_evt("aaaa1111", "FILLED"))
+    c.flush_trade()
+    c.flush_quotes(now_ms=0)
+    assert [e["type"] for e in drain(c)] == ["command"]

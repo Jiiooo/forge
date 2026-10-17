@@ -28,6 +28,8 @@ class Gateway(Protocol):
     def history_deals_get(self, from_server_s: int, to_server_s: int) -> list[Any] | None: ...
     def symbol_info(self, symbol: str) -> Any | None: ...
     def order_send(self, request: dict) -> Any | None: ...
+    def order_calc_profit(self, order_type: int, symbol: str, volume: float, price_open: float, price_close: float) -> float | None: ...
+    def order_calc_margin(self, order_type: int, symbol: str, volume: float, price: float) -> float | None: ...
 
 
 class RealGateway:
@@ -104,3 +106,9 @@ class RealGateway:
 
     def order_send(self, request: dict):
         return self._mt5.order_send(request)
+
+    def order_calc_profit(self, order_type: int, symbol: str, volume: float, price_open: float, price_close: float):
+        return self._mt5.order_calc_profit(order_type, symbol, volume, price_open, price_close)
+
+    def order_calc_margin(self, order_type: int, symbol: str, volume: float, price: float):
+        return self._mt5.order_calc_margin(order_type, symbol, volume, price)

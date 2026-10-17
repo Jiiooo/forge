@@ -715,7 +715,7 @@ Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC).
   - Surfaced by: Section 1 A1 (D5); rencana §2, §4
   - Files: backend/tradedesk/{worker,supervisor,protocol,mt5gw}.py, backend/tests/{test_trading_worker,test_supervisor}.py
   - Verify: `pytest -q tests/test_trading_worker.py tests/test_supervisor.py`
-- [ ] **T3 (P1, human: ~1 hari / CC: ~25 menit)** — api — Route trading, CSRF header, idempotensi 409, one-click hanya demo, latest-wins + resync
+- [x] **T3 (P1, human: ~1 hari / CC: ~25 menit)** — api — Route trading, CSRF header, idempotensi 409, one-click hanya demo, latest-wins + resync
   - Surfaced by: Section 1 A2 (D6); Section 2 Q1 (D7); D1
   - Files: backend/tradedesk/api.py, backend/tests/{test_trade_api,test_quotes}.py
   - Verify: `pytest -q` (semua hijau, termasuk regresi test_quotes/test_supervisor)
