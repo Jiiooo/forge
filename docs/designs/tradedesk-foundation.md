@@ -161,7 +161,7 @@ Tabel ini **menggantikan** penomoran di halaman Rencana mockup dan di CLAUDE.md;
   - Interval polling p95 < 300 ms.
   - Latensi worker→browser median < 50 ms dan p95 < 150 ms.
   - RAM per terminal tercatat.
-  - Fallback bila pengguna belum punya akun demo broker kedua: 2 akun demo Exness. Dalam kasus ini pemetaan simbol lintas-broker dicatat sebagai **risiko belum teruji** dan wajib diuji sebelum Tahap 2 dimulai.
+  - Fallback bila pengguna belum punya akun demo broker kedua: 2 akun demo Exness. Dalam kasus ini pemetaan simbol lintas-broker dicatat sebagai **risiko belum teruji** dan wajib diuji sebelum Tahap 5 dimulai (dipindah dari "sebelum Tahap 2" lewat keputusan D3 eng review Tahap 2, 2026-10-17: order Tahap 2 memakai nama simbol broker milik akun itu sendiri, tidak lewat peta).
 - Tahap 1b: chart live tiap akun di PC dan HP, ganti TF < 1 dtk.
 - Spike chart: 3 alat tersulit berjalan di KLineChart sesuai kriteria di atas.
 - Seterusnya mengikuti kriteria "selesai bila" di halaman Rencana.
