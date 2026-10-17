@@ -1,4 +1,5 @@
 """Penyimpanan SQLite (sqlite3 bawaan): akun, settings, sesi, peta simbol, watchlist.
+Tabel commands (order) ada di orders.py dan memakai file database yang sama.
 
 Tidak pernah menyimpan password broker. Password aplikasi hanya sebagai hash argon2 (lihat auth.py).
 """
@@ -64,9 +65,12 @@ class Registry:
 
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(path, check_same_thread=False)
+        self.conn = sqlite3.connect(path, timeout=5.0, check_same_thread=False)
         self.lock = threading.Lock()
         with self.lock:
+            # WAL: proses worker ikut menulis tabel commands lewat koneksinya sendiri (orders.CommandStore)
+            self.conn.execute("PRAGMA journal_mode=WAL")
+            self.conn.execute("PRAGMA busy_timeout=5000")
             for stmt in SCHEMA:
                 self.conn.execute(stmt)
             self.conn.commit()

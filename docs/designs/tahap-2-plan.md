@@ -707,7 +707,7 @@ Critical gaps: 0 (setiap kegagalan punya tes dan pesan yang terlihat).
 Disusun dari temuan review ini. Tiap tugas berasal dari temuan tertentu di atas. Jalankan dengan Claude Code; centang saat selesai.
 Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC).
 
-- [ ] **T1 (P1, human: ~1 hari / CC: ~30 menit)** — backend — Buat orders.py: tabel commands + indeks, CAS, mapping retcode, build_request dengan filling bitmask, rekonsiliasi dengan jam server
+- [x] **T1 (P1, human: ~1 hari / CC: ~30 menit)** — backend — Buat orders.py: tabel commands + indeks, CAS, mapping retcode, build_request dengan filling bitmask, rekonsiliasi dengan jam server
   - Surfaced by: Scope Challenge S2, S4 (D4); Section 4 P1; struktur D2
   - Files: backend/tradedesk/orders.py, backend/tradedesk/registry.py, backend/tests/test_orders.py
   - Verify: `backend/.venv/Scripts/python -m pytest -q tests/test_orders.py`

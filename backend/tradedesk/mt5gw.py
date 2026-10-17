@@ -21,6 +21,11 @@ class Gateway(Protocol):
     def symbol_info_tick(self, symbol: str) -> Any | None: ...
     def copy_rates_from_pos(self, symbol: str, tf: str, start: int, count: int) -> list[dict] | None: ...
     def copy_rates_from(self, symbol: str, tf: str, date_from_server_s: int, count: int) -> list[dict] | None: ...
+    # Tahap 2 (baca saja). Rentang history dalam detik jam server broker.
+    def positions_get(self) -> list[Any] | None: ...
+    def orders_get(self) -> list[Any] | None: ...
+    def history_orders_get(self, from_server_s: int, to_server_s: int) -> list[Any] | None: ...
+    def history_deals_get(self, from_server_s: int, to_server_s: int) -> list[Any] | None: ...
 
 
 class RealGateway:
@@ -75,3 +80,19 @@ class RealGateway:
 
     def copy_rates_from(self, symbol: str, tf: str, date_from_server_s: int, count: int):
         return self._rows(self._mt5.copy_rates_from(symbol, self._tf(tf), date_from_server_s, count))
+
+    @staticmethod
+    def _list(res):
+        return list(res) if res is not None else None
+
+    def positions_get(self):
+        return self._list(self._mt5.positions_get())
+
+    def orders_get(self):
+        return self._list(self._mt5.orders_get())
+
+    def history_orders_get(self, from_server_s: int, to_server_s: int):
+        return self._list(self._mt5.history_orders_get(int(from_server_s), int(to_server_s)))
+
+    def history_deals_get(self, from_server_s: int, to_server_s: int):
+        return self._list(self._mt5.history_deals_get(int(from_server_s), int(to_server_s)))

@@ -32,6 +32,13 @@ class FakeMT5:
         self._last_tick_server_s: float | None = None
         self._seq = 0
         self.error = (1, "Success")
+        # Tahap 2: keadaan trading, diisi langsung oleh tes (field seperti paket MetaTrader5;
+        # time_msc/time_setup_msc dalam jam server broker)
+        self.positions: list = []
+        self.orders: list = []
+        self.hist_orders: list = []
+        self.deals: list = []
+        self.history_calls: list = []
 
     # ---- Gateway ----
     def initialize(self, path: str, portable: bool, timeout: int) -> bool:
@@ -114,3 +121,18 @@ class FakeMT5:
             self.error = (-1, "rates unavailable")
             return None
         return self._bars(date_from_server_s, tf, count)
+
+    # ---- Tahap 2: keadaan trading ----
+    def positions_get(self):
+        return list(self.positions)
+
+    def orders_get(self):
+        return list(self.orders)
+
+    def history_orders_get(self, from_server_s: int, to_server_s: int):
+        self.history_calls.append(("orders", from_server_s, to_server_s))
+        return [o for o in self.hist_orders if from_server_s * 1000 <= o.time_setup_msc <= to_server_s * 1000]
+
+    def history_deals_get(self, from_server_s: int, to_server_s: int):
+        self.history_calls.append(("deals", from_server_s, to_server_s))
+        return [d for d in self.deals if from_server_s * 1000 <= d.time_msc <= to_server_s * 1000]
