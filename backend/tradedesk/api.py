@@ -15,11 +15,13 @@ from contextlib import asynccontextmanager
 from typing import Any, Callable
 
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
+from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
 from .metrics import MetricsLogger
 from .orders import KINDS, CommandStore, ConflictError, ValidationError, canonical_request, validate
 from .protocol import AccountSpec, TIMEFRAMES
@@ -35,7 +37,7 @@ MAX_WATCHLIST = 50
 MAX_UI_SETTINGS_BYTES = 20_000
 DEFAULT_WATCHLIST = ("XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD")
 CANONICAL_RE = re.compile(r"^[A-Z0-9._-]{1,20}$")
-TRADE_EVENTS = ("account", "positions", "orders", "command")
+TRADE_EVENTS = ("account", "positions", "orders", "command", "drawings_changed")
 TRADE_FLUSH_EVERY = 2            # flush event trading tiap 2 × 250 ms (≤ 2/dtk per kunci)
 SYMBOL_INFO_CACHE_S = 60
 MAX_HISTORY_MS = 90 * 86_400_000
@@ -78,7 +80,12 @@ class Client:
             # hanya tick terakhir per simbol yang disimpan; dikirim oleh flush_quotes
             self.pending_quotes[(evt["account_id"], evt["symbol"])] = evt
         elif t in TRADE_EVENTS:
-            key = evt["command"]["client_id"] if t == "command" else evt["account_id"]
+            if t == "command":
+                key = evt["command"]["client_id"]
+            elif t == "drawings_changed":
+                key = f'{evt["account_id"]}|{evt["symbol_key"]}'  # D6: per akun + simbol
+            else:
+                key = evt["account_id"]
             self.pending_trade[(t, key)] = evt
 
     def flush_quotes(self, now_ms: int) -> None:
@@ -140,10 +147,11 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         specs = registry.list(only={s.id for s in file_specs})
         metrics = MetricsLogger(settings.metrics_dir, {s.id: s.terminal_path for s in specs})
         store = CommandStore(settings.db_path)
+        drawings = DrawingStore(settings.db_path)
         sup = Supervisor(specs, on_event=on_sup_event, on_offset=registry.save_offset,
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path))
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
-                  store=store)
+                  store=store, drawings=drawings)
         sup.start()
         quote_task = asyncio.create_task(_quote_loop())
         try:
@@ -153,6 +161,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             await sup.stop()
             metrics.flush()
             store.close()
+            drawings.close()
             registry.close()
 
     async def _quote_loop() -> None:
@@ -167,6 +176,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                     c.flush_trade()
 
     app = FastAPI(title="TradeDesk", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(GZipMiddleware, minimum_size=1000)  # daftar gambar bisa ratusan KB
 
     # ---------- dependensi ----------
     def require_session(request: Request) -> str:
@@ -264,7 +274,14 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             if not CANONICAL_RE.match(c):
                 raise HTTPException(422, f"Nama kanonik tidak valid: {c}")
             clean.append({"broker_symbol": b, "canonical": c, "status": "confirmed"})
+        before = st["registry"].symbol_map(account_id)
         st["registry"].save_symbol_map(account_id, clean)
+        after = st["registry"].symbol_map(account_id)
+        for r in clean:  # R3-15: gambar ikut pindah ke kunci baru
+            old = symbol_key(account_id, r["broker_symbol"], before)
+            new = symbol_key(account_id, r["broker_symbol"], after)
+            if st["drawings"].migrate_key(account_id, old, new):
+                on_sup_event({"type": "drawings_changed", "account_id": account_id, "symbol_key": new})
         return {"rows": st["registry"].symbol_map(account_id)}
 
     @api.get("/watchlist/{account_id}")
@@ -314,9 +331,11 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
 
     # ---------- trading (Tahap 2) ----------
     def require_csrf(request: Request) -> None:
-        """Route yang mengubah akun wajib header khusus + JSON (memaksa preflight; tambahan atas SameSite=Strict)."""
+        """Route yang mengubah data wajib header khusus (memaksa preflight; tambahan atas SameSite=Strict).
+        Yang membawa body juga wajib JSON; DELETE tanpa body cukup dengan header."""
         ctype = request.headers.get("content-type", "")
-        if request.headers.get("x-tradedesk") != "1" or not ctype.startswith("application/json"):
+        needs_json = request.method in ("POST", "PUT", "PATCH")
+        if request.headers.get("x-tradedesk") != "1" or (needs_json and not ctype.startswith("application/json")):
             raise HTTPException(403, "Permintaan trading wajib header X-TradeDesk dan JSON")
 
     def trade_mode_of(account_id: str) -> str | None:
@@ -497,6 +516,59 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if not reply.ok:
             raise HTTPException(503, reply.error)
         return reply.data
+
+    # ---------- gambar chart (Tahap 3) ----------
+    def drawing_key(account_id: str, symbol: str) -> str:
+        if not isinstance(symbol, str) or not 0 < len(symbol) <= 32:
+            raise HTTPException(422, "symbol wajib diisi")
+        return symbol_key(account_id, symbol, st["registry"].symbol_map(account_id))
+
+    def offset_known(account_id: str) -> bool:
+        """D4: jam server broker harus sudah diketahui, agar titik gambar benar-benar UTC."""
+        return bool(st["sup"].accounts[account_id].health().offset_known)
+
+    @api.get("/drawings")
+    def list_drawings(account_id: str, symbol: str) -> dict:
+        account(account_id)
+        key = drawing_key(account_id, symbol)
+        return {"symbol_key": key, "offset_known": offset_known(account_id),
+                "drawings": st["drawings"].list(account_id, key)}
+
+    @api.put("/drawings/{drawing_id}", dependencies=[Depends(require_csrf)])
+    def put_drawing(drawing_id: str, body: dict = Body(...)) -> dict:
+        acc_id = str(body.get("account_id", ""))
+        account(acc_id)
+        key = drawing_key(acc_id, body.get("symbol"))
+        if not offset_known(acc_id):
+            raise HTTPException(409, "Menunggu jam server broker terdeteksi")
+        version = body.get("version")
+        if version is not None and (not isinstance(version, int) or isinstance(version, bool)):
+            raise HTTPException(422, "version harus bilangan bulat")
+        try:
+            row = st["drawings"].save(drawing_id, acc_id, key, body, version)
+        except DrawingError as e:
+            raise HTTPException(422, str(e))
+        except DrawingConflict as e:
+            raise HTTPException(409, str(e))
+        on_sup_event({"type": "drawings_changed", "account_id": acc_id, "symbol_key": key})
+        return row
+
+    @api.delete("/drawings/{drawing_id}", dependencies=[Depends(require_csrf)])
+    def delete_drawing(drawing_id: str, account_id: str) -> dict:
+        account(account_id)
+        row = st["drawings"].delete(drawing_id, account_id)
+        if row is not None:
+            on_sup_event({"type": "drawings_changed", "account_id": account_id, "symbol_key": row["symbol_key"]})
+        return {"deleted": row is not None}
+
+    @api.post("/drawings/delete-all", dependencies=[Depends(require_csrf)])
+    def delete_all_drawings(body: dict = Body(...)) -> dict:
+        acc_id = str(body.get("account_id", ""))
+        account(acc_id)
+        key = drawing_key(acc_id, body.get("symbol"))
+        n = st["drawings"].delete_all(acc_id, key)
+        on_sup_event({"type": "drawings_changed", "account_id": acc_id, "symbol_key": key})
+        return {"deleted": n}
 
     app.include_router(public)
     app.include_router(api)

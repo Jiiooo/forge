@@ -1,0 +1,49 @@
+// Tipe dan helper bersama untuk geometri alat gambar (murni: tanpa kanvas, bisa dites di jsdom).
+// Setiap alat: (pts piksel, nilai titik, konteks) → figure KLineChart (line/polygon/rect/text/...).
+import type { OverlayFigure } from 'klinecharts'
+
+export type Figure = OverlayFigure
+export interface Px { x: number; y: number }
+
+export interface Ctx {
+  width: number                    // lebar area gambar (bounding.width)
+  height: number
+  priceToY: (price: number) => number
+  digits: number
+  color: string
+}
+
+export const DEFAULT_COLOR = '#2962ff'
+
+export const line = (coordinates: Px[], color: string, opts: { width?: number; dashed?: boolean } = {}): Figure => ({
+  type: 'line', attrs: { coordinates },
+  styles: { color, size: opts.width ?? 1, style: opts.dashed ? 'dashed' : 'solid', dashedValue: [4, 3] },
+})
+
+export const fillPolygon = (coordinates: Px[], color: string): Figure => ({
+  type: 'polygon', attrs: { coordinates }, styles: { style: 'fill', color },
+})
+
+export const label = (x: number, y: number, text: string, color: string,
+                      opts: { align?: 'left' | 'right' | 'center'; baseline?: 'top' | 'bottom' | 'middle'; bg?: string } = {}): Figure => ({
+  type: 'text', ignoreEvent: true,
+  attrs: { x, y, text, align: opts.align ?? 'left', baseline: opts.baseline ?? 'bottom' },
+  styles: { color, size: 11, backgroundColor: opts.bg ?? 'transparent', paddingLeft: 2, paddingRight: 2, paddingTop: 1, paddingBottom: 1 },
+})
+
+/** Perpanjang garis A→B ke kanan sampai tepi x = width (untuk ray/median pitchfork). */
+export function extendRight(a: Px, b: Px, width: number): Px {
+  const dx = b.x - a.x
+  if (Math.abs(dx) < 1e-9) return { x: b.x, y: b.y }
+  const k = (b.y - a.y) / dx
+  const x = dx > 0 ? width : 0
+  return { x, y: a.y + k * (x - a.x) }
+}
+
+/** Warna hex → rgba dengan alpha (untuk isian). */
+export function alpha(hex: string, a: number): string {
+  let h = hex.replace('#', '')
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('')
+  const n = parseInt(h, 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
