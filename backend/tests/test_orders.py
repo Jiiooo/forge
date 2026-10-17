@@ -54,7 +54,7 @@ def test_cas_only_one_winner_across_two_connections(tmp_path):
         sup.create("aaaa1111", "ex1", "open", MARKET_BUY, NOW)
         sup.create("bbbb2222", "ex1", "open", MARKET_BUY, NOW)
         assert wrk.start_sending("aaaa1111", NOW + 1)
-        assert sup.mark_queued_not_executed("ex1", NOW + 2, expired_only=False) == 1   # hanya bbbb2222
+        assert sup.mark_queued_not_executed("ex1", NOW + 2, expired_only=False) == ["bbbb2222"]
         assert not wrk.start_sending("bbbb2222", NOW + 3)                                # kalah: tidak dikirim
         assert not wrk.start_sending("aaaa1111", NOW + 3)                                # tidak dua kali
         assert sup.get("aaaa1111")["status"] == "SENDING"
@@ -67,9 +67,9 @@ def test_cas_only_one_winner_across_two_connections(tmp_path):
 
 def test_expired_queued_is_never_sent(store):
     store.create("abcd1234", "ex1", "open", MARKET_BUY, NOW)
-    assert store.mark_queued_not_executed("ex1", NOW + o.EXPIRY_MS - 1, expired_only=True) == 0
+    assert store.mark_queued_not_executed("ex1", NOW + o.EXPIRY_MS - 1, expired_only=True) == []
     assert not store.start_sending("abcd1234", NOW + o.EXPIRY_MS)   # basi walau belum ditandai
-    assert store.mark_queued_not_executed("ex1", NOW + o.EXPIRY_MS, expired_only=True) == 1
+    assert store.mark_queued_not_executed("ex1", NOW + o.EXPIRY_MS, expired_only=True) == ["abcd1234"]
     assert store.get("abcd1234")["status"] == "NOT_EXECUTED"
 
 

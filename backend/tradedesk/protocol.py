@@ -67,6 +67,24 @@ class Shutdown:
     pass
 
 
+# Tahap 2: isi perintah ada di tabel commands (orders.py); pesan hanya membawa client_id.
+@dataclass(frozen=True)
+class ExecuteCommand:
+    client_id: str
+
+
+@dataclass(frozen=True)
+class Reconcile:
+    """Rekonsiliasi semua perintah SENDING milik akun ini (dikirim supervisor setelah worker start)."""
+    pass
+
+
+@dataclass(frozen=True)
+class GetSymbolInfo:
+    req_id: str
+    symbol: str
+
+
 # ---- worker -> supervisor ----
 @dataclass(frozen=True)
 class Heartbeat:
@@ -81,6 +99,7 @@ class Heartbeat:
     trade_mode: str | None = None  # "demo" | "contest" | "real"
     poll_samples_ms: tuple[float, ...] = ()      # selang antar-poll sejak heartbeat sebelumnya
     tick_age_samples_ms: tuple[float, ...] = ()  # umur tick saat terdeteksi (informasi)
+    busy_until_ms: int | None = None  # D5: worker sedang memanggil order_send sampai jam ini (jam worker)
 
 
 @dataclass(frozen=True)
@@ -112,6 +131,40 @@ class Reply:
     ok: bool
     data: Any = None
     error: str = ""
+
+
+@dataclass(frozen=True)
+class CommandUpdate:
+    """Status perintah berubah di tabel commands; isi lengkap dibaca dari DB oleh API."""
+    account_id: str
+    client_id: str
+    status: str
+
+
+@dataclass(frozen=True)
+class AccountSnapshot:
+    account_id: str
+    balance: float
+    equity: float
+    margin: float
+    margin_free: float
+    margin_level: float
+    profit: float
+    currency: str
+    leverage: int
+    trade_mode: str | None
+
+
+@dataclass(frozen=True)
+class Positions:
+    account_id: str
+    items: tuple[dict, ...]  # ticket, symbol, side, volume, price_open, price_current, sl, tp, swap, profit, time_ms, comment
+
+
+@dataclass(frozen=True)
+class Orders:
+    account_id: str
+    items: tuple[dict, ...]  # ticket, symbol, side, type, volume, price_open, sl, tp, time_setup_ms, comment
 
 
 @dataclass(frozen=True)

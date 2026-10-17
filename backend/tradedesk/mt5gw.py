@@ -26,6 +26,8 @@ class Gateway(Protocol):
     def orders_get(self) -> list[Any] | None: ...
     def history_orders_get(self, from_server_s: int, to_server_s: int) -> list[Any] | None: ...
     def history_deals_get(self, from_server_s: int, to_server_s: int) -> list[Any] | None: ...
+    def symbol_info(self, symbol: str) -> Any | None: ...
+    def order_send(self, request: dict) -> Any | None: ...
 
 
 class RealGateway:
@@ -96,3 +98,9 @@ class RealGateway:
 
     def history_deals_get(self, from_server_s: int, to_server_s: int):
         return self._list(self._mt5.history_deals_get(int(from_server_s), int(to_server_s)))
+
+    def symbol_info(self, symbol: str):
+        return self._mt5.symbol_info(symbol)
+
+    def order_send(self, request: dict):
+        return self._mt5.order_send(request)

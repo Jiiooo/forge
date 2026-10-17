@@ -5,14 +5,18 @@
 """
 from __future__ import annotations
 
+import os
 import queue
 import time
+from pathlib import Path
 from typing import Callable
 
+from . import orders
 from .mt5gw import ACCOUNT_TRADE_MODE, Gateway
 from .protocol import (
-    AccountSpec, Bar, GetCandles, GetSymbols, Heartbeat, OffsetUpdate, Reply, Shutdown, State,
-    Subscribe, Tick, TIMEFRAMES, Unsubscribe,
+    AccountSnapshot, AccountSpec, Bar, CommandUpdate, ExecuteCommand, GetCandles, GetSymbolInfo, GetSymbols,
+    Heartbeat, OffsetUpdate, Orders, Positions, Reconcile, Reply, Shutdown, State, Subscribe, Tick, TIMEFRAMES,
+    Unsubscribe,
 )
 
 LOGIN_WAIT_S = 60
@@ -21,11 +25,15 @@ OFFSET_STEP_S = 1800        # zona waktu broker selalu kelipatan 30 menit
 OFFSET_FRESH_TOL_S = 120    # tick harus segar (pasar buka) agar offset bisa dihitung
 OFFSET_MIN_S, OFFSET_MAX_S = -12 * 3600, 14 * 3600  # rentang zona waktu yang mungkin
 INIT_TIMEOUT_MS = 60_000
+SNAPSHOT_S = 0.5            # akun/posisi/order dibaca tiap 500 ms, dikirim hanya bila berubah
+BUSY_GRACE_S = 30           # D5: supervisor tidak me-restart selama order_send berjalan (maks 30 dtk)
+DEFAULT_DEVIATION = 10
 
 
 class WorkerCore:
     def __init__(self, spec: AccountSpec, gw: Gateway, emit: Callable[[object], None],
-                 now: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep) -> None:
+                 now: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep,
+                 store: orders.CommandStore | None = None, crash_after_sending: bool = False) -> None:
         self.spec = spec
         self.gw = gw
         self.emit = emit
@@ -46,6 +54,13 @@ class WorkerCore:
         self.tick_age_samples: list[float] = []
         self._last_poll_at: float | None = None
         self.running = True
+        # Tahap 2: tanpa store, worker hanya melayani data (chart/watchlist)
+        self.store = store
+        self.crash_after_sending = crash_after_sending  # hook uji nyata, hanya di akun demo
+        self.busy_until: float | None = None
+        self.reconcile_due: dict[str, list[float]] = {}   # client_id -> jadwal ulangan (detik jam worker)
+        self._last_snapshot_at = 0.0
+        self._last_snap: dict[str, object] = {}
 
     # ---------- status ----------
     def _set(self, state: State, detail: str = "") -> State:
@@ -59,6 +74,7 @@ class WorkerCore:
             last_tick_age_ms=None if self.last_tick_detected is None else int((self.now() - self.last_tick_detected) * 1000),
             offset_s=self.offset_s, offset_known=self.offset_known, trade_mode=self.trade_mode,
             poll_samples_ms=tuple(self.poll_samples), tick_age_samples_ms=tuple(self.tick_age_samples),
+            busy_until_ms=None if self.busy_until is None else int(self.busy_until * 1000),
         )
         self.poll_samples.clear()
         self.tick_age_samples.clear()
@@ -125,6 +141,12 @@ class WorkerCore:
             self.emit(self.symbols(cmd))
         elif isinstance(cmd, GetCandles):
             self.emit(self.candles(cmd))
+        elif isinstance(cmd, GetSymbolInfo):
+            self.emit(self.symbol_info(cmd))
+        elif isinstance(cmd, ExecuteCommand):
+            self.execute(cmd.client_id)
+        elif isinstance(cmd, Reconcile):
+            self.schedule_reconcile_all()
         elif isinstance(cmd, Shutdown):
             self.running = False
 
@@ -204,19 +226,204 @@ class WorkerCore:
             self._set(State.DEGRADED, "; ".join(errors))
         elif self.state == State.DEGRADED:
             self._set(State.HEALTHY, "AKUN REAL terdeteksi: order diblokir di server" if self.trade_mode == "real" else "")
+        self.run_due_reconciles()
+        self.snapshot()
+
+    # ---------- trading (Tahap 2) ----------
+    def symbol_info(self, cmd: GetSymbolInfo) -> Reply:
+        info = self.gw.symbol_info(cmd.symbol)
+        if info is None:
+            code, msg = self.gw.last_error()
+            return Reply(cmd.req_id, False, error=f"symbol_info {cmd.symbol} gagal ({code}): {msg}")
+        return Reply(cmd.req_id, True, symbol_spec(info))
+
+    def _account_block(self) -> str | None:
+        """Lapis kedua blokir akun (desain "Pengaman wajib" 3): dibaca dari terminal tepat sebelum order_send."""
+        ai = self.gw.account_info()
+        if ai is None:
+            return "Terminal tidak tersambung ke akun"
+        if int(ai.login) != self.spec.login or str(ai.server) != self.spec.server:
+            self._set(State.IDENTITY_MISMATCH,
+                      f"Terminal login {ai.login}@{ai.server}, registry {self.spec.login}@{self.spec.server}")
+            return "Identitas terminal tidak cocok dengan registry"
+        mode = ACCOUNT_TRADE_MODE.get(int(ai.trade_mode), "unknown")
+        self.trade_mode = mode
+        if mode != "demo":
+            return f"Order diblokir: akun {mode.upper()}, bukan demo"
+        return None
+
+    def _now_ms(self) -> int:
+        return int(self.now() * 1000)
+
+    def _update(self, client_id: str) -> None:
+        row = self.store.get(client_id) if self.store else None
+        if row is not None:
+            self.emit(CommandUpdate(self.spec.id, client_id, row["status"]))
+
+    def _reject_queued(self, client_id: str, text: str) -> None:
+        """Ditolak sebelum dikirim (order_send tidak pernah dipanggil)."""
+        self.store.finish(client_id, orders.Outcome("REJECTED", text), self._now_ms(), resolved_by="worker",
+                          from_statuses=("QUEUED",))
+        self._update(client_id)
+
+    def execute(self, client_id: str) -> None:
+        """Kirim satu perintah. Tidak pernah mengirim ulang: hanya perintah QUEUED yang menang CAS yang dikirim."""
+        if self.store is None:
+            return
+        row = self.store.get(client_id)
+        if row is None or row["account_id"] != self.spec.id or row["status"] != "QUEUED":
+            return
+        if self.state not in (State.HEALTHY, State.DEGRADED):
+            return  # tetap QUEUED; supervisor menandainya NOT_EXECUTED saat kedaluwarsa atau restart
+        kind, req = row["kind"], row["request"]
+        block = self._account_block()
+        if block:
+            self._reject_queued(client_id, block)
+            return
+        info = self.gw.symbol_info(req["symbol"])
+        tick = self.gw.symbol_info_tick(req["symbol"])
+        if info is None or tick is None or not tick.bid:
+            self._reject_queued(client_id, f"Simbol {req['symbol']} tidak tersedia atau belum ada harga")
+            return
+        request = orders.build_request(client_id, kind, req, filling_mode=int(getattr(info, "filling_mode", 0) or 0),
+                                       bid=float(tick.bid), ask=float(tick.ask),
+                                       deviation=int(req.get("deviation") or DEFAULT_DEVIATION))
+        if not self.store.start_sending(client_id, self._now_ms()):
+            self._update(client_id)
+            return  # basi atau sudah NOT_EXECUTED
+        self._update(client_id)
+        self.busy_until = self.now() + BUSY_GRACE_S
+        self.emit(self.heartbeat())  # D5: kabari supervisor sebelum panggilan yang bisa memblokir
+        if self.crash_after_sending and self.trade_mode == "demo":
+            os._exit(17)  # uji nyata: worker mati setelah SENDING, sebelum order_send
+        err = ""
+        try:
+            result = self.gw.order_send(request)
+        except Exception as e:  # hasil ambigu, bukan REJECTED (R3-2)
+            result, err = None, f"order_send exception: {e}"
+        finally:
+            self.busy_until = None
+        if result is None and not err:
+            code, msg = self.gw.last_error()
+            err = f"order_send None ({code}): {msg}"
+        outcome = orders.outcome_from_result(kind, req, result)
+        if outcome.status is not None:
+            self.store.finish(client_id, outcome, self._now_ms(), resolved_by="worker")
+        else:
+            self.store.record_attempt(client_id, outcome, err)
+            self.schedule_reconcile(client_id, orders.RECONCILE_DELAYS_S)
+        self._update(client_id)
+        self._last_snapshot_at = 0.0  # posisi/order baru segera terlihat
+        self.emit(self.heartbeat())   # busy_until sudah dilepas
+
+    def schedule_reconcile(self, client_id: str, delays: tuple[float, ...]) -> None:
+        base = self.now()
+        self.reconcile_due[client_id] = [base + d for d in delays]
+
+    def schedule_reconcile_all(self) -> None:
+        """Setelah start/restart: semua SENDING akun ini direkonsiliasi sekarang, lalu diulang (desain)."""
+        if self.store is None:
+            return
+        for row in self.store.in_status(self.spec.id, ["SENDING"]):
+            self.schedule_reconcile(row["client_id"], (0, *orders.RECONCILE_DELAYS_S))
+
+    def run_due_reconciles(self) -> None:
+        """Ulangan rekonsiliasi dijadwalkan di loop (tanpa sleep), sehingga heartbeat tetap jalan (D5)."""
+        if self.store is None or not self.reconcile_due:
+            return
+        now = self.now()
+        for client_id in list(self.reconcile_due):
+            due = self.reconcile_due[client_id]
+            if not due or due[0] > now:
+                continue
+            due.pop(0)
+            row = self.store.get(client_id)
+            if row is None or row["status"] != "SENDING":
+                del self.reconcile_due[client_id]
+                continue
+            try:
+                out = orders.reconcile(row, self.gw, now_ms=self._now_ms(), offset_s=self.offset_s,
+                                       offset_known=self.offset_known,
+                                       linked=self.store.linked_tickets(self.spec.id, exclude=client_id))
+            except Exception as e:  # error terminal saat membaca riwayat: coba lagi di jadwal berikutnya
+                out = orders.Outcome(None, f"Rekonsiliasi gagal: {e}")
+            if out.status is not None or not due:
+                # final, atau ulangan terakhir habis → UNKNOWN dengan kandidat (konfirmasi pengguna)
+                self.store.finish(client_id, out, self._now_ms(), resolved_by="reconcile")
+                del self.reconcile_due[client_id]
+                self._update(client_id)
+
+    def snapshot(self) -> None:
+        """Akun/posisi/order tiap 500 ms; event hanya dikirim bila isinya berubah."""
+        if self.store is None or self.state not in (State.HEALTHY, State.DEGRADED):
+            return
+        now = self.now()
+        if now - self._last_snapshot_at < SNAPSHOT_S:
+            return
+        self._last_snapshot_at = now
+        ai = self.gw.account_info()
+        if ai is not None:
+            g = lambda name, default=0: getattr(ai, name, default)  # noqa: E731
+            self._emit_if_changed("account", AccountSnapshot(
+                self.spec.id, float(g("balance")), float(g("equity")), float(g("margin")), float(g("margin_free")),
+                float(g("margin_level")), float(g("profit")), str(g("currency", "")), int(g("leverage") or 0),
+                self.trade_mode))
+        pos = self.gw.positions_get()
+        if pos is not None:
+            self._emit_if_changed("positions", Positions(self.spec.id, tuple(self._position(p) for p in pos)))
+        ords = self.gw.orders_get()
+        if ords is not None:
+            self._emit_if_changed("orders", Orders(self.spec.id, tuple(self._order(o) for o in ords)))
+
+    def _emit_if_changed(self, key: str, evt: object) -> None:
+        if self._last_snap.get(key) != evt:
+            self._last_snap[key] = evt
+            self.emit(evt)
+
+    def _position(self, p) -> dict:
+        return {"ticket": int(p.ticket), "symbol": str(p.symbol), "side": "buy" if int(p.type) == 0 else "sell",
+                "volume": float(p.volume), "price_open": float(p.price_open), "price_current": float(p.price_current),
+                "sl": float(p.sl), "tp": float(p.tp), "swap": float(getattr(p, "swap", 0)), "profit": float(p.profit),
+                "time_ms": self.to_utc_ms(int(p.time_msc)), "comment": str(getattr(p, "comment", "")),
+                "magic": int(getattr(p, "magic", 0))}
+
+    def _order(self, o) -> dict:
+        t = int(o.type)
+        return {"ticket": int(o.ticket), "symbol": str(o.symbol), "side": "buy" if t % 2 == 0 else "sell",
+                "type": {2: "limit", 3: "limit", 4: "stop", 5: "stop"}.get(t, "other"),
+                "volume": float(o.volume_current), "price_open": float(o.price_open), "sl": float(o.sl),
+                "tp": float(o.tp), "time_setup_ms": self.to_utc_ms(int(o.time_setup_msc)),
+                "comment": str(getattr(o, "comment", "")), "magic": int(getattr(o, "magic", 0))}
 
 
-def run_worker(spec: AccountSpec, cmd_q, evt_q, poll_ms: int = 200, gw_factory: Callable[[], Gateway] | None = None) -> None:
-    """Entry point proses worker (multiprocessing spawn)."""
+def symbol_spec(info) -> dict:
+    """Spesifikasi trading simbol dari akun itu sendiri (angka order tidak pernah diambil dari peta simbol)."""
+    g = lambda name, default=0: getattr(info, name, default)  # noqa: E731
+    return {"name": str(g("name", "")), "digits": int(g("digits")), "point": float(g("point")),
+            "trade_contract_size": float(g("trade_contract_size")), "trade_tick_value": float(g("trade_tick_value")),
+            "trade_tick_size": float(g("trade_tick_size")), "volume_min": float(g("volume_min")),
+            "volume_max": float(g("volume_max")), "volume_step": float(g("volume_step")),
+            "trade_stops_level": int(g("trade_stops_level")), "trade_freeze_level": int(g("trade_freeze_level")),
+            "filling_mode": int(g("filling_mode")), "trade_mode": int(g("trade_mode")),
+            "trade_exemode": int(g("trade_exemode")), "currency_profit": str(g("currency_profit", ""))}
+
+
+def run_worker(spec: AccountSpec, cmd_q, evt_q, poll_ms: int = 200, gw_factory: Callable[[], Gateway] | None = None,
+               db_path: str | None = None) -> None:
+    """Entry point proses worker (multiprocessing spawn). db_path: file SQLite yang sama dengan supervisor."""
     if gw_factory is None:
         from .mt5gw import RealGateway
         gw_factory = RealGateway
     gw = gw_factory()
-    core = WorkerCore(spec, gw, evt_q.put)
+    store = orders.CommandStore(Path(db_path)) if db_path else None
+    core = WorkerCore(spec, gw, evt_q.put, store=store,
+                      crash_after_sending=os.environ.get("TRADEDESK_TEST_CRASH_AFTER_SENDING") == "1")
     core.start()
     evt_q.put(core.heartbeat())
     if core.state != State.HEALTHY:
         gw.shutdown()
+        if store:
+            store.close()
         return  # supervisor memutuskan restart atau berhenti berdasarkan status ini
     last_hb = time.time()
     try:
@@ -234,3 +441,5 @@ def run_worker(spec: AccountSpec, cmd_q, evt_q, poll_ms: int = 200, gw_factory: 
             time.sleep(max(0.0, poll_ms / 1000 - (time.time() - t0)))
     finally:
         gw.shutdown()
+        if store:
+            store.close()

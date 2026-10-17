@@ -711,7 +711,7 @@ Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC).
   - Surfaced by: Scope Challenge S2, S4 (D4); Section 4 P1; struktur D2
   - Files: backend/tradedesk/orders.py, backend/tradedesk/registry.py, backend/tests/test_orders.py
   - Verify: `backend/.venv/Scripts/python -m pytest -q tests/test_orders.py`
-- [ ] **T2 (P1, human: ~1 hari / CC: ~30 menit)** — worker/supervisor — Eksekusi perintah di worker, heartbeat busy_until, NOT_EXECUTED + Reconcile saat restart, blokir non-demo dua lapis
+- [x] **T2 (P1, human: ~1 hari / CC: ~30 menit)** — worker/supervisor — Eksekusi perintah di worker, heartbeat busy_until, NOT_EXECUTED + Reconcile saat restart, blokir non-demo dua lapis
   - Surfaced by: Section 1 A1 (D5); rencana §2, §4
   - Files: backend/tradedesk/{worker,supervisor,protocol,mt5gw}.py, backend/tests/{test_trading_worker,test_supervisor}.py
   - Verify: `pytest -q tests/test_trading_worker.py tests/test_supervisor.py`

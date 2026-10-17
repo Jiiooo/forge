@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .metrics import MetricsLogger
+from .orders import CommandStore
 from .protocol import AccountSpec, TIMEFRAMES
 from .registry import Registry, load_accounts_file
 from .supervisor import Supervisor
@@ -92,9 +93,11 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             registry.upsert(spec)
         specs = registry.list(only={s.id for s in file_specs})
         metrics = MetricsLogger(settings.metrics_dir, {s.id: s.terminal_path for s in specs})
+        store = CommandStore(settings.db_path)
         sup = Supervisor(specs, on_event=hub.broadcast, on_offset=registry.save_offset,
-                         on_heartbeat=metrics.on_heartbeat, spawn=spawn)
-        st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs})
+                         on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path))
+        st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
+                  store=store)
         sup.start()
         quote_task = asyncio.create_task(_quote_loop())
         try:
@@ -103,6 +106,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             quote_task.cancel()
             await sup.stop()
             metrics.flush()
+            store.close()
             registry.close()
 
     async def _quote_loop() -> None:

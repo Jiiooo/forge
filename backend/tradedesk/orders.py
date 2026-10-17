@@ -388,13 +388,19 @@ class CommandStore:
                              WHERE client_id=? AND status='QUEUED' AND expires_at>?""",
                           (now_ms, client_id, now_ms)) == 1
 
-    def mark_queued_not_executed(self, account_id: str, now_ms: int, *, expired_only: bool) -> int:
-        """Restart worker (semua QUEUED) atau kedaluwarsa (hanya yang lewat expires_at) → NOT_EXECUTED (R3-4)."""
+    def mark_queued_not_executed(self, account_id: str, now_ms: int, *, expired_only: bool) -> list[str]:
+        """Restart worker (semua QUEUED) atau kedaluwarsa (hanya yang lewat expires_at) → NOT_EXECUTED (R3-4).
+
+        Mengembalikan client_id yang berubah, agar UI bisa diberi tahu.
+        """
         cond = " AND expires_at<=?" if expired_only else ""
         params: tuple = (now_ms, account_id) + ((now_ms,) if expired_only else ())
-        return self._exec(f"""UPDATE commands SET status='NOT_EXECUTED', finished_at=?, resolved_by='reconcile',
-                                retcode_text='Tidak terkirim'
-                             WHERE account_id=? AND status='QUEUED'{cond}""", params)
+        with self.lock:
+            rows = self.conn.execute(
+                f"""UPDATE commands SET status='NOT_EXECUTED', finished_at=?, resolved_by='reconcile',
+                      retcode_text='Tidak terkirim'
+                    WHERE account_id=? AND status='QUEUED'{cond} RETURNING client_id""", params).fetchall()
+        return [r[0] for r in rows]
 
     def finish(self, client_id: str, outcome: Outcome, now_ms: int, *, resolved_by: str,
                from_statuses: tuple[str, ...] = ("SENDING",)) -> bool:

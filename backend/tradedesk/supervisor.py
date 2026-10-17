@@ -14,13 +14,17 @@ from collections import deque
 from dataclasses import asdict
 from typing import Any, Callable, Protocol
 
+from .orders import CommandStore
 from .protocol import (
-    AccountSpec, Bar, GetCandles, GetSymbols, Heartbeat, HealthView, OffsetUpdate, Reply, Shutdown, State,
-    Subscribe, Tick, Unsubscribe,
+    AccountSnapshot, AccountSpec, Bar, CommandUpdate, ExecuteCommand, GetCandles, GetSymbolInfo, GetSymbols,
+    Heartbeat, HealthView, OffsetUpdate, Orders, Positions, Reconcile, Reply, Shutdown, State, Subscribe, Tick,
+    Unsubscribe,
 )
 
 BACKOFF_S = (2, 4, 8, 16, 32, 60)
 HEARTBEAT_TIMEOUT_S = 5
+BUSY_GRACE_MAX_S = 30   # D5: tenggang maksimal selama worker memanggil order_send
+EXPIRY_SWEEP_S = 1.0
 MAX_RESTARTS = 5
 RESTART_WINDOW_S = 600
 STABLE_RESET_S = 600
@@ -48,18 +52,27 @@ class AccountSupervisor:
         self.healthy_since: float | None = None
         self.total_restarts = 0
         self.last_heartbeat: Heartbeat | None = None
+        self.busy_deadline: float | None = None   # jam supervisor; worker sedang di dalam order_send
         self.on_started: Callable[[], None] = lambda: None
 
     def start(self) -> None:
         self.handle = self.spawn(self.spec)
         self.state, self.detail = State.STARTING, ""
         self.last_hb = self.now()
+        self.busy_deadline = None
+        self.last_heartbeat = None  # trade_mode akun baru diketahui dari heartbeat worker baru
         self.next_restart_at = None
         self.on_started()
 
     def on_heartbeat(self, hb: Heartbeat) -> None:
         self.last_hb = self.now()
         self.last_heartbeat = hb
+        # busy_until dari jam worker diubah menjadi durasi, agar tidak bergantung pada beda jam dua proses
+        if hb.busy_until_ms is not None:
+            grace = min(BUSY_GRACE_MAX_S, max(0.0, (hb.busy_until_ms - hb.ts_ms) / 1000))
+            self.busy_deadline = self.now() + grace
+        else:
+            self.busy_deadline = None
         if self.state in (State.FAILED, *STOP_STATES):
             return
         self.state, self.detail = hb.state, hb.detail
@@ -77,7 +90,8 @@ class AccountSupervisor:
             if self.next_restart_at is not None and now >= self.next_restart_at:
                 self.start()
             return
-        if self.handle is not None and (not self.handle.alive() or now - self.last_hb > HEARTBEAT_TIMEOUT_S):
+        busy = self.busy_deadline is not None and now < self.busy_deadline
+        if self.handle is not None and (not self.handle.alive() or (now - self.last_hb > HEARTBEAT_TIMEOUT_S and not busy)):
             reason = "Proses worker berhenti" if not self.handle.alive() else f"Heartbeat hilang > {HEARTBEAT_TIMEOUT_S} dtk"
             self.schedule_restart(reason)
             return
@@ -134,10 +148,11 @@ class AccountSupervisor:
 class ProcessHandle:
     """Proses worker nyata (multiprocessing spawn) dengan antrian perintah dan event sendiri."""
 
-    def __init__(self, spec: AccountSpec, ctx, target) -> None:
+    def __init__(self, spec: AccountSpec, ctx, target, db_path: str | None = None) -> None:
         self.cmd_q = ctx.Queue()
         self.evt_q = ctx.Queue()
-        self.proc = ctx.Process(target=target, args=(spec, self.cmd_q, self.evt_q), daemon=True, name=f"worker-{spec.id}")
+        self.proc = ctx.Process(target=target, args=(spec, self.cmd_q, self.evt_q),
+                                kwargs={"db_path": db_path}, daemon=True, name=f"worker-{spec.id}")
         self.proc.start()
 
     def alive(self) -> bool:
@@ -156,22 +171,27 @@ class Supervisor:
     def __init__(self, specs: list[AccountSpec], *, on_event: Callable[[dict], Any],
                  on_offset: Callable[[str, int], None] = lambda a, o: None,
                  on_heartbeat: Callable[[Heartbeat], None] = lambda hb: None,
-                 spawn: Callable[[AccountSpec], WorkerHandle] | None = None, request_timeout_s: float = 10.0) -> None:
+                 spawn: Callable[[AccountSpec], WorkerHandle] | None = None, request_timeout_s: float = 10.0,
+                 store: CommandStore | None = None, db_path: str | None = None,
+                 now_ms: Callable[[], int] = lambda: int(time.time() * 1000)) -> None:
         self.on_event = on_event
         self.on_offset = on_offset
         self.on_heartbeat_cb = on_heartbeat
         self.request_timeout_s = request_timeout_s
+        self.store = store          # tabel commands (Tahap 2); None = tanpa trading
+        self.now_ms = now_ms
         self.pending: dict[str, asyncio.Future] = {}
         self.subs: dict[str, dict[tuple[str, str | None], int]] = {s.id: {} for s in specs}
         if spawn is None:
             from .worker import run_worker
             ctx = mp.get_context("spawn")
-            spawn = lambda spec: ProcessHandle(spec, ctx, run_worker)  # noqa: E731
+            spawn = lambda spec: ProcessHandle(spec, ctx, run_worker, db_path)  # noqa: E731
         self.accounts: dict[str, AccountSupervisor] = {}
         for spec in specs:
             acc = AccountSupervisor(spec, spawn)
-            acc.on_started = (lambda a=acc: self._resubscribe(a))
+            acc.on_started = (lambda a=acc: self._on_started(a))
             self.accounts[spec.id] = acc
+        self._last_sweep = 0.0
         self._last_health: dict[str, dict] = {}
         self._symbols_cache: dict[str, tuple[float, Reply]] = {}
         self._task: asyncio.Task | None = None
@@ -209,6 +229,9 @@ class Supervisor:
             if self._last_health.get(acc.spec.id) != health:
                 self._last_health[acc.spec.id] = health
                 self.on_event(health)
+        if self.store is not None and time.monotonic() - self._last_sweep >= EXPIRY_SWEEP_S:
+            self._last_sweep = time.monotonic()
+            self.sweep_expired()
 
     def dispatch(self, acc: AccountSupervisor, evt: object) -> None:
         if isinstance(evt, Heartbeat):
@@ -218,12 +241,62 @@ class Supervisor:
             self.on_event({"type": "tick", **asdict(evt)})
         elif isinstance(evt, Bar):
             self.on_event({"type": "bar", **asdict(evt)})
+        elif isinstance(evt, CommandUpdate):
+            self.on_event({"type": "command", **asdict(evt)})
+        elif isinstance(evt, AccountSnapshot):
+            self.on_event({"type": "account", **asdict(evt)})
+        elif isinstance(evt, Positions):
+            self.on_event({"type": "positions", "account_id": evt.account_id, "items": list(evt.items)})
+        elif isinstance(evt, Orders):
+            self.on_event({"type": "orders", "account_id": evt.account_id, "items": list(evt.items)})
         elif isinstance(evt, OffsetUpdate):
             self.on_offset(evt.account_id, evt.offset_s)
         elif isinstance(evt, Reply):
             fut = self.pending.pop(evt.req_id, None)
             if fut is not None and not fut.done():
                 fut.set_result(evt)
+
+    # ---------- start/restart worker ----------
+    def _on_started(self, acc: AccountSupervisor) -> None:
+        self._resubscribe(acc)
+        if self.store is None:
+            return
+        # R3-4: perintah yang belum sempat diambil worker lama tidak pernah dikirim otomatis
+        for cid in self.store.mark_queued_not_executed(acc.spec.id, self.now_ms(), expired_only=False):
+            self.on_event({"type": "command", "account_id": acc.spec.id, "client_id": cid, "status": "NOT_EXECUTED"})
+        acc.handle.send(Reconcile())  # SENDING milik worker lama dicocokkan oleh worker baru
+
+    def sweep_expired(self) -> None:
+        """QUEUED yang lewat 10 dtk (worker sibuk/macet) → NOT_EXECUTED; worker juga menolaknya lewat CAS."""
+        for acc_id in self.accounts:
+            for cid in self.store.mark_queued_not_executed(acc_id, self.now_ms(), expired_only=True):
+                self.on_event({"type": "command", "account_id": acc_id, "client_id": cid, "status": "NOT_EXECUTED"})
+
+    # ---------- trading ----------
+    def trade_block_reason(self, account_id: str) -> str | None:
+        """Lapis pertama blokir akun (desain "Pengaman wajib" 3). None = boleh kirim perintah."""
+        acc = self.accounts.get(account_id)
+        if acc is None:
+            return "Akun tidak dikenal"
+        if self.store is None:
+            return "Trading belum aktif di server"
+        if acc.handle is None or acc.state not in (State.HEALTHY, State.DEGRADED):
+            return f"Akun tidak siap ({acc.state.value})"
+        mode = acc.last_heartbeat.trade_mode if acc.last_heartbeat else None
+        if mode is None:
+            return "Mode akun belum diketahui"
+        if mode != "demo":
+            return f"Order diblokir untuk akun {mode.upper()}"
+        return None
+
+    def submit(self, account_id: str, client_id: str) -> None:
+        """Serahkan perintah QUEUED ke worker. Pemanggil wajib cek trade_block_reason dulu."""
+        acc = self.accounts[account_id]
+        if acc.handle is not None:
+            acc.handle.send(ExecuteCommand(client_id))
+
+    async def symbol_info(self, account_id: str, symbol: str) -> Reply:
+        return await self.request(account_id, lambda rid: GetSymbolInfo(rid, symbol))
 
     # ---------- langganan ----------
     def _resubscribe(self, acc: AccountSupervisor) -> None:

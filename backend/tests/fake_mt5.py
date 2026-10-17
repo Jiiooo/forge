@@ -58,8 +58,10 @@ class FakeMT5:
     def account_info(self):
         if not (self.initialized and self.logged_in):
             return None
+        profit = round(sum(p.profit for p in self.positions), 2)
         return SimpleNamespace(login=self.login, server=self.server, trade_mode=self.trade_mode,
-                               balance=10000.0, currency="USD")
+                               balance=10000.0, equity=10000.0 + profit, margin=0.0, margin_free=10000.0 + profit,
+                               margin_level=0.0, profit=profit, currency="USD", leverage=200)
 
     def terminal_info(self):
         return SimpleNamespace(connected=self.initialized and self.logged_in)
@@ -136,3 +138,104 @@ class FakeMT5:
     def history_deals_get(self, from_server_s: int, to_server_s: int):
         self.history_calls.append(("deals", from_server_s, to_server_s))
         return [d for d in self.deals if from_server_s * 1000 <= d.time_msc <= to_server_s * 1000]
+
+    # ---- Tahap 2: spesifikasi simbol dan order_send ----
+    filling_mode = 2   # bitmask simbol: 2 = IOC saja (seperti banyak simbol Exness)
+
+    def symbol_info(self, symbol: str):
+        if symbol not in self.prices:
+            self.error = (-1, "symbol not found")
+            return None
+        xau = symbol.startswith("XAU")
+        return SimpleNamespace(name=symbol, digits=2 if xau else 5, point=0.01 if xau else 0.00001,
+                               trade_contract_size=100.0 if xau else 100000.0, trade_tick_value=1.0,
+                               trade_tick_size=0.01 if xau else 0.00001, volume_min=0.01, volume_max=100.0,
+                               volume_step=0.01, trade_stops_level=0, trade_freeze_level=0,
+                               filling_mode=self.filling_mode, trade_mode=4, trade_exemode=2, currency_profit="USD")
+
+    # send_mode:
+    #   ok        – dieksekusi, retcode 10009
+    #   partial   – setengah volume terisi, retcode 10010
+    #   reject    – tidak dieksekusi, retcode 10019 (margin tidak cukup)
+    #   timeout   – dieksekusi di broker, tetapi hasil retcode 10012 tanpa tiket
+    #   none      – dieksekusi di broker, tetapi order_send mengembalikan None
+    #   raise     – dieksekusi di broker, lalu order_send melempar exception
+    #   lost      – tidak dieksekusi dan order_send mengembalikan None
+    # replace_comment: broker mengganti comment (rekonsiliasi harus lewat langkah 3)
+    send_mode = "ok"
+    replace_comment = False
+
+    def _next(self) -> int:
+        self._ticket = getattr(self, "_ticket", 1000) + 1
+        return self._ticket
+
+    def order_send(self, request: dict):
+        self.sent = getattr(self, "sent", [])
+        self.sent.append(dict(request))
+        mode = self.send_mode
+        if mode in ("reject", "lost"):
+            self.error = (-2, "IPC send failed") if mode == "lost" else self.error
+            return None if mode == "lost" else SimpleNamespace(retcode=10019, order=0, deal=0, volume=0.0,
+                                                               comment="No money")
+        vol = request.get("volume", 0.0)
+        if mode == "partial":
+            vol = round(vol / 2, 2)
+        order, deal = self._apply(request, vol)
+        if mode == "none":
+            self.error = (-10005, "IPC timeout")
+            return None
+        if mode == "raise":
+            raise RuntimeError("terminal disconnected")
+        if mode == "timeout":
+            return SimpleNamespace(retcode=10012, order=0, deal=0, volume=0.0, comment="Timeout")
+        return SimpleNamespace(retcode=10010 if mode == "partial" else 10009, order=order, deal=deal, volume=vol,
+                               comment="Request executed")
+
+    def _apply(self, req: dict, vol: float) -> tuple[int, int]:
+        """Terapkan request ke keadaan terminal palsu. Waktu dalam jam server broker."""
+        t_ms = int(self.server_now() * 1000)
+        comment = "" if self.replace_comment else req.get("comment", "")
+        magic = req.get("magic", 0)
+        action = req["action"]
+        if action == 1 and "position" not in req:            # market open
+            order, deal = self._next(), self._next()
+            side = 0 if req["type"] == 0 else 1
+            self.hist_orders.append(SimpleNamespace(ticket=order, comment=comment, magic=magic, state=4, type=req["type"],
+                                                    time_setup_msc=t_ms, volume_initial=req["volume"],
+                                                    volume_current=0.0, symbol=req["symbol"]))
+            self.deals.append(SimpleNamespace(ticket=deal, order=order, comment=comment, magic=magic, time_msc=t_ms,
+                                              volume=vol, type=side, entry=0, symbol=req["symbol"], position_id=order))
+            self.positions.append(SimpleNamespace(ticket=order, symbol=req["symbol"], type=side, volume=vol,
+                                                  price_open=req["price"], price_current=req["price"], sl=req["sl"],
+                                                  tp=req["tp"], swap=0.0, profit=0.0, time_msc=t_ms, comment=comment,
+                                                  magic=magic))
+            return order, deal
+        if action == 1:                                      # tutup posisi (sebagian/semua)
+            order, deal = self._next(), self._next()
+            pos = next(p for p in self.positions if p.ticket == req["position"])
+            self.deals.append(SimpleNamespace(ticket=deal, order=order, comment=comment, magic=magic, time_msc=t_ms,
+                                              volume=vol, type=req["type"], entry=1, symbol=req["symbol"],
+                                              position_id=pos.ticket))
+            pos.volume = round(pos.volume - vol, 2)
+            if pos.volume <= 0:
+                self.positions.remove(pos)
+            return order, deal
+        if action == 5:                                      # pending
+            order = self._next()
+            self.orders.append(SimpleNamespace(ticket=order, symbol=req["symbol"], type=req["type"],
+                                               volume_initial=req["volume"], volume_current=req["volume"],
+                                               price_open=req["price"], sl=req["sl"], tp=req["tp"], state=1,
+                                               time_setup_msc=t_ms, comment=comment, magic=magic))
+            return order, 0
+        if action == 6:                                      # SL/TP posisi
+            pos = next(p for p in self.positions if p.ticket == req["position"])
+            pos.sl, pos.tp = req["sl"], req["tp"]
+            return 0, 0
+        if action == 7:                                      # ubah pending
+            o = next(x for x in self.orders if x.ticket == req["order"])
+            o.price_open, o.sl, o.tp = req["price"], req["sl"], req["tp"]
+            return o.ticket, 0
+        if action == 8:                                      # batalkan pending
+            self.orders = [x for x in self.orders if x.ticket != req["order"]]
+            return req["order"], 0
+        raise ValueError(f"action tidak dikenal: {action}")

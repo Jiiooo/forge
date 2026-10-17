@@ -1,3 +1,5 @@
+import pytest
+
 from tradedesk.protocol import AccountSpec, Heartbeat, State, Subscribe
 from tradedesk.supervisor import AccountSupervisor, BACKOFF_S
 
@@ -154,3 +156,110 @@ def test_resubscribe_after_restart():
         assert len(handles[1].sent) == 2
 
     asyncio.run(run())
+
+
+# ---------- Tahap 2 (T2) ----------
+def test_busy_until_prevents_restart_during_order_send_but_not_forever():
+    acc, clock, handles = make()
+    acc.on_heartbeat(Heartbeat(account_id="ex1", ts_ms=0, state=State.HEALTHY, busy_until_ms=30_000))
+    clock.t += 20
+    acc.tick()
+    assert acc.state == State.HEALTHY and not handles[0].killed   # order_send berjalan 20 dtk: ditunggu
+    clock.t += 10.5
+    acc.tick()
+    assert acc.state == State.RESTARTING and handles[0].killed     # lewat 30 dtk: tetap di-restart
+
+
+def test_busy_grace_is_capped_and_cleared_by_normal_heartbeat():
+    acc, clock, handles = make()
+    acc.on_heartbeat(Heartbeat(account_id="ex1", ts_ms=0, state=State.HEALTHY, busy_until_ms=600_000))
+    assert acc.busy_deadline == clock.t + 30          # jam worker yang aneh tidak bisa menahan lebih dari 30 dtk
+    acc.on_heartbeat(hb())
+    assert acc.busy_deadline is None
+    clock.t += 5.5
+    acc.tick()
+    assert acc.state == State.RESTARTING
+
+
+def make_trading_supervisor(tmp_path):
+    from tradedesk.orders import CommandStore
+    from tradedesk.supervisor import Supervisor
+
+    handles: list[FakeHandle] = []
+
+    def spawn(spec):
+        h = FakeHandle()
+        handles.append(h)
+        return h
+
+    events: list = []
+    store = CommandStore(tmp_path / "td.db")
+    now = {"ms": 1_792_000_000_000}
+    sup = Supervisor([SPEC], on_event=events.append, spawn=spawn, store=store, now_ms=lambda: now["ms"])
+    return sup, store, handles, events, now
+
+
+def test_restart_marks_queued_not_executed_and_reconciles_sending(tmp_path):
+    from tradedesk.protocol import Reconcile
+
+    sup, store, handles, events, now = make_trading_supervisor(tmp_path)
+    req = {"symbol": "XAUUSD", "side": "buy", "type": "market", "volume": 0.1}
+    store.create("aaaa1111", "ex1", "open", req, now["ms"])
+    store.create("bbbb2222", "ex1", "open", req, now["ms"])
+    assert store.start_sending("aaaa1111", now["ms"] + 1)    # worker lama sempat mulai mengirim yang ini
+    sup.accounts["ex1"].start()
+    assert store.get("bbbb2222")["status"] == "NOT_EXECUTED"
+    assert store.get("aaaa1111")["status"] == "SENDING"       # tidak dikirim ulang; dicocokkan worker baru
+    assert any(isinstance(c, Reconcile) for c in handles[-1].sent)
+    assert {"type": "command", "account_id": "ex1", "client_id": "bbbb2222", "status": "NOT_EXECUTED"} in events
+
+
+def test_sweep_expires_old_queued_commands(tmp_path):
+    from tradedesk.orders import EXPIRY_MS
+
+    sup, store, handles, events, now = make_trading_supervisor(tmp_path)
+    sup.accounts["ex1"].start()
+    store.create("cccc3333", "ex1", "open", {"symbol": "XAUUSD"}, now["ms"])
+    sup.sweep_expired()
+    assert store.get("cccc3333")["status"] == "QUEUED"
+    now["ms"] += EXPIRY_MS
+    sup.sweep_expired()
+    assert store.get("cccc3333")["status"] == "NOT_EXECUTED"
+
+
+@pytest.mark.parametrize("trade_mode,blocked", [(None, "belum diketahui"), ("demo", None), ("real", "REAL"),
+                                                ("contest", "CONTEST"), ("unknown", "UNKNOWN")])
+def test_trade_block_reason_first_layer(tmp_path, trade_mode, blocked):
+    sup, store, handles, events, now = make_trading_supervisor(tmp_path)
+    acc = sup.accounts["ex1"]
+    acc.start()
+    acc.on_heartbeat(Heartbeat(account_id="ex1", ts_ms=0, state=State.HEALTHY, trade_mode=trade_mode))
+    reason = sup.trade_block_reason("ex1")
+    assert (reason is None) if blocked is None else (blocked in reason)
+
+
+def test_trade_blocked_when_not_healthy_or_unknown_account(tmp_path):
+    from tradedesk.protocol import ExecuteCommand
+
+    sup, store, handles, events, now = make_trading_supervisor(tmp_path)
+    assert "tidak dikenal" in sup.trade_block_reason("nope")
+    acc = sup.accounts["ex1"]
+    acc.start()
+    acc.on_heartbeat(Heartbeat(account_id="ex1", ts_ms=0, state=State.NEEDS_LOGIN, trade_mode="demo"))
+    assert "tidak siap" in sup.trade_block_reason("ex1")
+    sup2, *_ = make_trading_supervisor(tmp_path / "b")
+    sup2.accounts["ex1"].start()
+    sup2.accounts["ex1"].on_heartbeat(Heartbeat(account_id="ex1", ts_ms=0, state=State.HEALTHY, trade_mode="demo"))
+    sup2.submit("ex1", "dddd4444")
+    assert sup2.accounts["ex1"].handle.sent[-1] == ExecuteCommand("dddd4444")
+
+
+def test_trade_mode_forgotten_after_restart(tmp_path):
+    """Setelah restart, mode akun harus dibaca ulang dari heartbeat worker baru (terminal bisa pindah akun)."""
+    sup, store, handles, events, now = make_trading_supervisor(tmp_path)
+    acc = sup.accounts["ex1"]
+    acc.start()
+    acc.on_heartbeat(Heartbeat(account_id="ex1", ts_ms=0, state=State.HEALTHY, trade_mode="demo"))
+    acc.retry()
+    acc.state = State.HEALTHY
+    assert "belum diketahui" in sup.trade_block_reason("ex1")
