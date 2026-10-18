@@ -10,8 +10,8 @@ import { crossline, extended, hline, hray, infoline, ray, trendangle, trendline,
 import { daterange, dprange, pricerange } from './geometry/measure'
 import { pitchfork } from './geometry/pitchforks'
 import { longShort } from './geometry/projection'
-import { brush, polyline } from './geometry/shapes'
-import { note, pricelabel, text } from './geometry/text'
+import { arc, arrow, arrowMark, brush, circle, curve, dcurve, ellipse, highlighter, polygon, polyline, rect, rotrect, triangle } from './geometry/shapes'
+import { anchoredtext, callout, comment, flag, note, pricelabel, pricenote, signpost, table, text } from './geometry/text'
 
 export interface DrawStyle { color: string; width: number; dashed: boolean; text?: string }
 export const DEFAULT_STYLE: DrawStyle = { color: DEFAULT_COLOR, width: 1, dashed: false }
@@ -67,13 +67,33 @@ const DRAW: Record<string, Draw> = {
   timecycles: (P, _v, c) => timeCycles(P, c),
   sine: (P, _v, c) => sine(P, c),
   icon: (P, _v, c) => icon(P, c),
+  highlighter: (P, _v, c) => highlighter(P, c),
+  arrow: (P, _v, c) => arrow(P, c),
+  arrowup: (P, _v, c) => arrowMark(P, c, 'up'),
+  arrowdown: (P, _v, c) => arrowMark(P, c, 'down'),
+  rect: (P, _v, c) => rect(P, c),
+  rotrect: (P, _v, c) => rotrect(P, c),
+  circle: (P, _v, c) => circle(P, c),
+  ellipse: (P, _v, c) => ellipse(P, c),
+  polyline: (P, _v, c) => polygon(P, c),
+  triangle: (P, _v, c) => triangle(P, c),
+  arc: (P, _v, c) => arc(P, c),
+  curve: (P, _v, c) => curve(P, c),
+  dcurve: (P, _v, c) => dcurve(P, c),
+  anchoredtext: (P, _v, c) => anchoredtext(P, c),
+  pricenote: (P, v, c) => pricenote(P, v, c),
+  callout: (P, _v, c) => callout(P, c),
+  comment: (P, _v, c) => comment(P, c),
+  signpost: (P, _v, c) => signpost(P, c),
+  flag: (P, _v, c) => flag(P, c),
+  table: (P, _v, c) => table(P, c),
   ...Object.fromEntries(Object.entries(PATTERNS).map(([id, spec]) => [id, ((P, v, c) => pattern(spec, P, v, c)) as Draw])),
 }
 
 // Alat selebar chart tidak pernah di-cull; alat yang memanjang ke kanan tidak di-cull dari kiri.
 // Lingkaran/spiral bisa lebih besar dari titik-titiknya: tidak di-cull.
 const FULL_WIDTH = new Set(['hline', 'crossline', 'extended', 'ray', 'fibtime', 'fibcircles', 'fibspiral', 'fibarcs', 'fibwedge',
-                            'sine', 'headshoulders', 'trianglepat'])
+                            'sine', 'headshoulders', 'trianglepat', 'circle', 'table'])
 const EXTENDS_RIGHT = new Set(['pitchfork', 'schiff', 'mschiff', 'insidefork', 'hray', 'fibfan', 'gannfan', 'cyclic', 'timecycles'])
 
 /** true bila tidak ada bagian alat yang mungkin terlihat di area [0, width] (cadangan §1 tahap 1). */

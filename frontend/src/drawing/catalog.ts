@@ -75,12 +75,22 @@ export const GROUPS: ToolGroup[] = [
                                   T('dprange', 'Date & price range', 2, '⤡')] },
   ] },
   { id: 'shapes', title: 'Bentuk & kuas', icon: '✎', sections: [
-    { title: 'BRUSHES', tools: [T('brush', 'Brush', 'brush', '🖌')] },
-    { title: 'SHAPES', tools: [T('path', 'Path', 'free', '⌇')] },
+    { title: 'BRUSHES', tools: [T('brush', 'Brush', 'brush', '🖌'), T('highlighter', 'Highlighter', 'brush', '🖍')] },
+    { title: 'ARROWS', tools: [T('arrow', 'Arrow', 2, '➚'), T('arrowup', 'Arrow mark up', 1, '⬆'), T('arrowdown', 'Arrow mark down', 1, '⬇')] },
+    { title: 'SHAPES', tools: [
+      T('rect', 'Rectangle', 2, '▭', { key: 'Alt+Shift+R' }), T('rotrect', 'Rotated rectangle', 3, '◇'), T('path', 'Path', 'free', '⌇'),
+      T('circle', 'Circle', 2, '○'), T('ellipse', 'Ellipse', 2, '⬭'), T('polyline', 'Polyline', 'free', '⬠'),
+      T('triangle', 'Triangle', 3, '△'), T('arc', 'Arc', 3, '◠'), T('curve', 'Curve', 3, '⌒'), T('dcurve', 'Double curve', 3, '∾'),
+    ] },
   ] },
   { id: 'text', title: 'Teks & anotasi', icon: 'T', sections: [
-    { title: 'TEXT & NOTES', tools: [T('text', 'Text', 1, 'T', { needsText: true }), T('note', 'Note', 1, '🗒', { needsText: true }),
-                                     T('pricelabel', 'Price label', 1, '🏷')] },
+    { title: 'TEXT & NOTES', tools: [
+      T('text', 'Text', 1, 'T', { needsText: true }), T('anchoredtext', 'Anchored text', 1, '📌', { needsText: true }),
+      T('note', 'Note', 1, '🗒', { needsText: true }), T('pricenote', 'Price note', 2, '💬'),
+      T('callout', 'Callout', 2, '🗨', { needsText: true }), T('comment', 'Comment', 1, '💭', { needsText: true }),
+      T('pricelabel', 'Price label', 1, '🏷'), T('signpost', 'Signpost', 1, '🪧', { needsText: true }),
+      T('flag', 'Flag mark', 1, '⚑'), T('table', 'Table', 1, '▦', { needsText: true }),
+    ] },
   ] },
   { id: 'icons', title: 'Ikon', icon: '☺', sections: [{ title: 'IKON', tools: [T('icon', 'Ikon', 1, '☺')] }], emoji: EMOJI },
 ]
@@ -90,9 +100,9 @@ export const toolById = (id: string) => TOOLS.find((t) => t.id === id)
 export const groupOf = (toolId: string) => GROUPS.find((g) => g.sections.some((s) => s.tools.some((t) => t.id === toolId)))
 
 /** Shortcut keyboard → id alat (Alt+T, Alt+H, ...). */
-export function toolForKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; key: string }): string | null {
+export function toolForKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey?: boolean; key: string }): string | null {
   if (!e.altKey || e.ctrlKey || e.metaKey) return null
-  const k = `Alt+${e.key.toUpperCase()}`
+  const k = `Alt+${e.shiftKey ? 'Shift+' : ''}${e.key.toUpperCase()}`
   return TOOLS.find((t) => t.key === k)?.id ?? null
 }
 

@@ -124,7 +124,9 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
       const preset = (overlay.extendData as DrawExtend | undefined)?.style ?? {}
       let style: DrawStyle = { ...optsRef.current.style, ...(preset.text ? { text: preset.text } : {}) }
       if (def?.needsText) {
-        const text = window.prompt('Teks:', '')
+        const text = tool === 'table'
+          ? window.prompt('Tabel (kolom dipisah |, baris dipisah ;):', 'Level|Harga;Support|-;Resist|-')
+          : window.prompt('Teks:', '')
         if (!text) { chart?.removeOverlay({ id: overlay.id }); setActiveTool(null); return }
         style = { ...style, text }
       }

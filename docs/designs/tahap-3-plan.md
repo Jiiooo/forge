@@ -732,4 +732,13 @@ Uji:
 - `npm test` 117 lulus, `tsc -b` bersih, build OK.
 - Browser PC, demo BTCUSD H1: XABCD (5 titik) tergambar dengan label X/A/B/C/D dan rasio 0.622/0.874/1.583; ikon 🚀 dari grid tergambar dan tersimpan. Gambar uji dihapus.
 
-**Sisa batch 3d** (belum dikerjakan): Shapes & Brushes lainnya (highlighter, panah, rect, rotated rect, circle, ellipse, polyline, triangle, arc, curve, double curve) dan Text & Annotation lainnya (anchored text, price note, callout, comment, signpost, flag, table).
+## Hasil batch 3d bagian 2: bentuk & teks (2026-10-18)
+
+- **Bentuk & kuas** (`geometry/shapes.ts`): Highlighter (goresan lebar transparan), Arrow, Arrow mark up/down, Rectangle (Alt+Shift+R), Rotated rectangle, Circle, Ellipse, Polyline (titik bebas, tertutup), Triangle, Arc, Curve, Double curve. Path dan Brush sudah ada sejak 3a.
+- **Teks & anotasi** (`geometry/text.ts`): Anchored text, Price note, Callout, Comment, Signpost, Flag mark, Table (teks `kolom|kolom;baris`, ditanyakan saat dibuat).
+- Shortcut kini mendukung Shift (`Alt+Shift+R`).
+- Seluruh katalog mockup batch 3a–3d sudah aktif. Sisa Tahap 3: batch 3e (forecast, bars pattern, ghost feed, AVWAP, volume profile, bar favorit) dan uji nyata T6.
+
+Uji:
+- `npm test` 127 lulus, `tsc -b` bersih, build OK.
+- Browser PC, demo BTCUSD H1: Rectangle lewat Alt+Shift+R, Ellipse dan Arrow mark up lewat flyout tergambar dan tersimpan, lalu dihapus. Alat teks yang meminta teks (prompt) hanya dites di unit, karena dialog prompt tidak bisa dijalankan dari browser uji.

@@ -102,5 +102,7 @@ describe('DrawingToolbar', () => {
     expect(toolForKey({ altKey: true, ctrlKey: false, metaKey: false, key: 'v' })).toBe('vline')
     expect(toolForKey({ altKey: true, ctrlKey: true, metaKey: false, key: 'v' })).toBeNull()
     expect(toolForKey({ altKey: false, ctrlKey: false, metaKey: false, key: 'v' })).toBeNull()
+    expect(toolForKey({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: true, key: 'R' })).toBe('rect')
+    expect(toolForKey({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: true, key: 'T' })).toBeNull()
   })
 })
