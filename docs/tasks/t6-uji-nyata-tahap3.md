@@ -57,3 +57,6 @@ Rincian lengkap: bagian "Hasil uji nyata Tahap 3 (T6, 2026-10-18)" di `docs/desi
 - Server uji di port 8010 (DB scratchpad); port 8000 dipakai proses lain yang tidak disentuh. Server uji sudah dimatikan, gambar uji dihapus, tidak ada order/posisi tersisa.
 
 ## Review (diisi perancang)
+- 2026-10-18 (Opus): diff 608b107 hanya menyentuh dua file dokumen, sesuai lingkup. Langkah 3a–3d, 5, 6 diterima LULUS. 3e diterima sebagian: respons 409 di server terbukti, jalur UI-nya belum.
+- Temuan D7 terkonfirmasi di kode: `backend/tradedesk/api.py:543` memakai 409 untuk kondisi sementara (offset jam broker belum terdeteksi), sedangkan `frontend/src/drawing/store.ts:146` menganggap semua 409 sebagai konflik versi lalu membuang item dari antrian. Perbaikan butuh tugas baru: status sementara (mis. 503) atau kode error yang bisa dibedakan, ditambah tes store "antrian tetap diulang".
+- Tahap 3 belum selesai: perbaikan D7 dan bench HP (oleh pengguna) masih terbuka.
