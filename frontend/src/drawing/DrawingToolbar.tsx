@@ -98,6 +98,8 @@ export function DrawingToolbar(p: Props) {
           </div>
         )
       })}
+      <button className={`tool on-able ${p.prefs.favbar ? 'on' : ''}`} title="Bar favorit" aria-label="Bar favorit"
+              aria-pressed={p.prefs.favbar} onClick={() => p.onPrefs({ favbar: !p.prefs.favbar })}>★</button>
       <span className="tool-sep" />
       <button className="tool on-able" disabled={disabled} title="Ukur (date & price range)" aria-label="Ukur"
               onClick={() => pick('dprange')}>📏</button>

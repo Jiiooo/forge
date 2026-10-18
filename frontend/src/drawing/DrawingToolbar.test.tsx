@@ -98,6 +98,12 @@ describe('DrawingToolbar', () => {
     expect(screen.getByLabelText('Ikon').textContent).toBe('🚀')
   })
 
+  it('tombol ★ menyalakan bar favorit', () => {
+    const { onPrefs } = setup()
+    fireEvent.click(screen.getByLabelText('Bar favorit'))
+    expect(onPrefs).toHaveBeenCalledWith({ favbar: true })
+  })
+
   it('toolForKey hanya Alt tanpa Ctrl/Meta', () => {
     expect(toolForKey({ altKey: true, ctrlKey: false, metaKey: false, key: 'v' })).toBe('vline')
     expect(toolForKey({ altKey: true, ctrlKey: true, metaKey: false, key: 'v' })).toBeNull()

@@ -70,7 +70,11 @@ export const GROUPS: ToolGroup[] = [
     ] },
   ] },
   { id: 'forecast', title: 'Prediksi & alat ukur', icon: '⊟', sections: [
-    { title: 'PROJECTION', tools: [T('long', 'Long position', 3, '▲'), T('short', 'Short position', 3, '▼')] },
+    { title: 'PROJECTION', tools: [
+      T('long', 'Long position', 3, '▲'), T('short', 'Short position', 3, '▼'), T('forecast', 'Forecast', 2, '⇢'),
+      T('barspattern', 'Bars pattern', 2, '⫼'), T('ghostfeed', 'Ghost feed', 'free', '⋯'),
+    ] },
+    { title: 'VOLUME-BASED', tools: [T('avwap', 'Anchored VWAP', 1, '⚓'), T('volprofile', 'Fixed range volume profile', 2, '▤')] },
     { title: 'MEASURERS', tools: [T('pricerange', 'Price range', 2, '↕'), T('daterange', 'Date range', 2, '↔'),
                                   T('dprange', 'Date & price range', 2, '⤡')] },
   ] },

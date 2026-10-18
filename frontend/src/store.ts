@@ -30,6 +30,7 @@ export interface DrawingPrefs {
   width: number
   magnet: 'off' | 'weak' | 'strong'
   stay: boolean
+  favbar: boolean                 // tampilkan bar favorit di chart
 }
 
 export interface UiPrefs {
@@ -40,7 +41,7 @@ export interface UiPrefs {
   drawing: DrawingPrefs
 }
 
-export const DEFAULT_DRAWING: DrawingPrefs = { favorites: [], lastByGroup: {}, color: '#2962ff', width: 1, magnet: 'off', stay: false }
+export const DEFAULT_DRAWING: DrawingPrefs = { favorites: [], lastByGroup: {}, color: '#2962ff', width: 1, magnet: 'off', stay: false, favbar: false }
 
 export const DEFAULT_PREFS: UiPrefs = {
   perAccount: {},
@@ -62,6 +63,7 @@ function normalizeDrawing(raw: unknown): DrawingPrefs {
     width: typeof d.width === 'number' && d.width >= 1 && d.width <= 4 ? Math.round(d.width) : 1,
     magnet: d.magnet === 'weak' || d.magnet === 'strong' ? d.magnet : 'off',
     stay: d.stay === true,
+    favbar: d.favbar === true,
   }
 }
 

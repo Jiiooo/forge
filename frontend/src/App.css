@@ -65,6 +65,10 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .float-props button:hover, .float-props button.on { background: var(--panel2); }
 .float-props button.danger:hover { background: var(--down); color: #fff; }
 .float-props select { padding: 2px 4px; }
+.favbar { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 2px;
+          background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 3px 4px; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.favbar button { min-width: 28px; height: 28px; border-radius: 4px; }
+.favbar button:hover, .favbar button.on { background: var(--panel2); }
 .emoji-grid { display: grid; grid-template-columns: repeat(8, 30px); gap: 2px; padding: 4px 6px 6px; }
 .emoji-pick { width: 30px; height: 30px; font-size: 18px; border-radius: 4px; }
 .emoji-pick:hover { background: var(--panel2); }

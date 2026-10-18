@@ -598,7 +598,7 @@ Asumsi effort: fitur ~30x, tes ~50x, riset/spike ~3x (human ÷ CC).
   - Surfaced by: rencana §5, §6
   - Files: frontend/src/drawing/geometry/{channels,pitchforks,fib,gann,projection}.ts, FloatingProps.tsx
   - Verify: `npm test` + Long/Short order demo
-- [ ] **T5 (P2, human: ~4 hari / CC: ~2 jam)** — frontend — Batch 3d–3e: patterns, cycles, shapes & brushes, text, icons, forecast, AVWAP, bar favorit
+- [x] **T5 (P2, human: ~4 hari / CC: ~2 jam)** — frontend — Batch 3d–3e: patterns, cycles, shapes & brushes, text, icons, forecast, AVWAP, bar favorit
   - Surfaced by: rencana §6
   - Files: frontend/src/drawing/geometry/{patterns,shapes,text,measure}.ts
   - Verify: `npm test` + uji browser
@@ -742,3 +742,22 @@ Uji:
 Uji:
 - `npm test` 127 lulus, `tsc -b` bersih, build OK.
 - Browser PC, demo BTCUSD H1: Rectangle lewat Alt+Shift+R, Ellipse dan Arrow mark up lewat flyout tergambar dan tersimpan, lalu dihapus. Alat teks yang meminta teks (prompt) hanya dites di unit, karena dialog prompt tidak bisa dijalankan dari browser uji.
+
+## Hasil batch 3e (2026-10-18)
+
+- **Proyeksi** (`geometry/forecast.ts`):
+  - Forecast: panah putus-putus dengan Δharga, %, dan durasi;
+  - Bars pattern: salinan bar di rentang, digeser sepanjang rentang dan setinggi (close akhir − open awal);
+  - Ghost feed: titik bebas, candle tiruan selebar satu bar.
+- **Berbasis volume**:
+  - Anchored VWAP: VWAP kumulatif dari bar jangkar sampai bar terakhir, ikut bergerak saat bar baru masuk;
+  - Fixed range volume profile: 24 level, volume naik/turun dipisah, garis POC.
+  - Keduanya membaca bar dari chart (`ctx.bars`, x piksel + OHLCV).
+- **Bar favorit**: tombol ★ di toolbar menampilkan bar mengambang berisi alat yang ditandai ★, satu klik untuk mulai menggambar. Status tersimpan di preferensi (`drawing.favbar`).
+- Seluruh katalog alat gambar mockup kini aktif.
+
+Uji:
+- `npm test` 133 lulus, `tsc -b` bersih, build OK.
+- Browser PC, demo BTCUSD: volume profile dengan POC tergambar; AVWAP ditandai ★ lalu dipakai dari bar favorit, garis VWAP tergambar. Setelah uji, gambar dihapus, favorit dilepas, dan bar favorit ditutup.
+
+Sisa Tahap 3: T6 uji nyata (reload/TF/perangkat lain, jaringan putus, Long/Short demo sudah lulus di 3c) dan bench HP.

@@ -4,6 +4,7 @@ import { TOOLS } from './catalog'
 import { DEFAULT_COLOR, thinLabels, type Ctx, type Figure, type Px } from './geometry/common'
 import { disjoint, flattop, parallel, regression } from './geometry/channels'
 import { fibArcs, fibChannel, fibCircles, fibExtension, fibFan, fibRetracement, fibSpiral, fibTimeZone, fibWedge } from './geometry/fib'
+import { avwap, barsPattern, forecast, ghostFeed, volProfile } from './geometry/forecast'
 import { gannBox, gannFan, gannSquare } from './geometry/gann'
 import { cyclic, icon, pattern, PATTERNS, sine, timeCycles } from './geometry/patterns'
 import { crossline, extended, hline, hray, infoline, ray, trendangle, trendline, vline } from './geometry/lines'
@@ -67,6 +68,11 @@ const DRAW: Record<string, Draw> = {
   timecycles: (P, _v, c) => timeCycles(P, c),
   sine: (P, _v, c) => sine(P, c),
   icon: (P, _v, c) => icon(P, c),
+  forecast: (P, v, c) => forecast(P, v, c),
+  barspattern: (P, _v, c) => barsPattern(P, c),
+  ghostfeed: (P, _v, c) => ghostFeed(P, c),
+  avwap: (P, _v, c) => avwap(P, c),
+  volprofile: (P, _v, c) => volProfile(P, c),
   highlighter: (P, _v, c) => highlighter(P, c),
   arrow: (P, _v, c) => arrow(P, c),
   arrowup: (P, _v, c) => arrowMark(P, c, 'up'),
@@ -94,7 +100,7 @@ const DRAW: Record<string, Draw> = {
 // Lingkaran/spiral bisa lebih besar dari titik-titiknya: tidak di-cull.
 const FULL_WIDTH = new Set(['hline', 'crossline', 'extended', 'ray', 'fibtime', 'fibcircles', 'fibspiral', 'fibarcs', 'fibwedge',
                             'sine', 'headshoulders', 'trianglepat', 'circle', 'table'])
-const EXTENDS_RIGHT = new Set(['pitchfork', 'schiff', 'mschiff', 'insidefork', 'hray', 'fibfan', 'gannfan', 'cyclic', 'timecycles'])
+const EXTENDS_RIGHT = new Set(['pitchfork', 'schiff', 'mschiff', 'insidefork', 'hray', 'fibfan', 'gannfan', 'cyclic', 'timecycles', 'avwap', 'barspattern'])
 
 /** true bila tidak ada bagian alat yang mungkin terlihat di area [0, width] (cadangan §1 tahap 1). */
 export function offscreen(tool: string, P: Px[], width: number): boolean {
@@ -112,13 +118,21 @@ export const periodMs = (p: Period | null | undefined) => (p ? (PERIOD_MS[p.type
 let drawingCount = 0
 export const setDrawingCount = (n: number) => { drawingCount = n }
 
+/** Bar dengan waktu di [t0, t1] beserta x pikselnya (bars pattern, AVWAP, volume profile). */
+function barsBetween(chart: Chart, t0: number, t1: number) {
+  const bars = chart.getDataList().filter((b) => b.timestamp >= t0 && b.timestamp <= t1)
+  if (!bars.length) return []
+  const px = chart.convertToPixel(bars.map((b) => ({ timestamp: b.timestamp, value: b.close }))) as Partial<Px>[]
+  return bars.map((b, i) => ({ t: b.timestamp, x: px[i]?.x ?? NaN, y: px[i]?.y ?? NaN, o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume ?? 0 }))
+    .filter((b) => Number.isFinite(b.x))
+}
+
 /** Titik close (piksel) bar dengan waktu di [t0, t1] (regression trend). */
 function closesBetween(chart: Chart, t0: number, t1: number): Px[] {
-  const bars = chart.getDataList().filter((b) => b.timestamp >= t0 && b.timestamp <= t1)
-  if (bars.length < 2) return []
-  const px = chart.convertToPixel(bars.map((b) => ({ timestamp: b.timestamp, value: b.close }))) as Partial<Px>[]
-  return px.filter((q): q is Px => q.x !== undefined && q.y !== undefined)
+  const bars = barsBetween(chart, t0, t1)
+  return bars.length < 2 ? [] : bars.map((b) => ({ x: b.x, y: b.y }))
 }
+const DATA_TOOLS = new Set(['barspattern', 'avwap', 'volprofile'])
 
 let registered = false
 export function registerDrawingOverlays() {
@@ -147,6 +161,8 @@ export function registerDrawingOverlays() {
           times: p.overlay.points.map((x) => x.timestamp ?? 0),
           periodMs: periodMs(p.chart.getPeriod()),
           series: t.id === 'regression' ? (t0, t1) => closesBetween(p.chart, t0, t1) : undefined,
+          bars: DATA_TOOLS.has(t.id) ? (t0, t1) => barsBetween(p.chart, t0, t1) : undefined,
+          barSpace: p.chart.getBarSpace().bar,
           extra: p.overlay.extendData?.extra,
         }
         return thinLabels(t.id, draw(P, p.overlay.points.map((x) => x.value ?? 0), ctx), drawingCount)

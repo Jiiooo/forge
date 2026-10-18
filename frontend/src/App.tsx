@@ -16,6 +16,7 @@ import type { Chart } from 'klinecharts'
 import { toolById, type CursorMode } from './drawing/catalog'
 import { DrawingToolbar, type Hidden } from './drawing/DrawingToolbar'
 import { FloatingProps } from './drawing/FloatingProps'
+import { FavBar } from './drawing/FavBar'
 import { ObjectTree } from './drawing/ObjectTree'
 import { PositionOrder } from './drawing/PositionOrder'
 import { POSITION_TOOLS } from './drawing/positionDraft'
@@ -137,6 +138,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
                      positions={trading.positions} orders={trading.orders} canTrade={ready && tradeMode === 'demo'}
                      onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}>
+            {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
             <FloatingProps drawings={drawings}>
               {drawings.selected && POSITION_TOOLS.has(drawings.selected.tool) && (
                 <PositionOrder drawing={drawings.selected} accountId={accountId} symbol={per.symbol} label={display(per.symbol)}
