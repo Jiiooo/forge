@@ -74,6 +74,12 @@ docs/designs/  dokumen desain + laporan review
 - Pengaturan: review Codex **dimatikan**, telemetry anonim, saran proaktif aktif. `/cso` butuh VS 2022 Build Tools C++.
 - Alur per tahap: `/plan-eng-review` → implementasi → `/review` → `/qa` → `/ship`. Tambahkan `/plan-design-review` untuk tahap UI, dan `/careful` atau `/guard` saat menyentuh kode order/akun.
 
+## Alur dua model (Opus merancang, Sonnet mengerjakan)
+- **Sesi Opus = koordinator.** Menulis rencana ke `docs/tasks/<nama>.md` (salin dari `docs/tasks/_template.md`), lalu memulai sesi anak Sonnet (`start_session`, `model: sonnet`, context `fresh`) yang briefnya menunjuk file itu. Sesi Opus tidak mengubah kode saat sesi anak bekerja. Saat laporan sesi anak masuk, Opus mereview `git diff`/tes terhadap kriteria selesai, lalu mencatat hasilnya di bagian "Review" file tugas.
+- **Sesi Sonnet = pelaksana.** Hanya mengerjakan isi file tugas, tidak menambah lingkup. Berhenti dan lapor bila: kriteria selesai tercapai (tes lulus + commit), rencana tidak jelas atau bertentangan dengan kode, atau perlu keputusan pengguna. Isi bagian "Laporan" di file tugas sebelum berhenti.
+- Satu penulis kode dalam satu waktu. Commit sebelum serah terima. Keputusan penting ditulis ke file, bukan hanya di chat.
+- Kode order/akun: sesi Opus wajib `/review` sebelum dianggap selesai.
+
 ## Batasan yang perlu diingat
 - Komputer/VPS harus tetap menyala selama terminal MT5 dipakai.
 - Tick MT5 diambil dengan polling (100–250 ms), bukan push.
