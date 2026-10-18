@@ -3,7 +3,6 @@ import { api, live, setUnauthorizedHandler, type Account, type Health, type Symb
 import { Login } from './Login'
 import { usePrefs } from './store'
 import { IndicatorDialog } from './components/IndicatorDialog'
-import { LeftToolbar } from './components/LeftToolbar'
 import { LiveChart } from './components/LiveChart'
 import { MobileNav, type MobileView } from './components/MobileNav'
 import { StatusPanel } from './components/StatusPanel'
@@ -13,6 +12,13 @@ import { Topbar } from './components/Topbar'
 import { Watchlist } from './components/Watchlist'
 import { OrderPanel } from './trading/OrderPanel'
 import { TradeTabs } from './trading/TradeTabs'
+import type { Chart } from 'klinecharts'
+import { toolById, type CursorMode } from './drawing/catalog'
+import { DrawingToolbar, type Hidden } from './drawing/DrawingToolbar'
+import { FloatingProps } from './drawing/FloatingProps'
+import { ObjectTree } from './drawing/ObjectTree'
+import { useDrawings } from './drawing/useDrawings'
+import { DEFAULT_DRAWING, type DrawingPrefs } from './store'
 import { useTrading } from './trading/useTrading'
 import './App.css'
 
@@ -41,6 +47,11 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [view, setView] = useState<MobileView>('chart')
   const [error, setError] = useState('')
   const [tradeSettings, setTradeSettings] = useState<TradeSettings | null>(null)
+  const [chart, setChart] = useState<Chart | null>(null)
+  const [cursor, setCursor] = useState<CursorMode>('cross')
+  const [lockAll, setLockAll] = useState(false)
+  const [hidden, setHidden] = useState<Hidden>({ drawings: false, indicators: false, positions: false })
+  const [drawer, setDrawer] = useState(false)   // HP: laci alat gambar
 
   useEffect(() => {
     live.start()
@@ -76,6 +87,18 @@ function Main({ onLogout }: { onLogout: () => void }) {
   }, [byName])
   const digits = useCallback((b: string) => byName.get(b)?.digits ?? (b.startsWith('XAU') ? 2 : 5), [byName])
 
+  // lapisan gambar (Tahap 3): hook dipanggil sebelum return awal agar urutan hook tetap
+  const perNow = prefs?.perAccount[accountId] ?? { symbol: watch[0] ?? 'XAUUSD', tf: 'M15' as Tf }
+  const dprefs: DrawingPrefs = prefs?.drawing ?? DEFAULT_DRAWING
+  const drawings = useDrawings(chart, accountId, perNow.symbol, perNow.tf, digits(perNow.symbol),
+                               health[accountId]?.offset_known ?? false, {
+    cursor, magnet: dprefs.magnet, stay: dprefs.stay, lockAll, hidden: hidden.drawings,
+    style: { color: dprefs.color, width: dprefs.width, dashed: false },
+  })
+  // HP: laci tertutup begitu alat dipilih agar chart bisa diklik
+  useEffect(() => { if (drawings.activeTool) setDrawer(false) }, [drawings.activeTool])
+  const setDrawingPrefs = (patch: Partial<DrawingPrefs>) => updatePrefs((p) => ({ ...p, drawing: { ...p.drawing, ...patch } }))
+
   if (error && !accounts) return <div className="splash error">{error}</div>
   if (!accounts || !prefs) return <div className="splash">Memuat akun…</div>
   if (!accounts.length) {
@@ -103,14 +126,31 @@ function Main({ onLogout }: { onLogout: () => void }) {
       />
       {error && <div className="banner" onClick={() => setError('')}>{error} ✕</div>}
       <div className="body">
-        <LeftToolbar />
+        <DrawingToolbar chart={chart} drawings={drawings} prefs={dprefs} onPrefs={setDrawingPrefs}
+                        cursor={cursor} onCursor={setCursor} lockAll={lockAll} onLockAll={setLockAll}
+                        hidden={hidden} onHidden={setHidden} open={drawer}
+                        onRemoveIndicators={() => updatePrefs((p) => ({ ...p, indicators: [] }))} />
         <main className="center">
           <LiveChart accountId={accountId} symbol={per.symbol} digits={digits(per.symbol)} tf={per.tf}
                      chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
-                     positions={trading.positions} orders={trading.orders} canTrade={ready && tradeMode === 'demo'} />
+                     positions={trading.positions} orders={trading.orders} canTrade={ready && tradeMode === 'demo'}
+                     onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}>
+            <FloatingProps drawings={drawings} />
+            {drawings.activeTool && (
+              <div className="drawing-hint" role="status">
+                Menggambar {toolById(drawings.activeTool)?.name ?? drawings.activeTool} · Esc batal
+                {toolById(drawings.activeTool)?.points === 'free' && <button className="primary" onClick={drawings.finishFree}>Selesai</button>}
+                <button className="ghost" onClick={drawings.cancel}>Batal</button>
+              </div>
+            )}
+            {drawings.blockedReason && drawings.ready && <div className="drawing-hint muted">{drawings.blockedReason}</div>}
+            {drawings.message && <div className="chart-error" onClick={drawings.clearMessage}>{drawings.message} ✕</div>}
+            <button className={`draw-fab ${drawer ? 'open' : ''}`} aria-label="Alat gambar" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)}>✎</button>
+          </LiveChart>
           <TradeTabs accountId={accountId} state={trading} digits={digits} display={display}
                      canTrade={ready && tradeMode === 'demo'} tab={view === 'accounts' ? 'accounts' : undefined}
-                     accountsPanel={statusPanel} />
+                     accountsPanel={statusPanel}
+                     drawingsPanel={<ObjectTree drawings={drawings} digits={digits(per.symbol)} />} />
         </main>
         <div className="side">
           <Watchlist accountId={accountId} symbols={watch} display={display} digits={digits}

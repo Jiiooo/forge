@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { dispose, init, type Chart, type KLineData, type OverlayEvent, type Period } from 'klinecharts'
 import { api, live, newClientId, sendCommand, type Bar, type Health, type PendingOrder, type Position, type Tf } from '../api'
 import { INDICATORS, type ChartType, type IndicatorPref } from '../store'
@@ -9,7 +9,7 @@ import {
 } from '../chart/tradeLines'
 import { money } from '../trading/validate'
 import { benchCount, runBench, type BenchResult } from '../drawing/bench'
-import { setActiveChart } from '../drawing/overlays'
+import type { CursorMode } from '../drawing/catalog'
 
 const PERIOD: Record<Tf, Period> = {
   M1: { type: 'minute', span: 1 }, M5: { type: 'minute', span: 5 }, M15: { type: 'minute', span: 15 },
@@ -41,18 +41,25 @@ interface Props {
   positions?: Position[]
   orders?: PendingOrder[]
   canTrade?: boolean
+  onChart?: (chart: Chart | null) => void   // chart siap (data awal termuat) untuk lapisan gambar
+  hideIndicators?: boolean
+  hidePositions?: boolean
+  cursor?: CursorMode
+  children?: ReactNode                        // elemen di atas chart (properti gambar, tombol Selesai)
 }
 
 export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators, health,
-                            positions = [], orders = [], canTrade = false }: Props) {
+                            positions = [], orders = [], canTrade = false, onChart, hideIndicators = false,
+                            hidePositions = false, cursor = 'cross', children }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const chartRef = useRef<Chart | null>(null)
   const [error, setError] = useState('')
   const [dataReady, setDataReady] = useState(0)
   const ready = health?.state === 'HEALTHY' || health?.state === 'DEGRADED'
   const offsetKnown = health?.offset_known ?? false
-  const latest = useRef({ chartType, indicators })
-  latest.current = { chartType, indicators }
+  const shownIndicators = useMemo(() => (hideIndicators ? [] : indicators), [hideIndicators, indicators])
+  const latest = useRef({ chartType, indicators: shownIndicators })
+  latest.current = { chartType, indicators: shownIndicators }
 
   useEffect(() => {
     if (!el.current || !ready) return
@@ -60,7 +67,6 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     const chart = init(el.current, { styles: 'dark' })
     if (!chart) return
     chartRef.current = chart
-    setActiveChart(chart, digits)
     chart.setStyles({ candle: { type: latest.current.chartType } })
     applyIndicators(chart, latest.current.indicators)
     chart.setSymbol({ ticker: symbol, pricePrecision: digits, volumePrecision: 0 })
@@ -102,7 +108,6 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       ro.disconnect()
       unsub?.()
       chartRef.current = null
-      setActiveChart(null)
       dispose(chart) // lewat instance: aman untuk efek ganda React StrictMode
     }
     // offsetKnown ikut: saat zona waktu baru terdeteksi, data dimuat ulang dalam UTC
@@ -121,10 +126,26 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   }, [dataReady, digits])
 
   useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
-  useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, indicators) }, [indicators])
+  useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, shownIndicators) }, [shownIndicators])
+
+  // lapisan gambar mendapat chart setelah data awal masuk (overlay butuh bar untuk memetakan waktu)
+  const onChartRef = useRef(onChart)
+  onChartRef.current = onChart
+  useEffect(() => {
+    if (dataReady) onChartRef.current?.(chartRef.current)
+  }, [dataReady])
+  useEffect(() => () => onChartRef.current?.(null), [accountId, symbol, digits, tf, ready, offsetKnown])
+
+  // mode kursor: cross = crosshair penuh, dot = tanpa garis, arrow = crosshair mati (eraser memakai cross)
+  useEffect(() => {
+    const show = cursor !== 'arrow'
+    const lines = cursor !== 'dot'
+    chartRef.current?.setStyles({ crosshair: { show, horizontal: { line: { show: lines } }, vertical: { line: { show: lines } } } })
+  }, [cursor, dataReady])
 
   // ---------- garis entry/SL/TP + geser-untuk-ubah (Tahap 2) ----------
-  const lines = useMemo(() => linesFor(positions, orders, symbol, digits), [positions, orders, symbol, digits])
+  const lines = useMemo(() => (hidePositions ? [] : linesFor(positions, orders, symbol, digits)),
+                        [positions, orders, symbol, digits, hidePositions])
   const key = linesKey(lines)
   const linesRef = useRef<TradeLine[]>(lines)
   linesRef.current = lines
@@ -256,6 +277,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
         </div>
       )}
       {move && <TradeLineChip move={move} digits={digits} busy={busy} error="" onConfirm={confirmMove} onCancel={cancelMove} />}
+      {children}
     </div>
   )
 }

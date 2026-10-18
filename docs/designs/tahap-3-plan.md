@@ -590,7 +590,7 @@ Asumsi effort: fitur ~30x, tes ~50x, riset/spike ~3x (human ÷ CC).
   - Surfaced by: rencana §3; R1 (D4); R3 (D6); P2; R3-15
   - Files: backend/tradedesk/{drawings,api}.py, backend/tests/{test_drawings,test_quotes}.py
   - Verify: `pytest -q`
-- [ ] **T3 (P1, human: ~3 hari / CC: ~1,5 jam)** — frontend — Batch 3b: store (undo, tunda, antrian D7, visibilitas D5), toolbar + flyout + shortcut, properti, pohon objek, utilitas, alat MVP
+- [x] **T3 (P1, human: ~3 hari / CC: ~1,5 jam)** — frontend — Batch 3b: store (undo, tunda, antrian D7, visibilitas D5), toolbar + flyout + shortcut, properti, pohon objek, utilitas, alat MVP
   - Surfaced by: rencana §4, §6; D4, D5, D7
   - Files: frontend/src/drawing/*
   - Verify: `npm test` + uji browser PC/HP
@@ -682,3 +682,19 @@ Belum dicakup spike (masuk batch 3b atau menunggu perangkat):
 - **VERDICT:** belum ada review yang CLEAR. Rencana Tahap 3 siap diimplementasikan mulai dari spike 3a, sesuai keputusan D1–D7 dan tugas T1–T6. Eng review required (status issues_open karena temuan dicatat sebagai pekerjaan, bukan karena keputusan terbuka).
 
 NO UNRESOLVED DECISIONS
+
+## Hasil batch 3b (2026-10-18)
+
+- **Store** (`drawing/store.ts`): tambah/ubah/hapus, undo/redo (maks 100), simpan tertunda 500 ms, antrian ulang 2/5/15/60 dtk (D7), konflik versi 409 dimuat ulang, kirim `keepalive` saat halaman ditutup, peringatan `beforeunload` bila masih ada yang belum tersimpan, visibilitas per TF (D5).
+- **Toolbar** (`DrawingToolbar.tsx`, `ToolFlyout.tsx`, `catalog.ts`): kursor (cross/dot/arrow/eraser), grup dengan flyout "›" dan favorit ★, ikon grup mengikuti alat terakhir, ukur, zoom, magnet, mode tetap, kunci semua, sembunyikan (gambar/indikator/posisi), hapus semua (dengan konfirmasi), undo/redo, tanda "Belum tersimpan (n)". Shortcut Alt+T/H/J/V/C, Esc, Delete, Ctrl+Z/Ctrl+Y; diabaikan saat mengetik di input. Gambar diblokir selama jam server belum diketahui (D4).
+- **Properti** (`FloatingProps.tsx`): warna, tebal, putus-putus, kunci, sembunyi, klon, dialog ⚙ (teks, warna, tebal, visibilitas TF), hapus. **Pohon objek** di tab "Gambar".
+- **Alat MVP**: 10 alat garis, Fib retracement & extension, Text/Note/Price label, Price/Date/Date-price range, ditambah alat spike (pitchfork, Long/Short, path, brush).
+- **Label padat**: di atas 150 gambar per simbol, label harga/persen pada garis dan fib tidak digambar (mitigasi kasus terburuk spike); alat teks dan ukur tetap berlabel.
+- **HP**: toolbar menjadi laci yang dibuka tombol ✎; memilih alat menutup laci.
+
+Uji:
+- `npm test` 97 lulus, `tsc -b` bersih, build OK; `pytest -q` backend 221 lulus.
+- Browser PC (akun demo, server normal): trendline lewat Alt+T tersimpan (v1), ganti warna (v2), Ctrl+Z (v3), ganti TF, reload tetap ada, hapus lewat pohon objek, undo membuat ulang. Hline lewat Alt+H dan Fib extension lewat flyout tergambar dan tersimpan. Gambar uji dihapus setelahnya.
+- Browser HP (emulasi 375×812): laci membuka/menutup, memilih alat menutup laci. Ditemukan dan diperbaiki saat uji: laci menutupi tombol ✎ dan petunjuk menampilkan id alat, bukan namanya.
+
+Belum: bench kinerja di HP nyata (menunggu Tailscale), tekan lama di layar sentuh nyata.

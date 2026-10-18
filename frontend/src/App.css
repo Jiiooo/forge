@@ -37,11 +37,47 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .ctype { flex: none; }
 .banner { background: rgba(242,54,69,.15); color: var(--down); padding: 6px 12px; cursor: pointer; }
 .body { flex: 1; display: flex; gap: 4px; min-height: 0; }
-.toolbar { width: 48px; flex: none; background: var(--panel); display: flex; flex-direction: column; align-items: center; padding: 4px 0; gap: 2px; overflow-y: auto; }
-.tool { width: 40px; height: 36px; border-radius: 4px; font-size: 16px; opacity: .35; cursor: not-allowed; flex: none; }
-.tool.spike { opacity: 1; cursor: pointer; font-weight: 700; }
-.tool.spike:hover, .tool.spike.on { background: var(--panel2); color: var(--accent); }
+/* toolbar alat gambar (Tahap 3): flyout keluar ke kanan, jadi toolbar tidak memotong isinya */
+.toolbar { width: 48px; flex: none; background: var(--panel); display: flex; flex-direction: column; align-items: center; padding: 4px 0; gap: 2px; overflow: visible; position: relative; z-index: 30; }
+.tool { width: 40px; height: 34px; border-radius: 4px; font-size: 16px; opacity: .35; cursor: not-allowed; flex: none; }
+.tool.on-able { opacity: 1; cursor: pointer; }
+.tool.on-able:hover:not(:disabled), .tool.on-able.on { background: var(--panel2); color: var(--accent); }
+.tool.on-able:disabled { opacity: .35; cursor: not-allowed; }
 .tool-sep { width: 28px; height: 1px; background: var(--border); margin: 4px 0; flex: none; }
+.tool-wrap { position: relative; display: flex; align-items: center; }
+.tool-more { position: absolute; right: -6px; bottom: 2px; width: 12px; height: 14px; font-size: 11px; color: var(--muted); opacity: .7; }
+.tool-more:hover:not(:disabled) { color: var(--text); opacity: 1; }
+.flyout { position: absolute; left: 46px; top: 0; z-index: 60; min-width: 230px; max-height: 70vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.5); padding: 4px 0; }
+.flyout-title { color: var(--muted); font-size: 10px; letter-spacing: .5px; padding: 8px 12px 4px; }
+.flyout-row { display: flex; align-items: center; }
+.flyout-row.on, .flyout-pick.on { background: var(--panel2); }
+.flyout-pick { flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; text-align: left; white-space: nowrap; }
+.flyout-pick.wide { width: 100%; padding-right: 12px; }
+.flyout-pick:hover { background: var(--panel2); }
+.flyout-icon { width: 18px; text-align: center; }
+.fav { width: 28px; color: var(--muted); opacity: .5; }
+.fav.on { color: #ffb300; opacity: 1; }
+.kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 3px; font-size: 10px; color: var(--muted); }
+.unsaved { writing-mode: vertical-rl; transform: rotate(180deg); color: var(--warn); font-size: 11px; font-weight: 700; padding: 4px 0; }
+/* properti gambar mengambang + petunjuk menggambar */
+.float-props { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.float-props button { min-width: 26px; height: 26px; border-radius: 4px; }
+.float-props button:hover, .float-props button.on { background: var(--panel2); }
+.float-props button.danger:hover { background: var(--down); color: #fff; }
+.float-props select { padding: 2px 4px; }
+.swatch { width: 18px !important; min-width: 18px !important; height: 18px !important; border-radius: 50% !important; border: 2px solid transparent; }
+.swatch.on { border-color: #fff; }
+.drawing-hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px 4px 10px; font-size: 12px; }
+.drawing-hint button { padding: 4px 10px; }
+.draw-fab { display: none; }
+.tf-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px 10px; margin: 0 0 8px 80px; }
+/* pohon objek */
+.objtree { padding: 4px 0; }
+.obj-row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; cursor: pointer; }
+.obj-row:hover, .obj-row.on { background: var(--panel2); }
+.obj-row button { width: 26px; height: 24px; border-radius: 3px; color: var(--muted); }
+.obj-row button:hover, .obj-row button.on { color: var(--text); background: var(--border); }
+.obj-icon { width: 18px; text-align: center; }
 .bench-result { position: absolute; left: 8px; top: 8px; z-index: 6; background: var(--panel); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
 .center { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 
@@ -178,7 +214,13 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 .mnav { display: none; }
 @media (max-width: 820px) {
   .hide-m { display: none; }
-  .toolbar { display: none; }
+  /* HP: toolbar gambar menjadi laci yang dibuka tombol ✎ di chart */
+  .toolbar { display: none; position: fixed; left: 0; top: 46px; bottom: 56px; z-index: 45; overflow-y: auto; box-shadow: 4px 0 16px rgba(0,0,0,.5); }
+  .toolbar.open { display: flex; }
+  .toolbar .flyout { position: fixed; left: 52px; top: 60px; max-width: calc(100vw - 60px); }
+  .draw-fab { display: block; position: absolute; left: 8px; bottom: 56px; z-index: 8; width: 40px; height: 40px; border-radius: 50%; background: var(--panel); border: 1px solid var(--border); font-size: 18px; }
+  .draw-fab.open { left: 56px; }   /* laci menutupi x 0–48: tombol bergeser agar laci tetap bisa ditutup */
+  .float-props { flex-wrap: wrap; max-width: calc(100% - 16px); }
   .app { height: 100dvh; }
   .side { width: auto; }
   /* Chart: chart penuh + panel order sebagai lembar bawah */

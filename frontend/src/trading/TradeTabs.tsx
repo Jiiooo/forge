@@ -7,9 +7,11 @@ import { ConfirmDialog } from './ConfirmDialog'
 import type { TradingState } from './useTrading'
 import { checkSlTp, fmt, money, parseNum, roundLot } from './validate'
 
-export type TradeTab = 'positions' | 'orders' | 'history' | 'journal' | 'accounts'
+export type TradeTab = 'positions' | 'orders' | 'history' | 'journal' | 'drawings' | 'accounts'
 
-const TABS: [TradeTab, string][] = [['positions', 'Posisi'], ['orders', 'Order'], ['history', 'Riwayat'], ['journal', 'Jurnal'], ['accounts', 'Akun']]
+const TABS: [TradeTab, string][] = [
+  ['positions', 'Posisi'], ['orders', 'Order'], ['history', 'Riwayat'], ['journal', 'Jurnal'], ['drawings', 'Gambar'], ['accounts', 'Akun'],
+]
 const KIND_TEXT: Record<CommandKind, string> = {
   open: 'Buka', close: 'Tutup', modify_sltp: 'Ubah SL/TP', modify_pending: 'Ubah order', cancel_pending: 'Batal order',
 }
@@ -23,6 +25,7 @@ interface Props {
   canTrade: boolean
   tab?: TradeTab
   accountsPanel: ReactNode
+  drawingsPanel?: ReactNode                 // pohon objek gambar (Tahap 3)
 }
 
 type Action =
@@ -31,7 +34,7 @@ type Action =
   | { kind: 'modify_pending'; ord: PendingOrder }
   | { kind: 'cancel_pending'; ord: PendingOrder }
 
-export function TradeTabs({ accountId, state, digits, display, canTrade, tab: forced, accountsPanel }: Props) {
+export function TradeTabs({ accountId, state, digits, display, canTrade, tab: forced, accountsPanel, drawingsPanel }: Props) {
   const [tab, setTab] = useState<TradeTab>('positions')
   const [action, setAction] = useState<Action | null>(null)
   const active = forced ?? tab
@@ -41,7 +44,7 @@ export function TradeTabs({ accountId, state, digits, display, canTrade, tab: fo
   return (
     <section className="trade" aria-label="Posisi dan order">
       <div className="btabs">
-        {TABS.map(([id, label]) => (
+        {TABS.filter(([id]) => id !== 'drawings' || drawingsPanel).map(([id, label]) => (
           <button key={id} className={active === id ? 'on' : ''} onClick={() => setTab(id)}>
             {label}
             {id === 'positions' && state.positions.length > 0 && <span className="cnt">{state.positions.length}</span>}
@@ -67,6 +70,7 @@ export function TradeTabs({ accountId, state, digits, display, canTrade, tab: fo
                                              canTrade={canTrade} onAction={setAction} />}
         {active === 'history' && <HistoryTable accountId={accountId} digits={digits} display={display} />}
         {active === 'journal' && <Journal commands={state.commands} display={display} />}
+        {active === 'drawings' && drawingsPanel}
         {active === 'accounts' && accountsPanel}
       </div>
       {action && <ActionDialog accountId={accountId} action={action} digits={digits} display={display}

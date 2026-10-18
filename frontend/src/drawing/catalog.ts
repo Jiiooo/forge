@@ -1,0 +1,70 @@
+// Katalog alat gambar (mengikuti GROUPS di mockup/tools.js). Batch 3b: alat MVP + alat spike aktif;
+// grup lain tampil nonaktif dengan keterangan batch-nya.
+export type PointSpec = number | 'free' | 'brush'
+
+export interface ToolDef {
+  id: string
+  name: string
+  points: PointSpec            // jumlah titik; 'free' = selesai dengan dobel-klik / tombol Selesai; 'brush' = goresan
+  key?: string                 // shortcut, mis. 'Alt+T'
+  icon: string
+  needsText?: boolean          // minta teks saat dibuat
+}
+
+export interface ToolGroup {
+  id: string
+  title: string
+  icon: string
+  sections: { title: string; tools: ToolDef[] }[]
+  batch?: string               // grup belum aktif: batch yang akan mengaktifkannya
+}
+
+const T = (id: string, name: string, points: PointSpec, icon: string, extra: Partial<ToolDef> = {}): ToolDef =>
+  ({ id, name, points, icon, ...extra })
+
+export const GROUPS: ToolGroup[] = [
+  { id: 'lines', title: 'Alat garis', icon: '╱', sections: [
+    { title: 'LINES', tools: [
+      T('trendline', 'Trend line', 2, '╱', { key: 'Alt+T' }), T('ray', 'Ray', 2, '↗'), T('infoline', 'Info line', 2, 'ℹ'),
+      T('extended', 'Extended line', 2, '⟷'), T('trendangle', 'Trend angle', 2, '∠'),
+      T('hline', 'Horizontal line', 1, '―', { key: 'Alt+H' }), T('hray', 'Horizontal ray', 1, '→', { key: 'Alt+J' }),
+      T('vline', 'Vertical line', 1, '│', { key: 'Alt+V' }), T('crossline', 'Cross line', 1, '┼', { key: 'Alt+C' }),
+    ] },
+    { title: 'PITCHFORKS', tools: [T('pitchfork', 'Pitchfork', 3, '⑂')] },
+  ] },
+  { id: 'fib', title: 'Fibonacci & Gann', icon: 'Ϝ', sections: [
+    { title: 'FIBONACCI', tools: [T('fibret', 'Fib retracement', 2, 'Ϝ'), T('fibext', 'Trend-based fib extension', 3, 'ϝ')] },
+  ] },
+  { id: 'patterns', title: 'Pola', icon: '⋈', sections: [], batch: '3d' },
+  { id: 'forecast', title: 'Prediksi & alat ukur', icon: '⊟', sections: [
+    { title: 'PROJECTION', tools: [T('long', 'Long position', 3, '▲'), T('short', 'Short position', 3, '▼')] },
+    { title: 'MEASURERS', tools: [T('pricerange', 'Price range', 2, '↕'), T('daterange', 'Date range', 2, '↔'),
+                                  T('dprange', 'Date & price range', 2, '⤡')] },
+  ] },
+  { id: 'shapes', title: 'Bentuk & kuas', icon: '✎', sections: [
+    { title: 'BRUSHES', tools: [T('brush', 'Brush', 'brush', '🖌')] },
+    { title: 'SHAPES', tools: [T('path', 'Path', 'free', '⌇')] },
+  ] },
+  { id: 'text', title: 'Teks & anotasi', icon: 'T', sections: [
+    { title: 'TEXT & NOTES', tools: [T('text', 'Text', 1, 'T', { needsText: true }), T('note', 'Note', 1, '🗒', { needsText: true }),
+                                     T('pricelabel', 'Price label', 1, '🏷')] },
+  ] },
+  { id: 'icons', title: 'Ikon', icon: '☺', sections: [], batch: '3d' },
+]
+
+export const TOOLS: ToolDef[] = GROUPS.flatMap((g) => g.sections.flatMap((s) => s.tools))
+export const toolById = (id: string) => TOOLS.find((t) => t.id === id)
+export const groupOf = (toolId: string) => GROUPS.find((g) => g.sections.some((s) => s.tools.some((t) => t.id === toolId)))
+
+/** Shortcut keyboard → id alat (Alt+T, Alt+H, ...). */
+export function toolForKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; key: string }): string | null {
+  if (!e.altKey || e.ctrlKey || e.metaKey) return null
+  const k = `Alt+${e.key.toUpperCase()}`
+  return TOOLS.find((t) => t.key === k)?.id ?? null
+}
+
+export const CURSORS = [
+  { id: 'cross', name: 'Cross', icon: '✛' }, { id: 'dot', name: 'Dot', icon: '•' },
+  { id: 'arrow', name: 'Arrow', icon: '➤' }, { id: 'eraser', name: 'Eraser', icon: '⌫' },
+] as const
+export type CursorMode = (typeof CURSORS)[number]['id']

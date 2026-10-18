@@ -11,7 +11,15 @@ export interface Ctx {
   priceToY: (price: number) => number
   digits: number
   color: string
+  lineWidth?: number               // gaya dari properti gambar (bawaan 1)
+  dashed?: boolean
+  text?: string                    // alat teks/catatan
+  times?: number[]                 // waktu UTC ms setiap titik (alat ukur: jumlah bar, durasi)
+  periodMs?: number                // lama satu bar timeframe yang tampil
 }
+
+/** Gaya garis utama alat dari properti gambar. */
+export const stroke = (ctx: Ctx) => ({ width: ctx.lineWidth ?? 1, dashed: ctx.dashed ?? false })
 
 export const DEFAULT_COLOR = '#2962ff'
 
@@ -40,10 +48,36 @@ export function extendRight(a: Px, b: Px, width: number): Px {
   return { x, y: a.y + k * (x - a.x) }
 }
 
+/** Perpanjang garis melalui A dan B ke dua arah sampai x = 0 dan x = width (extended line). */
+export function extendBoth(a: Px, b: Px, width: number): [Px, Px] {
+  const dx = b.x - a.x
+  if (Math.abs(dx) < 1e-9) return [{ x: a.x, y: -1e5 }, { x: a.x, y: 1e5 }]
+  const k = (b.y - a.y) / dx
+  return [{ x: 0, y: a.y + k * (0 - a.x) }, { x: width, y: a.y + k * (width - a.x) }]
+}
+
+/** Format durasi bar untuk label alat ukur, mis. "12 bar, 3j 0m". */
+export function barsText(t0: number, t1: number, periodMs: number): string {
+  const ms = Math.abs(t1 - t0)
+  const bars = periodMs > 0 ? Math.round(ms / periodMs) : 0
+  const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000)
+  const dur = d > 0 ? `${d}h ${h}j` : `${h}j ${m}m`
+  return `${bars} bar, ${dur}`
+}
+
 /** Warna hex → rgba dengan alpha (untuk isian). */
 export function alpha(hex: string, a: number): string {
   let h = hex.replace('#', '')
   if (h.length === 3) h = h.split('').map((c) => c + c).join('')
   const n = parseInt(h, 16)
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+}
+
+/** Batas jumlah gambar per simbol; di atasnya label harga/persen pada garis & fib tidak digambar (mitigasi kinerja spike 3a). */
+export const DENSE_AT = 150
+/** Alat yang labelnya adalah isi utamanya: labelnya tetap digambar saat padat. */
+const LABEL_TOOLS = new Set(['text', 'note', 'pricelabel', 'pricerange', 'daterange', 'dprange', 'infoline'])
+export function thinLabels(tool: string, figures: Figure[], count: number): Figure[] {
+  if (count <= DENSE_AT || LABEL_TOOLS.has(tool)) return figures
+  return figures.filter((f) => f.type !== 'text')
 }

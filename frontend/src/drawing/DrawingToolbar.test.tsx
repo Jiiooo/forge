@@ -1,0 +1,96 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { DEFAULT_DRAWING } from '../store'
+import { toolForKey } from './catalog'
+import { DrawingToolbar } from './DrawingToolbar'
+import type { DrawingsApi } from './useDrawings'
+
+afterEach(cleanup)
+
+function api(over: Partial<DrawingsApi> = {}): DrawingsApi {
+  return {
+    ready: true, blockedReason: '', activeTool: null, selected: null, unsaved: 0, failing: 0, canUndo: true, canRedo: false,
+    count: 3, message: '', list: [],
+    startTool: vi.fn(), cancel: vi.fn(), finishFree: vi.fn(), undo: vi.fn(), redo: vi.fn(), update: vi.fn(), remove: vi.fn(),
+    removeAll: vi.fn(), clone: vi.fn(), select: vi.fn(), clearMessage: vi.fn(), isPending: () => false, ...over,
+  }
+}
+
+function setup(over: Partial<DrawingsApi> = {}, prefs = DEFAULT_DRAWING) {
+  const d = api(over)
+  const onPrefs = vi.fn()
+  render(<DrawingToolbar chart={null} drawings={d} prefs={prefs} onPrefs={onPrefs} cursor="cross" onCursor={vi.fn()}
+                         lockAll={false} onLockAll={vi.fn()} hidden={{ drawings: false, indicators: false, positions: false }}
+                         onHidden={vi.fn()} onRemoveIndicators={vi.fn()} open={false} />)
+  return { d, onPrefs }
+}
+
+describe('DrawingToolbar', () => {
+  it('shortcut Alt+T/H memulai alat dan mencatat alat terakhir di grupnya', () => {
+    const { d, onPrefs } = setup()
+    fireEvent.keyDown(window, { key: 't', altKey: true })
+    expect(d.startTool).toHaveBeenCalledWith('trendline')
+    fireEvent.keyDown(window, { key: 'h', altKey: true })
+    expect(d.startTool).toHaveBeenLastCalledWith('hline')
+    expect(onPrefs).toHaveBeenLastCalledWith({ lastByGroup: { lines: 'hline' } })
+  })
+
+  it('shortcut diabaikan saat mengetik di input', () => {
+    const { d } = setup()
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    fireEvent.keyDown(input, { key: 't', altKey: true })
+    expect(d.startTool).not.toHaveBeenCalled()
+    input.remove()
+  })
+
+  it('Esc membatalkan, Delete menghapus terpilih, Ctrl+Z/Ctrl+Y undo/redo', () => {
+    const sel = { id: 'x', tool: 'trendline' } as DrawingsApi['selected']
+    const { d } = setup({ selected: sel })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(d.cancel).toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: 'Delete' })
+    expect(d.remove).toHaveBeenCalledWith('x')
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+    expect(d.undo).toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true })
+    expect(d.redo).toHaveBeenCalled()
+  })
+
+  it('flyout grup: pilih alat dan tandai favorit', () => {
+    const { d, onPrefs } = setup()
+    fireEvent.click(screen.getByLabelText('Menu Fibonacci & Gann'))
+    fireEvent.click(screen.getByLabelText('Tambah favorit Trend-based fib extension'))
+    expect(onPrefs).toHaveBeenCalledWith({ favorites: ['fibext'] })
+    fireEvent.click(screen.getByText('Trend-based fib extension'))
+    expect(d.startTool).toHaveBeenCalledWith('fibext')
+  })
+
+  it('ikon grup menampilkan alat terakhir dipakai', () => {
+    setup({}, { ...DEFAULT_DRAWING, lastByGroup: { lines: 'ray' } })
+    expect(screen.getByLabelText('Ray')).toBeTruthy()
+  })
+
+  it('D4: jam server belum diketahui → alat gambar nonaktif, shortcut tidak jalan', () => {
+    const { d } = setup({ blockedReason: 'Menunggu jam server broker terdeteksi' })
+    expect((screen.getByLabelText('Trend line') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.keyDown(window, { key: 't', altKey: true })
+    expect(d.startTool).not.toHaveBeenCalled()
+  })
+
+  it('D7: tanda "Belum tersimpan" hanya saat ada kegagalan', () => {
+    setup({ failing: 1, unsaved: 2 })
+    expect(screen.getByRole('status').textContent).toBe('Belum tersimpan (2)')
+  })
+
+  it('grup batch berikutnya tampil nonaktif', () => {
+    setup()
+    expect((screen.getByTitle('Pola — batch 3d') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('toolForKey hanya Alt tanpa Ctrl/Meta', () => {
+    expect(toolForKey({ altKey: true, ctrlKey: false, metaKey: false, key: 'v' })).toBe('vline')
+    expect(toolForKey({ altKey: true, ctrlKey: true, metaKey: false, key: 'v' })).toBeNull()
+    expect(toolForKey({ altKey: false, ctrlKey: false, metaKey: false, key: 'v' })).toBeNull()
+  })
+})

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Ctx, Figure, Px } from './common'
-import { extendRight } from './common'
+import { DENSE_AT, extendRight, thinLabels } from './common'
 import { FIB_LEVELS, fibPrice, fibRetracement } from './fib'
 import { medianMid, pitchfork } from './pitchforks'
 import { longShort, positionStats } from './projection'
@@ -95,5 +95,61 @@ describe('offscreen (cadangan §1: lewati objek di luar layar)', () => {
     expect(offscreen('pitchfork', [...left, { x: -5, y: 30 }], 800)).toBe(false)  // median sampai tepi kanan
     expect(offscreen('fibret', [{ x: -50, y: 10 }, { x: 100, y: 20 }], 800)).toBe(false)  // sebagian di layar
     expect(offscreen('path', [], 800)).toBe(false)
+  })
+})
+
+describe('alat MVP batch 3b', async () => {
+  const { angleDeg, crossline, extended, hline, infoline, ray } = await import('./lines')
+  const { fibExtPrice, fibExtension } = await import('./fib')
+  const { dprange, priceDelta } = await import('./measure')
+  const { note, pricelabel, text } = await import('./text')
+  const { barsText } = await import('./common')
+
+  it('ray dan extended sampai tepi; hline/crossline selebar chart', () => {
+    expect(lines(ray([{ x: 100, y: 100 }, { x: 200, y: 50 }], ctx))[0][1]).toEqual({ x: 800, y: -250 })
+    const [a, b] = lines(extended([{ x: 100, y: 100 }, { x: 200, y: 50 }], ctx))[0]
+    expect([a.x, b.x]).toEqual([0, 800])
+    expect(lines(hline([{ x: 300, y: 40 }], ctx))[0]).toEqual([{ x: 0, y: 40 }, { x: 800, y: 40 }])
+    expect(lines(crossline([{ x: 300, y: 40 }], ctx))).toHaveLength(2)
+  })
+
+  it('info line: Δharga, %, bar, sudut', () => {
+    expect(angleDeg({ x: 0, y: 100 }, { x: 100, y: 0 })).toBeCloseTo(45)
+    const f = infoline([{ x: 0, y: 100 }, { x: 100, y: 0 }], [4100, 4141], { ...ctx, times: [0, 3_600_000], periodMs: 900_000 })
+    expect(texts(f)[0]).toBe('+41.00 (1.00%) · 4 bar, 1j 0m · 45.0°')
+  })
+
+  it('fib extension memproyeksikan dari C sejauh (B − A) × level', () => {
+    expect(fibExtPrice(4100, 4200, 4150, 1.618)).toBeCloseTo(4311.8)
+    const f = fibExtension([{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 50 }], [4100, 4200, 4150], ctx)
+    expect(texts(f)).toContain('1.618 (4311.80)')
+  })
+
+  it('ukur: Δharga dan bar', () => {
+    expect(priceDelta([4100, 4059], 2)).toBe('-41.00 (-1.00%)')
+    expect(barsText(0, 2 * 86_400_000 + 3_600_000, 3_600_000)).toBe('49 bar, 2h 1j')
+    const f = dprange([{ x: 0, y: 0 }, { x: 100, y: 50 }], [4100, 4141], { ...ctx, times: [0, 900_000], periodMs: 900_000 })
+    expect(texts(f)[0]).toBe('+41.00 (+1.00%) · 1 bar, 0j 15m')
+  })
+
+  it('teks, catatan, label harga', () => {
+    expect(texts(text([{ x: 1, y: 1 }], { ...ctx, text: 'Support' }))).toEqual(['Support'])
+    expect(texts(note([{ x: 1, y: 1 }], ctx))).toEqual(['Catatan'])
+    expect(texts(pricelabel([{ x: 1, y: 1 }], [4123.456], ctx))).toEqual(['4123.46'])
+  })
+})
+
+describe('label disederhanakan saat padat (mitigasi spike)', () => {
+  const figs: Figure[] = [
+    { type: 'line', attrs: { coordinates: [] } },
+    { type: 'text', attrs: { x: 0, y: 0, text: '0.618' } },
+  ]
+  it('di bawah batas: semua figur tetap', () => {
+    expect(thinLabels('fibret', figs, DENSE_AT)).toHaveLength(2)
+  })
+  it('di atas batas: label garis/fib dibuang, alat teks dan ukur tetap berlabel', () => {
+    expect(thinLabels('fibret', figs, DENSE_AT + 1).map((f) => f.type)).toEqual(['line'])
+    expect(thinLabels('note', figs, DENSE_AT + 1)).toHaveLength(2)
+    expect(thinLabels('pricerange', figs, DENSE_AT + 1)).toHaveLength(2)
   })
 })

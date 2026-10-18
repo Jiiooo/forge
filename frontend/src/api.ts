@@ -25,6 +25,8 @@ export interface SymbolRow {
 export interface MapRow { broker_symbol: string; canonical: string; status: 'proposed' | 'confirmed' }
 export interface Quote { account_id: string; symbol: string; bid: number; ask: number; time_ms: number; detected_ms: number; held_ms: number }
 
+import type { Drawing, ServerDrawing } from './drawing/store'
+
 // ---- Tahap 2: trading ----
 export type Side = 'buy' | 'sell'
 export type OrderType = 'market' | 'limit' | 'stop'
@@ -76,12 +78,17 @@ export const TIMEFRAMES = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN
 export type Tf = (typeof TIMEFRAMES)[number]
 
 export class Unauthorized extends Error {}
+/** Respons HTTP bukan 2xx; `status` dipakai untuk membedakan konflik (409) dari gangguan sementara (5xx). */
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) { super(message); this.status = status }
+}
 
 let onUnauthorized: () => void = () => {}
 /** Dipanggil saat sesi habis (401 atau WS ditutup 1008): App kembali ke halaman login. */
 export function setUnauthorizedHandler(f: () => void) { onUnauthorized = f }
 
-async function req<T>(method: string, path: string, body?: unknown, trade = false): Promise<T> {
+async function req<T>(method: string, path: string, body?: unknown, trade = false, keepalive = false): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (trade) headers['X-TradeDesk'] = '1'
@@ -90,6 +97,7 @@ async function req<T>(method: string, path: string, body?: unknown, trade = fals
     credentials: 'same-origin',
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    keepalive,
   })
   if (r.status === 401) {
     onUnauthorized()
@@ -98,7 +106,7 @@ async function req<T>(method: string, path: string, body?: unknown, trade = fals
   if (!r.ok) {
     let msg = `${r.status}`
     try { msg = (await r.json()).detail ?? msg } catch { /* bukan JSON */ }
-    throw new Error(msg)
+    throw new ApiError(r.status, msg)
   }
   return r.json() as Promise<T>
 }
@@ -148,6 +156,15 @@ export const api = {
     req<{ offset_known: boolean; deals: Deal[] }>('GET', `/history?account_id=${q(id)}&from=${from}&to=${to}`),
   tradeSettings: (id: string) => req<TradeSettings>('GET', `/trade-settings/${q(id)}`),
   putTradeSettings: (id: string, v: Partial<TradeSettings>) => req<TradeSettings>('PUT', `/trade-settings/${q(id)}`, v, true),
+  // ---- gambar chart (Tahap 3) ----
+  drawings: (id: string, symbol: string) =>
+    req<{ symbol_key: string; offset_known: boolean; drawings: ServerDrawing[] }>('GET', `/drawings?account_id=${q(id)}&symbol=${q(symbol)}`),
+  putDrawing: (id: string, symbol: string, d: Drawing, version: number | null, keepalive = false) =>
+    req<ServerDrawing>('PUT', `/drawings/${q(d.id)}`, { ...d, account_id: id, symbol, version }, true, keepalive),
+  deleteDrawing: (id: string, drawingId: string) =>
+    req<{ deleted: boolean }>('DELETE', `/drawings/${q(drawingId)}?account_id=${q(id)}`, undefined, true),
+  deleteAllDrawings: (id: string, symbol: string) =>
+    req<{ deleted: number }>('POST', '/drawings/delete-all', { account_id: id, symbol }, true),
 }
 
 /** Kirim perintah. Bila jaringan putus sebelum ada jawaban, kirim ulang dengan client_id yang SAMA:
@@ -173,6 +190,7 @@ class Live {
   private health = new Set<Listener<Health>>()
   private trade = new Set<Listener<TradeEvent>>()
   private resync = new Set<() => void>()
+  private drawingsChanged = new Set<Listener<{ account_id: string; symbol_key: string }>>()
   private everOpened = false
   private lastLatencySent = new Map<string, number>()
   private reconnectTimer: number | undefined
@@ -225,6 +243,8 @@ class Live {
       }
     } else if (evt.type === 'account' || evt.type === 'positions' || evt.type === 'orders' || evt.type === 'command') {
       this.trade.forEach((l) => l(evt as TradeEvent))
+    } else if (evt.type === 'drawings_changed') {
+      this.drawingsChanged.forEach((l) => l(evt as unknown as { account_id: string; symbol_key: string }))
     } else if (evt.type === 'resync') this.resync.forEach((l) => l())  // D7: ada event yang terbuang di server
     else if (evt.type === 'error') console.warn('TradeDesk WS:', evt.error)
   }
@@ -252,6 +272,12 @@ class Live {
   onResync(l: () => void): () => void {
     this.resync.add(l)
     return () => this.resync.delete(l)
+  }
+
+  /** D6: gambar berubah di tab/perangkat lain. */
+  onDrawingsChanged(l: Listener<{ account_id: string; symbol_key: string }>): () => void {
+    this.drawingsChanged.add(l)
+    return () => this.drawingsChanged.delete(l)
   }
 
   private subscribe<T>(accountId: string, symbol: string, tf: Tf | null, l: Listener<T>): () => void {
