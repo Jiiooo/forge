@@ -153,3 +153,58 @@ describe('label disederhanakan saat padat (mitigasi spike)', () => {
     expect(thinLabels('pricerange', figs, DENSE_AT + 1)).toHaveLength(2)
   })
 })
+
+describe('batch 3c: channels, pitchfork, fib & gann', async () => {
+  const { disjoint, flattop, linreg, parallel, regression } = await import('./channels')
+  const { forkOrigin } = await import('./pitchforks')
+  const { fibChannel, fibCircles, fibFan, fibTimeZone, fibWedge, FIB_TIME, FIB_RINGS } = await import('./fib')
+  const { gannBox, gannFan, GANN_FAN } = await import('./gann')
+  const A = { x: 100, y: 200 }, B = { x: 300, y: 100 }, C = { x: 200, y: 250 }
+
+  it('parallel channel: sisi kedua sejajar AB melalui C', () => {
+    const [ab, side2] = lines(parallel([A, B, C], ctx))
+    expect(ab).toEqual([A, B])
+    const k = (B.y - A.y) / (B.x - A.x)
+    expect((side2[1].y - side2[0].y) / (side2[1].x - side2[0].x)).toBeCloseTo(k)
+    expect(side2[0].y + k * (C.x - side2[0].x)).toBeCloseTo(C.y)   // garis kedua melalui C
+  })
+
+  it('flat top datar di harga C; disjoint miring berlawanan', () => {
+    expect(lines(flattop([A, B, C], ctx))[1].map((p) => p.y)).toEqual([250, 250])
+    const d = lines(disjoint([A, B, C], ctx))[1]
+    expect(d[1].y - d[0].y).toBe(-(B.y - A.y))
+  })
+
+  it('regresi: garis lurus sempurna → sd 0; regression trend memakai seri close', () => {
+    expect(linreg([{ x: 0, y: 1 }, { x: 1, y: 3 }, { x: 2, y: 5 }])).toEqual({ m: 2, b: 1, sd: 0 })
+    const series = () => [{ x: 0, y: 10 }, { x: 10, y: 20 }, { x: 20, y: 30 }]
+    const f = regression([A, B], { ...ctx, times: [0, 1], series })
+    expect(lines(f)[0]).toEqual([{ x: 0, y: 10 }, { x: 20, y: 30 }])
+    expect(lines(regression([A, B], ctx))).toHaveLength(1)   // tanpa data: garis bantu saja
+  })
+
+  it('titik asal varian pitchfork', () => {
+    expect(forkOrigin('pitchfork', [A, B, C])).toEqual(A)
+    expect(forkOrigin('schiff', [A, B, C])).toEqual({ x: 100, y: 150 })
+    expect(forkOrigin('mschiff', [A, B, C])).toEqual({ x: 200, y: 150 })
+    expect(forkOrigin('insidefork', [A, B, C])).toEqual({ x: 175, y: 187.5 })
+  })
+
+  it('fib channel, time zone, fan, circles, wedge: jumlah level', () => {
+    expect(texts(fibChannel([A, B, C], ctx))).toContain('0.618')
+    const tz = fibTimeZone([{ x: 0, y: 0 }, { x: 10, y: 0 }], ctx)
+    expect(texts(tz)).toEqual(FIB_TIME.slice(0, -1).map(String))   // 89 × 10 px = 890 di luar 800 px: tidak digambar
+    expect(lines(fibFan([A, B], ctx))).toHaveLength(8)
+    expect(lines(fibCircles([A, B], ctx))).toHaveLength(FIB_RINGS.length + 1)
+    expect(lines(fibWedge([A, B, C], ctx))).toHaveLength(2 + 6)
+  })
+
+  it('gann box: grid 7 level; gann fan 1x1 melalui B', () => {
+    expect(texts(gannBox([A, B], ctx))).toEqual(['0', '0.25', '0.382', '0.5', '0.618', '0.75', '1'])
+    const f = gannFan([A, B], ctx)
+    expect(texts(f)).toHaveLength(GANN_FAN.length)
+    const one = lines(f)[GANN_FAN.findIndex(([t, p]) => t === 1 && p === 1)]
+    const k = (B.y - A.y) / (B.x - A.x)
+    expect((one[1].y - one[0].y) / (one[1].x - one[0].x)).toBeCloseTo(k)
+  })
+})

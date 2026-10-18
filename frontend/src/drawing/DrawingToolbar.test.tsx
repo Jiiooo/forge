@@ -12,7 +12,7 @@ function api(over: Partial<DrawingsApi> = {}): DrawingsApi {
     ready: true, blockedReason: '', activeTool: null, selected: null, unsaved: 0, failing: 0, canUndo: true, canRedo: false,
     count: 3, message: '', list: [],
     startTool: vi.fn(), cancel: vi.fn(), finishFree: vi.fn(), undo: vi.fn(), redo: vi.fn(), update: vi.fn(), remove: vi.fn(),
-    removeAll: vi.fn(), clone: vi.fn(), select: vi.fn(), clearMessage: vi.fn(), isPending: () => false, ...over,
+    removeAll: vi.fn(), clone: vi.fn(), select: vi.fn(), clearMessage: vi.fn(), isPending: () => false, setExtra: vi.fn(), ...over,
   }
 }
 

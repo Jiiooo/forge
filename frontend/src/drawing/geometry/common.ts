@@ -16,6 +16,8 @@ export interface Ctx {
   text?: string                    // alat teks/catatan
   times?: number[]                 // waktu UTC ms setiap titik (alat ukur: jumlah bar, durasi)
   periodMs?: number                // lama satu bar timeframe yang tampil
+  series?: (t0: number, t1: number) => Px[]   // titik close (piksel) bar di antara dua waktu (regression trend)
+  extra?: string                   // label tambahan tidak tersimpan (Long/Short: risiko & lot)
 }
 
 /** Gaya garis utama alat dari properti gambar. */
@@ -81,3 +83,19 @@ export function thinLabels(tool: string, figures: Figure[], count: number): Figu
   if (count <= DENSE_AT || LABEL_TOOLS.has(tool)) return figures
   return figures.filter((f) => f.type !== 'text')
 }
+
+/** Titik-titik busur elips (cx, cy, rx, ry) dari sudut a0 ke a1 (radian), untuk lingkaran/busur/spiral sebagai polyline. */
+export function arcPoints(cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n = 48): Px[] {
+  const out: Px[] = []
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + ((a1 - a0) * i) / n
+    out.push({ x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) })
+  }
+  return out
+}
+
+export const dist = (a: Px, b: Px) => Math.hypot(b.x - a.x, b.y - a.y)
+export const mid = (a: Px, b: Px): Px => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+/** Warna level (fib/gann), berulang. */
+export const LEVEL_COLORS = ['#787b86', '#f23645', '#ff9800', '#4caf50', '#089981', '#00bcd4', '#2962ff', '#9c27b0', '#e91e63']
+export const levelColor = (i: number) => LEVEL_COLORS[i % LEVEL_COLORS.length]

@@ -17,6 +17,8 @@ import { toolById, type CursorMode } from './drawing/catalog'
 import { DrawingToolbar, type Hidden } from './drawing/DrawingToolbar'
 import { FloatingProps } from './drawing/FloatingProps'
 import { ObjectTree } from './drawing/ObjectTree'
+import { PositionOrder } from './drawing/PositionOrder'
+import { POSITION_TOOLS } from './drawing/positionDraft'
 import { useDrawings } from './drawing/useDrawings'
 import { DEFAULT_DRAWING, type DrawingPrefs } from './store'
 import { useTrading } from './trading/useTrading'
@@ -135,7 +137,13 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
                      positions={trading.positions} orders={trading.orders} canTrade={ready && tradeMode === 'demo'}
                      onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}>
-            <FloatingProps drawings={drawings} />
+            <FloatingProps drawings={drawings}>
+              {drawings.selected && POSITION_TOOLS.has(drawings.selected.tool) && (
+                <PositionOrder drawing={drawings.selected} accountId={accountId} symbol={per.symbol} label={display(per.symbol)}
+                               tradeMode={tradeMode} ready={ready} commands={trading.commands} settings={tradeSettings}
+                               setExtra={drawings.setExtra} />
+              )}
+            </FloatingProps>
             {drawings.activeTool && (
               <div className="drawing-hint" role="status">
                 Menggambar {toolById(drawings.activeTool)?.name ?? drawings.activeTool} · Esc batal

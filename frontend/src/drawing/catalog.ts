@@ -1,4 +1,4 @@
-// Katalog alat gambar (mengikuti GROUPS di mockup/tools.js). Batch 3b: alat MVP + alat spike aktif;
+// Katalog alat gambar (mengikuti GROUPS di mockup/tools.js). Batch 3b–3c aktif;
 // grup lain tampil nonaktif dengan keterangan batch-nya.
 export type PointSpec = number | 'free' | 'brush'
 
@@ -30,10 +30,26 @@ export const GROUPS: ToolGroup[] = [
       T('hline', 'Horizontal line', 1, '―', { key: 'Alt+H' }), T('hray', 'Horizontal ray', 1, '→', { key: 'Alt+J' }),
       T('vline', 'Vertical line', 1, '│', { key: 'Alt+V' }), T('crossline', 'Cross line', 1, '┼', { key: 'Alt+C' }),
     ] },
-    { title: 'PITCHFORKS', tools: [T('pitchfork', 'Pitchfork', 3, '⑂')] },
+    { title: 'CHANNELS', tools: [
+      T('parallel', 'Parallel channel', 3, '▱'), T('regression', 'Regression trend', 2, '≋'),
+      T('flattop', 'Flat top/bottom', 3, '⊓'), T('disjoint', 'Disjoint channel', 3, '⋰'),
+    ] },
+    { title: 'PITCHFORKS', tools: [
+      T('pitchfork', 'Pitchfork', 3, '⑂'), T('schiff', 'Schiff pitchfork', 3, 'Ψ'),
+      T('mschiff', 'Modified Schiff pitchfork', 3, 'ψ'), T('insidefork', 'Inside pitchfork', 3, '⫛'),
+    ] },
   ] },
   { id: 'fib', title: 'Fibonacci & Gann', icon: 'Ϝ', sections: [
-    { title: 'FIBONACCI', tools: [T('fibret', 'Fib retracement', 2, 'Ϝ'), T('fibext', 'Trend-based fib extension', 3, 'ϝ')] },
+    { title: 'FIBONACCI', tools: [
+      T('fibret', 'Fib retracement', 2, 'Ϝ'), T('fibext', 'Trend-based fib extension', 3, 'ϝ'),
+      T('fibchannel', 'Fib channel', 3, '⫽'), T('fibtime', 'Fib time zone', 2, '⦀'),
+      T('fibfan', 'Fib speed resistance fan', 2, '⟋'), T('fibcircles', 'Fib circles', 2, '◎'),
+      T('fibspiral', 'Fib spiral', 2, '֍'), T('fibarcs', 'Fib speed resistance arcs', 2, '◠'),
+      T('fibwedge', 'Fib wedge', 3, '◺'),
+    ] },
+    { title: 'GANN', tools: [
+      T('gannbox', 'Gann box', 2, '▦'), T('gannsquare', 'Gann square', 2, '⊞'), T('gannfan', 'Gann fan', 2, '⋔'),
+    ] },
   ] },
   { id: 'patterns', title: 'Pola', icon: '⋈', sections: [], batch: '3d' },
   { id: 'forecast', title: 'Prediksi & alat ukur', icon: '⊟', sections: [

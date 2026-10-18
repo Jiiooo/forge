@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { TIMEFRAMES, type Tf } from '../api'
 import { Modal } from '../components/Modal'
 import { toolById } from './catalog'
@@ -8,7 +8,7 @@ import type { DrawingsApi } from './useDrawings'
 export const COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0', '#d1d4dc']
 
 /** Toolbar mengambang untuk gambar terpilih: warna, tebal, gaya garis, kunci, sembunyi, klon, hapus, ⚙. */
-export function FloatingProps({ drawings }: { drawings: DrawingsApi }) {
+export function FloatingProps({ drawings, children }: { drawings: DrawingsApi; children?: ReactNode }) {
   const [dialog, setDialog] = useState(false)
   const d = drawings.selected
   if (!d) return null
@@ -31,6 +31,7 @@ export function FloatingProps({ drawings }: { drawings: DrawingsApi }) {
       <button aria-label="Klon" title="Klon" onClick={() => drawings.clone(d.id)}>⧉</button>
       <button aria-label="Pengaturan" title="Pengaturan" onClick={() => setDialog(true)}>⚙</button>
       <button className="danger" aria-label="Hapus gambar" title="Hapus (Delete)" onClick={() => drawings.remove(d.id)}>🗑</button>
+      {children}
       {dialog && <PropsDialog d={d} onSave={(patch) => { set(patch); setDialog(false) }} onClose={() => setDialog(false)} />}
     </div>
   )

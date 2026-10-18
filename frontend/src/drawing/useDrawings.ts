@@ -42,6 +42,7 @@ export interface DrawingsApi extends DrawingsState {
   select: (id: string | null) => void
   clearMessage: () => void
   isPending: (id: string) => boolean
+  setExtra: (id: string, text: string) => void   // label sementara di gambar (Long/Short: risiko & lot), tidak disimpan
 }
 
 export interface DrawingOptions {
@@ -143,6 +144,13 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
 
   // ---------- store → overlay (sinkron) ----------
   const rendered = useRef(new Map<string, string>())   // id → tanda isi yang sudah digambar
+  const extras = useRef(new Map<string, string>())
+  const setExtra = useCallback((id: string, text: string) => {
+    if ((extras.current.get(id) ?? '') === text) return
+    if (text) extras.current.set(id, text)
+    else extras.current.delete(id)
+    setVer((n) => n + 1)
+  }, [])
   useEffect(() => { rendered.current = new Map() }, [chart])
   useEffect(() => {
     if (!chart) return
@@ -155,12 +163,13 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
     }
     for (const d of want.values()) {
       const lock = d.locked || opts.lockAll
-      const sig = JSON.stringify([d.points, d.style, lock, d.z, digits, opts.magnet])
+      const extra = extras.current.get(d.id)
+      const sig = JSON.stringify([d.points, d.style, lock, d.z, digits, opts.magnet, extra])
       if (rendered.current.get(d.id) === sig) continue
       const props = {
         id: d.id, lock, zLevel: d.z, mode: MODE[opts.magnet],
         points: d.points.map((q) => ({ timestamp: q.t, value: q.p })),
-        extendData: { style: d.style, digits } satisfies DrawExtend,
+        extendData: { style: d.style, digits, extra } satisfies DrawExtend,
       }
       if (rendered.current.has(d.id)) chart.overrideOverlay(props)
       else chart.createOverlay({ ...props, name: overlayName(d.tool), groupId: GROUP, ...handlers })
@@ -206,7 +215,7 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
     ready: !!chart, blockedReason, activeTool, selected, list,
     unsaved: store.unsaved, failing: store.failing, canUndo: store.canUndo, canRedo: store.canRedo, count: list.length,
     message, clearMessage: () => setMessage(''),
-    startTool, cancel, finishFree,
+    startTool, cancel, finishFree, setExtra,
     undo: () => store.undo(), redo: () => store.redo(),
     update: (id, patch) => store.update(id, patch),
     remove: (id) => { store.remove(id); setSelectedId(null) },

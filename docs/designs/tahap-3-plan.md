@@ -594,7 +594,7 @@ Asumsi effort: fitur ~30x, tes ~50x, riset/spike ~3x (human ÷ CC).
   - Surfaced by: rencana §4, §6; D4, D5, D7
   - Files: frontend/src/drawing/*
   - Verify: `npm test` + uji browser PC/HP
-- [ ] **T4 (P1, human: ~3 hari / CC: ~1,5 jam)** — frontend — Batch 3c: channels, pitchforks, fib & gann, Long/Short tersambung order
+- [x] **T4 (P1, human: ~3 hari / CC: ~1,5 jam)** — frontend — Batch 3c: channels, pitchforks, fib & gann, Long/Short tersambung order
   - Surfaced by: rencana §5, §6
   - Files: frontend/src/drawing/geometry/{channels,pitchforks,fib,gann,projection}.ts, FloatingProps.tsx
   - Verify: `npm test` + Long/Short order demo
@@ -698,3 +698,23 @@ Uji:
 - Browser HP (emulasi 375×812): laci membuka/menutup, memilih alat menutup laci. Ditemukan dan diperbaiki saat uji: laci menutupi tombol ✎ dan petunjuk menampilkan id alat, bukan namanya.
 
 Belum: bench kinerja di HP nyata (menunggu Tailscale), tekan lama di layar sentuh nyata.
+
+## Hasil batch 3c (2026-10-18)
+
+- **Channels** (`geometry/channels.ts`): Parallel channel, Regression trend (garis regresi close ±2 simpangan baku dari data bar), Flat top/bottom, Disjoint channel.
+- **Pitchforks** (`geometry/pitchforks.ts`): Andrews, Schiff, Modified Schiff, Inside. Bedanya hanya titik asal median.
+- **Fib & Gann** (`geometry/fib.ts`, `geometry/gann.ts`): Fib channel, time zone, speed resistance fan, circles, spiral, speed resistance arcs, wedge; Gann box, square, fan. Lingkaran/busur/spiral digambar sebagai polyline.
+- **Long/Short tersambung order** (`PositionOrder.tsx`, `positionDraft.ts`):
+  - lot dihitung dari % risiko (bawaan 1 %) lewat `POST /api/calc`;
+  - label kotak menampilkan "Risiko $X (Y%) · Lot Z". Label ini sementara dan tidak disimpan (`setExtra`);
+  - "Kirim order" di toolbar properti membuat draf: entry ≤ spread dari harga → market, selain itu limit/stop sesuai sisi; SL/TP dari gambar;
+  - **selalu** membuka ConfirmDialog walau one-click aktif. Akun non-demo dan perintah yang masih berjalan memblokir tombol.
+
+Uji:
+- `npm test` 112 lulus (geometri 3c, draf market/limit/stop, konfirmasi selalu, sisi salah, akun non-demo), `tsc -b` bersih, build OK.
+- Browser PC, akun demo exness-demo-2, BTCUSD H1:
+  - Long digambar; label "LONG · R:R 1.70 · Risiko 9.71 USD (0.98%) · Lot 0.04";
+  - Kirim order → konfirmasi "BUY stop 0.04 @ 82434.15, SL 82215.48 / TP 82806.71" → status PLACED (tiket 5276000181, komentar `td:`);
+  - garis order/SL/TP muncul di chart, lalu order dibatalkan lewat tab Order (DONE);
+  - Parallel channel dan Gann fan tergambar dan tersimpan;
+  - gambar uji dihapus.

@@ -1,8 +1,10 @@
 // Alat gambar sebagai overlay KLineChart, didaftarkan dari katalog. Geometri murni ada di geometry/*.ts.
-import { registerOverlay, type OverlayCreateFiguresCallbackParams, type Period } from 'klinecharts'
+import { registerOverlay, type Chart, type OverlayCreateFiguresCallbackParams, type Period } from 'klinecharts'
 import { TOOLS } from './catalog'
 import { DEFAULT_COLOR, thinLabels, type Ctx, type Figure, type Px } from './geometry/common'
-import { fibExtension, fibRetracement } from './geometry/fib'
+import { disjoint, flattop, parallel, regression } from './geometry/channels'
+import { fibArcs, fibChannel, fibCircles, fibExtension, fibFan, fibRetracement, fibSpiral, fibTimeZone, fibWedge } from './geometry/fib'
+import { gannBox, gannFan, gannSquare } from './geometry/gann'
 import { crossline, extended, hline, hray, infoline, ray, trendangle, trendline, vline } from './geometry/lines'
 import { daterange, dprange, pricerange } from './geometry/measure'
 import { pitchfork } from './geometry/pitchforks'
@@ -13,7 +15,7 @@ import { note, pricelabel, text } from './geometry/text'
 export interface DrawStyle { color: string; width: number; dashed: boolean; text?: string }
 export const DEFAULT_STYLE: DrawStyle = { color: DEFAULT_COLOR, width: 1, dashed: false }
 
-export interface DrawExtend { style?: Partial<DrawStyle>; digits?: number }
+export interface DrawExtend { style?: Partial<DrawStyle>; digits?: number; extra?: string }
 
 export const overlayName = (tool: string) => `td_${tool}`
 export const toolOfOverlay = (name: string) => (name.startsWith('td_') ? name.slice(3) : null)
@@ -30,11 +32,28 @@ const DRAW: Record<string, Draw> = {
   hray: (P, _v, c) => hray(P, c),
   vline: (P, _v, c) => vline(P, c),
   crossline: (P, _v, c) => crossline(P, c),
+  parallel: (P, _v, c) => parallel(P, c),
+  regression: (P, _v, c) => regression(P, c),
+  flattop: (P, _v, c) => flattop(P, c),
+  disjoint: (P, _v, c) => disjoint(P, c),
   pitchfork: (P, _v, c) => pitchfork(P, c),
+  schiff: (P, _v, c) => pitchfork(P, c, 'schiff'),
+  mschiff: (P, _v, c) => pitchfork(P, c, 'mschiff'),
+  insidefork: (P, _v, c) => pitchfork(P, c, 'insidefork'),
   fibret: (P, v, c) => fibRetracement(P, v, c),
   fibext: (P, v, c) => fibExtension(P, v, c),
-  long: (P, v, c) => longShort('buy', P, v, c),
-  short: (P, v, c) => longShort('sell', P, v, c),
+  fibchannel: (P, _v, c) => fibChannel(P, c),
+  fibtime: (P, _v, c) => fibTimeZone(P, c),
+  fibfan: (P, _v, c) => fibFan(P, c),
+  fibcircles: (P, _v, c) => fibCircles(P, c),
+  fibspiral: (P, _v, c) => fibSpiral(P, c),
+  fibarcs: (P, _v, c) => fibArcs(P, c),
+  fibwedge: (P, _v, c) => fibWedge(P, c),
+  gannbox: (P, _v, c) => gannBox(P, c),
+  gannsquare: (P, _v, c) => gannSquare(P, c),
+  gannfan: (P, _v, c) => gannFan(P, c),
+  long: (P, v, c) => longShort('buy', P, v, c, c.extra),
+  short: (P, v, c) => longShort('sell', P, v, c, c.extra),
   pricerange: (P, v, c) => pricerange(P, v, c),
   daterange: (P, _v, c) => daterange(P, c),
   dprange: (P, v, c) => dprange(P, v, c),
@@ -46,8 +65,9 @@ const DRAW: Record<string, Draw> = {
 }
 
 // Alat selebar chart tidak pernah di-cull; alat yang memanjang ke kanan tidak di-cull dari kiri.
-const FULL_WIDTH = new Set(['hline', 'crossline', 'extended', 'ray'])
-const EXTENDS_RIGHT = new Set(['pitchfork', 'hray'])
+// Lingkaran/spiral bisa lebih besar dari titik-titiknya: tidak di-cull.
+const FULL_WIDTH = new Set(['hline', 'crossline', 'extended', 'ray', 'fibtime', 'fibcircles', 'fibspiral', 'fibarcs', 'fibwedge'])
+const EXTENDS_RIGHT = new Set(['pitchfork', 'schiff', 'mschiff', 'insidefork', 'hray', 'fibfan', 'gannfan'])
 
 /** true bila tidak ada bagian alat yang mungkin terlihat di area [0, width] (cadangan §1 tahap 1). */
 export function offscreen(tool: string, P: Px[], width: number): boolean {
@@ -64,6 +84,14 @@ export const periodMs = (p: Period | null | undefined) => (p ? (PERIOD_MS[p.type
 // jumlah gambar pada simbol aktif (diisi useDrawings) untuk menyederhanakan label saat padat
 let drawingCount = 0
 export const setDrawingCount = (n: number) => { drawingCount = n }
+
+/** Titik close (piksel) bar dengan waktu di [t0, t1] (regression trend). */
+function closesBetween(chart: Chart, t0: number, t1: number): Px[] {
+  const bars = chart.getDataList().filter((b) => b.timestamp >= t0 && b.timestamp <= t1)
+  if (bars.length < 2) return []
+  const px = chart.convertToPixel(bars.map((b) => ({ timestamp: b.timestamp, value: b.close }))) as Partial<Px>[]
+  return px.filter((q): q is Px => q.x !== undefined && q.y !== undefined)
+}
 
 let registered = false
 export function registerDrawingOverlays() {
@@ -91,6 +119,8 @@ export function registerDrawingOverlays() {
           color: st.color, lineWidth: st.width, dashed: st.dashed, text: st.text,
           times: p.overlay.points.map((x) => x.timestamp ?? 0),
           periodMs: periodMs(p.chart.getPeriod()),
+          series: t.id === 'regression' ? (t0, t1) => closesBetween(p.chart, t0, t1) : undefined,
+          extra: p.overlay.extendData?.extra,
         }
         return thinLabels(t.id, draw(P, p.overlay.points.map((x) => x.value ?? 0), ctx), drawingCount)
       },
