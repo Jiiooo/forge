@@ -48,3 +48,4 @@ Uji ulang nyata langkah 4 T6 (server mati → geser → nyalakan) dikerjakan ter
 - `api.ts` tidak memperlakukan 503 khusus (hanya 401), jadi tidak ada syarat berhenti yang terpenuhi.
 
 ## Review (diisi perancang)
+- 2026-10-18 (Opus): 35c5e84 diterima. Diff sesuai lingkup (5 file), hanya api.py:543 yang diubah ke 503 + Retry-After. Saya jalankan ulang: pytest 221 lulus, Vitest 134 lulus. Masih terbuka: uji nyata ulang langkah 4 T6 (server mati, geser, nyalakan) bersama terminal demo.
