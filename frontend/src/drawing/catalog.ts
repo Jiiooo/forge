@@ -1,4 +1,4 @@
-// Katalog alat gambar (mengikuti GROUPS di mockup/tools.js). Batch 3b–3c aktif;
+// Katalog alat gambar (mengikuti GROUPS di mockup/tools.js). Batch 3b–3d aktif;
 // grup lain tampil nonaktif dengan keterangan batch-nya.
 export type PointSpec = number | 'free' | 'brush'
 
@@ -17,10 +17,14 @@ export interface ToolGroup {
   icon: string
   sections: { title: string; tools: ToolDef[] }[]
   batch?: string               // grup belum aktif: batch yang akan mengaktifkannya
+  emoji?: string[]             // grup ikon: flyout berupa grid emoji untuk alat 'icon'
 }
 
 const T = (id: string, name: string, points: PointSpec, icon: string, extra: Partial<ToolDef> = {}): ToolDef =>
   ({ id, name, points, icon, ...extra })
+
+export const EMOJI = ['😀', '😎', '🤔', '😱', '🚀', '🔥', '💰', '💎', '📈', '📉', '🐂', '🐻', '⚠️', '✅', '❌', '⭐',
+                      '🎯', '⏰', '🔔', '💡', '👀', '👍', '👎', '🏁', '⬆️', '⬇️', '➡️', '⬅️', '❤️', '💔', '⚡', '🌙']
 
 export const GROUPS: ToolGroup[] = [
   { id: 'lines', title: 'Alat garis', icon: '╱', sections: [
@@ -51,7 +55,20 @@ export const GROUPS: ToolGroup[] = [
       T('gannbox', 'Gann box', 2, '▦'), T('gannsquare', 'Gann square', 2, '⊞'), T('gannfan', 'Gann fan', 2, '⋔'),
     ] },
   ] },
-  { id: 'patterns', title: 'Pola', icon: '⋈', sections: [], batch: '3d' },
+  { id: 'patterns', title: 'Pola', icon: '⋈', sections: [
+    { title: 'CHART PATTERNS', tools: [
+      T('xabcd', 'XABCD pattern', 5, '⋈'), T('cypher', 'Cypher pattern', 5, '⋉'), T('headshoulders', 'Head and shoulders', 7, '⩚'),
+      T('abcd', 'ABCD pattern', 4, '⩘'), T('trianglepat', 'Triangle pattern', 4, '◁'), T('threedrives', 'Three drives pattern', 7, '⩙'),
+    ] },
+    { title: 'ELLIOTT WAVES', tools: [
+      T('elliott5', 'Elliott impulse wave (12345)', 6, '⑤'), T('elliottabc', 'Elliott correction wave (ABC)', 4, 'Ⓒ'),
+      T('elliotttri', 'Elliott triangle wave (ABCDE)', 6, 'Ⓔ'), T('elliottwxy', 'Elliott double combo wave (WXY)', 4, 'Ⓨ'),
+      T('elliottwxyxz', 'Elliott triple combo wave (WXYXZ)', 6, 'Ⓩ'),
+    ] },
+    { title: 'CYCLES', tools: [
+      T('cyclic', 'Cyclic lines', 2, '⫴'), T('timecycles', 'Time cycles', 2, '⌒'), T('sine', 'Sine line', 2, '∿'),
+    ] },
+  ] },
   { id: 'forecast', title: 'Prediksi & alat ukur', icon: '⊟', sections: [
     { title: 'PROJECTION', tools: [T('long', 'Long position', 3, '▲'), T('short', 'Short position', 3, '▼')] },
     { title: 'MEASURERS', tools: [T('pricerange', 'Price range', 2, '↕'), T('daterange', 'Date range', 2, '↔'),
@@ -65,7 +82,7 @@ export const GROUPS: ToolGroup[] = [
     { title: 'TEXT & NOTES', tools: [T('text', 'Text', 1, 'T', { needsText: true }), T('note', 'Note', 1, '🗒', { needsText: true }),
                                      T('pricelabel', 'Price label', 1, '🏷')] },
   ] },
-  { id: 'icons', title: 'Ikon', icon: '☺', sections: [], batch: '3d' },
+  { id: 'icons', title: 'Ikon', icon: '☺', sections: [{ title: 'IKON', tools: [T('icon', 'Ikon', 1, '☺')] }], emoji: EMOJI },
 ]
 
 export const TOOLS: ToolDef[] = GROUPS.flatMap((g) => g.sections.flatMap((s) => s.tools))

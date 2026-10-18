@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react'
 import type { ToolGroup } from './catalog'
 
 /** Submenu grup alat (seperti TradingView): daftar alat per seksi, shortcut, dan bintang favorit. */
-export function ToolFlyout({ group, active, favorites, onPick, onToggleFav, onClose }: {
+export function ToolFlyout({ group, active, favorites, onPick, onToggleFav, onClose, onEmoji }: {
   group: ToolGroup
   active: string | null
   favorites: string[]
   onPick: (toolId: string) => void
   onToggleFav: (toolId: string) => void
   onClose: () => void
+  onEmoji?: (emoji: string) => void           // grup ikon: grid emoji
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -21,7 +22,16 @@ export function ToolFlyout({ group, active, favorites, onPick, onToggleFav, onCl
 
   return (
     <div className="flyout" ref={ref} role="menu" aria-label={group.title}>
-      {group.sections.map((s) => (
+      {group.emoji && onEmoji ? (
+        <>
+          <div className="flyout-title">{group.title.toUpperCase()}</div>
+          <div className="emoji-grid">
+            {group.emoji.map((e) => (
+              <button key={e} role="menuitem" className="emoji-pick" aria-label={`Ikon ${e}`} onClick={() => onEmoji(e)}>{e}</button>
+            ))}
+          </div>
+        </>
+      ) : group.sections.map((s) => (
         <div key={s.title}>
           <div className="flyout-title">{s.title}</div>
           {s.tools.map((t) => (

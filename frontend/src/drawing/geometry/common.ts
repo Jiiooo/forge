@@ -78,7 +78,8 @@ export function alpha(hex: string, a: number): string {
 /** Batas jumlah gambar per simbol; di atasnya label harga/persen pada garis & fib tidak digambar (mitigasi kinerja spike 3a). */
 export const DENSE_AT = 150
 /** Alat yang labelnya adalah isi utamanya: labelnya tetap digambar saat padat. */
-const LABEL_TOOLS = new Set(['text', 'note', 'pricelabel', 'pricerange', 'daterange', 'dprange', 'infoline'])
+const LABEL_TOOLS = new Set(['text', 'note', 'pricelabel', 'pricerange', 'daterange', 'dprange', 'infoline', 'icon',
+  'xabcd', 'cypher', 'headshoulders', 'abcd', 'trianglepat', 'threedrives', 'elliott5', 'elliottabc', 'elliotttri', 'elliottwxy', 'elliottwxyxz'])
 export function thinLabels(tool: string, figures: Figure[], count: number): Figure[] {
   if (count <= DENSE_AT || LABEL_TOOLS.has(tool)) return figures
   return figures.filter((f) => f.type !== 'text')

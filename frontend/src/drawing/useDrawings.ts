@@ -30,7 +30,7 @@ export interface DrawingsState {
 
 export interface DrawingsApi extends DrawingsState {
   list: Drawing[]
-  startTool: (tool: string) => void
+  startTool: (tool: string, style?: Partial<DrawStyle>) => void   // style: mis. emoji untuk alat ikon
   cancel: () => void
   finishFree: () => void           // S2: tombol "Selesai" untuk path di HP
   undo: () => void
@@ -121,7 +121,8 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
       const tool = toolOfOverlay(overlay.name)
       if (!tool) return
       const def = toolById(tool)
-      let style = { ...optsRef.current.style }
+      const preset = (overlay.extendData as DrawExtend | undefined)?.style ?? {}
+      let style: DrawStyle = { ...optsRef.current.style, ...(preset.text ? { text: preset.text } : {}) }
       if (def?.needsText) {
         const text = window.prompt('Teks:', '')
         if (!text) { chart?.removeOverlay({ id: overlay.id }); setActiveTool(null); return }
@@ -130,7 +131,7 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
       store.add({ id: overlay.id, tool, points: toPoints(overlay.points), style, tf_visibility: 'all',
                   locked: false, visible: true, z: store.drawings.size })
       setActiveTool(null)
-      if (optsRef.current.stay) setTimeout(() => startRef.current(tool), 0)
+      if (optsRef.current.stay) setTimeout(() => startRef.current(tool, def?.needsText ? undefined : { text: style.text }), 0)
     },
     onPressedMoveEnd: ({ overlay }: OverlayEvent<unknown>) => {
       if (store.drawings.has(overlay.id)) store.update(overlay.id, { points: toPoints(overlay.points) })
@@ -180,12 +181,12 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
   // ---------- aksi ----------
   const blockedReason = !chart ? 'Chart belum siap'
     : !(offsetKnown && serverOffsetKnown) ? 'Menunggu jam server broker terdeteksi' : ''  // D4
-  const startTool = useCallback((tool: string) => {
+  const startTool = useCallback((tool: string, extra: Partial<DrawStyle> = {}) => {
     if (!chart || blockedReason) { setMessage(blockedReason || 'Chart belum siap'); return }
     registerDrawingOverlays()
     chart.createOverlay({
       name: overlayName(tool), id: newId(), groupId: GROUP, mode: MODE[optsRef.current.magnet],
-      extendData: { style: { ...DEFAULT_STYLE, ...optsRef.current.style }, digits }, ...handlers,
+      extendData: { style: { ...DEFAULT_STYLE, ...optsRef.current.style, ...extra }, digits }, ...handlers,
     })
     setActiveTool(tool)
   }, [chart, blockedReason, digits, handlers])

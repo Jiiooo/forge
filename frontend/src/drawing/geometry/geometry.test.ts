@@ -208,3 +208,37 @@ describe('batch 3c: channels, pitchfork, fib & gann', async () => {
     expect((one[1].y - one[0].y) / (one[1].x - one[0].x)).toBeCloseTo(k)
   })
 })
+
+describe('batch 3d: pola, Elliott, siklus, ikon', async () => {
+  const { PATTERNS, cyclic, icon, pattern, priceRatio, sine, timeCycles } = await import('./patterns')
+  const pts = (n: number) => Array.from({ length: n }, (_, i) => ({ x: 50 + i * 40, y: i % 2 ? 100 : 200 }))
+
+  it('setiap pola: label titik sesuai spesifikasi', () => {
+    for (const [id, spec] of Object.entries(PATTERNS)) {
+      const n = spec.labels.length
+      const f = pattern(spec, pts(n), Array.from({ length: n }, (_, i) => 4000 + (i % 2) * 100), ctx)
+      for (const l of spec.labels.filter(Boolean)) expect(texts(f), id).toContain(l)
+    }
+  })
+
+  it('XABCD: rasio harga AB/XA ditulis', () => {
+    const v = [4000, 4100, 4038.2, 4080, 4010]
+    expect(priceRatio(v, 0, 1, 2)).toBeCloseTo(0.618)
+    expect(texts(pattern(PATTERNS.xabcd, pts(5), v, ctx))).toContain('0.618')
+  })
+
+  it('head and shoulders: neckline selebar chart', () => {
+    const f = pattern(PATTERNS.headshoulders, pts(7), [0, 1, 0, 2, 0, 1, 0].map((x) => 4000 + x * 50), ctx)
+    expect(lines(f).some((l) => l[0].x === 0 && l[1].x === 800)).toBe(true)
+  })
+
+  it('cyclic lines berjarak |B − A|; time cycles & sine selebar chart; ikon memakai emoji', () => {
+    const c = lines(cyclic([{ x: 100, y: 0 }, { x: 300, y: 0 }], ctx)).map((l) => l[0].x)
+    expect(c).toEqual([100, 300, 500, 700])
+    expect(lines(timeCycles([{ x: 0, y: 200 }, { x: 200, y: 200 }], ctx))).toHaveLength(5)   // pusat 100..900, tepi kiri terakhir di 800
+    const s = lines(sine([{ x: 100, y: 100 }, { x: 200, y: 300 }], ctx))[0]
+    expect(s[0].x).toBeLessThan(0)
+    expect(s.at(-1)!.x).toBeGreaterThan(800)
+    expect(texts(icon([{ x: 1, y: 1 }], { ...ctx, text: '🚀' }))).toEqual(['🚀'])
+  })
+})

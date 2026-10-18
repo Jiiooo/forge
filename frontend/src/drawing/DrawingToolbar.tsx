@@ -28,6 +28,7 @@ const isTyping = (t: EventTarget | null) =>
 /** Toolbar alat gambar kiri: grup dengan flyout, alat terakhir per grup, favorit, utilitas, shortcut keyboard. */
 export function DrawingToolbar(p: Props) {
   const [menu, setMenu] = useState<string | null>(null)
+  const [emoji, setEmoji] = useState('⭐')            // ikon terakhir dipilih
   const d = p.drawings
   const disabled = !!d.blockedReason
 
@@ -35,7 +36,13 @@ export function DrawingToolbar(p: Props) {
     const g = groupOf(toolId)
     if (g) p.onPrefs({ lastByGroup: { ...p.prefs.lastByGroup, [g.id]: toolId } })
     setMenu(null)
-    d.startTool(toolId)
+    d.startTool(toolId, toolId === 'icon' ? { text: emoji } : undefined)
+  }
+  const pickEmoji = (e: string) => {
+    setEmoji(e)
+    p.onPrefs({ lastByGroup: { ...p.prefs.lastByGroup, icons: 'icon' } })
+    setMenu(null)
+    d.startTool('icon', { text: e })
   }
 
   // ---------- shortcut keyboard ----------
@@ -81,12 +88,12 @@ export function DrawingToolbar(p: Props) {
         return (
           <div key={g.id} className="tool-wrap">
             <button className={`tool on-able ${inGroup ? 'on' : ''}`} disabled={disabled} title={`${last.name}${last.key ? ` (${last.key})` : ''}`}
-                    aria-label={last.name} onClick={() => pick(last.id)}>{last.icon}</button>
+                    aria-label={last.name} onClick={() => pick(last.id)}>{last.id === 'icon' ? emoji : last.icon}</button>
             <button className="tool-more" disabled={disabled} aria-label={`Menu ${g.title}`} title={g.title}
                     onClick={() => setMenu(menu === g.id ? null : g.id)}>›</button>
             {menu === g.id && (
               <ToolFlyout group={g} active={d.activeTool} favorites={p.prefs.favorites} onPick={pick}
-                          onToggleFav={toggleFav} onClose={() => setMenu(null)} />
+                          onToggleFav={toggleFav} onClose={() => setMenu(null)} onEmoji={g.emoji ? pickEmoji : undefined} />
             )}
           </div>
         )

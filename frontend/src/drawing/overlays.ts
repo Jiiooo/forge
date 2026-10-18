@@ -5,6 +5,7 @@ import { DEFAULT_COLOR, thinLabels, type Ctx, type Figure, type Px } from './geo
 import { disjoint, flattop, parallel, regression } from './geometry/channels'
 import { fibArcs, fibChannel, fibCircles, fibExtension, fibFan, fibRetracement, fibSpiral, fibTimeZone, fibWedge } from './geometry/fib'
 import { gannBox, gannFan, gannSquare } from './geometry/gann'
+import { cyclic, icon, pattern, PATTERNS, sine, timeCycles } from './geometry/patterns'
 import { crossline, extended, hline, hray, infoline, ray, trendangle, trendline, vline } from './geometry/lines'
 import { daterange, dprange, pricerange } from './geometry/measure'
 import { pitchfork } from './geometry/pitchforks'
@@ -62,12 +63,18 @@ const DRAW: Record<string, Draw> = {
   text: (P, _v, c) => text(P, c),
   note: (P, _v, c) => note(P, c),
   pricelabel: (P, v, c) => pricelabel(P, v, c),
+  cyclic: (P, _v, c) => cyclic(P, c),
+  timecycles: (P, _v, c) => timeCycles(P, c),
+  sine: (P, _v, c) => sine(P, c),
+  icon: (P, _v, c) => icon(P, c),
+  ...Object.fromEntries(Object.entries(PATTERNS).map(([id, spec]) => [id, ((P, v, c) => pattern(spec, P, v, c)) as Draw])),
 }
 
 // Alat selebar chart tidak pernah di-cull; alat yang memanjang ke kanan tidak di-cull dari kiri.
 // Lingkaran/spiral bisa lebih besar dari titik-titiknya: tidak di-cull.
-const FULL_WIDTH = new Set(['hline', 'crossline', 'extended', 'ray', 'fibtime', 'fibcircles', 'fibspiral', 'fibarcs', 'fibwedge'])
-const EXTENDS_RIGHT = new Set(['pitchfork', 'schiff', 'mschiff', 'insidefork', 'hray', 'fibfan', 'gannfan'])
+const FULL_WIDTH = new Set(['hline', 'crossline', 'extended', 'ray', 'fibtime', 'fibcircles', 'fibspiral', 'fibarcs', 'fibwedge',
+                            'sine', 'headshoulders', 'trianglepat'])
+const EXTENDS_RIGHT = new Set(['pitchfork', 'schiff', 'mschiff', 'insidefork', 'hray', 'fibfan', 'gannfan', 'cyclic', 'timecycles'])
 
 /** true bila tidak ada bagian alat yang mungkin terlihat di area [0, width] (cadangan §1 tahap 1). */
 export function offscreen(tool: string, P: Px[], width: number): boolean {

@@ -29,9 +29,9 @@ describe('DrawingToolbar', () => {
   it('shortcut Alt+T/H memulai alat dan mencatat alat terakhir di grupnya', () => {
     const { d, onPrefs } = setup()
     fireEvent.keyDown(window, { key: 't', altKey: true })
-    expect(d.startTool).toHaveBeenCalledWith('trendline')
+    expect(d.startTool).toHaveBeenCalledWith('trendline', undefined)
     fireEvent.keyDown(window, { key: 'h', altKey: true })
-    expect(d.startTool).toHaveBeenLastCalledWith('hline')
+    expect(d.startTool).toHaveBeenLastCalledWith('hline', undefined)
     expect(onPrefs).toHaveBeenLastCalledWith({ lastByGroup: { lines: 'hline' } })
   })
 
@@ -63,7 +63,7 @@ describe('DrawingToolbar', () => {
     fireEvent.click(screen.getByLabelText('Tambah favorit Trend-based fib extension'))
     expect(onPrefs).toHaveBeenCalledWith({ favorites: ['fibext'] })
     fireEvent.click(screen.getByText('Trend-based fib extension'))
-    expect(d.startTool).toHaveBeenCalledWith('fibext')
+    expect(d.startTool).toHaveBeenCalledWith('fibext', undefined)
   })
 
   it('ikon grup menampilkan alat terakhir dipakai', () => {
@@ -83,9 +83,19 @@ describe('DrawingToolbar', () => {
     expect(screen.getByRole('status').textContent).toBe('Belum tersimpan (2)')
   })
 
-  it('grup batch berikutnya tampil nonaktif', () => {
-    setup()
-    expect((screen.getByTitle('Pola — batch 3d') as HTMLButtonElement).disabled).toBe(true)
+  it('grup Pola aktif (batch 3d)', () => {
+    const { d } = setup()
+    fireEvent.click(screen.getByLabelText('Menu Pola'))
+    fireEvent.click(screen.getByText('Elliott impulse wave (12345)'))
+    expect(d.startTool).toHaveBeenCalledWith('elliott5', undefined)
+  })
+
+  it('grup Ikon: grid emoji memulai alat ikon dengan emoji terpilih, tombol grup ikut berganti', () => {
+    const { d } = setup()
+    fireEvent.click(screen.getByLabelText('Menu Ikon'))
+    fireEvent.click(screen.getByLabelText('Ikon 🚀'))
+    expect(d.startTool).toHaveBeenLastCalledWith('icon', { text: '🚀' })
+    expect(screen.getByLabelText('Ikon').textContent).toBe('🚀')
   })
 
   it('toolForKey hanya Alt tanpa Ctrl/Meta', () => {

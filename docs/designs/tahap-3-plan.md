@@ -718,3 +718,18 @@ Uji:
   - garis order/SL/TP muncul di chart, lalu order dibatalkan lewat tab Order (DONE);
   - Parallel channel dan Gann fan tergambar dan tersimpan;
   - gambar uji dihapus.
+
+## Hasil batch 3d bagian 1: pola & ikon (2026-10-18)
+
+- **Pola** (`geometry/patterns.ts`):
+  - Chart patterns: XABCD, Cypher, Head and shoulders (neckline diperpanjang), ABCD, Triangle, Three drives. Pola harmonik menuliskan rasio harga di tengah kakinya.
+  - Elliott: impulse (12345), correction (ABC), triangle (ABCDE), double combo (WXY), triple combo (WXYXZ).
+  - Cycles: Cyclic lines, Time cycles, Sine line.
+- **Ikon**: grup Ikon membuka grid 32 emoji (sama dengan mockup). Emoji terpilih disimpan di `style.text` dan tombol grup menampilkan emoji terakhir. Ukuran mengikuti tebal garis (properti).
+- Label pola dan ikon tidak disederhanakan saat padat (isi utamanya).
+
+Uji:
+- `npm test` 117 lulus, `tsc -b` bersih, build OK.
+- Browser PC, demo BTCUSD H1: XABCD (5 titik) tergambar dengan label X/A/B/C/D dan rasio 0.622/0.874/1.583; ikon 🚀 dari grid tergambar dan tersimpan. Gambar uji dihapus.
+
+**Sisa batch 3d** (belum dikerjakan): Shapes & Brushes lainnya (highlighter, panah, rect, rotated rect, circle, ellipse, polyline, triangle, arc, curve, double curve) dan Text & Annotation lainnya (anchored text, price note, callout, comment, signpost, flag, table).
