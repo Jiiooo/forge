@@ -582,7 +582,7 @@ Critical gaps: 0.
 ## Implementation Tasks
 Asumsi effort: fitur ~30x, tes ~50x, riset/spike ~3x (human ÷ CC).
 
-- [ ] **T1 (P1, human: ~2 hari / CC: ~1 jam)** — chart — Spike 3a: Pitchfork, Fib berlabel, Long/Short, path + brush + `?bench=500`; catat angka PC/HP
+- [x] **T1 (P1, human: ~2 hari / CC: ~1 jam)** — chart — Spike 3a: Pitchfork, Fib berlabel, Long/Short, path + brush + `?bench=500`; catat angka PC/HP
   - Surfaced by: rencana §1 (R3-9, R3-10); S2
   - Files: frontend/src/drawing/{geometry,overlays,bench}.ts
   - Verify: kriteria §1; angka [measured] dicatat di dokumen ini
@@ -637,14 +637,36 @@ Tidak ada.
 | Path: titik bebas, selesai dengan dobel-klik (`forceComplete`) | lulus |
 | Brush: `drawingMode: 'continuous'` | goresan tercatat |
 | Geser handle titik (Fib) dan geser seluruh gambar (path) | lulus |
-| **Kinerja `?bench=500`** | **belum terukur**. Panel browser Claude tidak menggambar frame saat jendela tidak terlihat (requestAnimationFrame = 0/dtk), jadi angka dari sana tidak sah. Pengukuran harus dilakukan pengguna di Chrome PC dan di HP. Halaman bench kini memberi pesan jelas bila tab tidak terlihat |
+| **Kinerja PC `?bench=500`** | **lulus setelah cadangan tahap 1** (lihat tabel di bawah) |
 
-Belum dicakup spike (masuk batch 3b):
+**Pengukuran kinerja PC** [measured: `?bench=N`, 2026-10-18]. Kondisi:
+- browser Claude (Chromium 152), viewport 1440×900, layar 144 Hz (batas 6,9 ms/frame);
+- BTCUSD M15, 1000 bar;
+- pan otomatis 5 dtk;
+- jendela di depan, dicek dengan requestAnimationFrame ≥ 145/dtk sebelum setiap ukur.
+
+| Uji | Objek di layar | p50 | p95 | maks | Frame/5 dtk |
+|---|---|---|---|---|---|
+| Dasar tanpa gambar (`?bench=1`) | 0 | 6,9 ms | 7,0 ms | 7,4 ms | 722 |
+| 500 objek tersebar, tanpa cull (2×) | ±50 | 13,7–13,8 ms | **20,7–20,8 ms** | 34,8 ms | 436–455 |
+| 500 objek tersebar, **dengan cull** (2×) | ±40 | 6,9 ms | **7,0 ms** | 13,8–20,4 ms | 716–720 |
+| Kasus terburuk: 500 objek di ±140 bar terakhir, dengan cull (`&visible=1`) | 342 | 13,8 ms | 20,9 ms | 48,5 ms | 397 |
+
+- **Cadangan tahap 1 diterapkan:** objek yang seluruh titiknya di luar layar tidak digambar (`offscreen()` di overlays.ts; pitchfork tidak di-cull dari kiri karena medianya memanjang ke kanan).
+- **Kasus terburuk** (342 gambar terlihat sekaligus, chart tertutup penuh) masih ±72 fps rata-rata, dengan p95 20,9 ms. Mitigasinya masuk batch 3b: label disederhanakan saat banyak objek tampil atau zoom jauh. Kasus ini jauh di atas pemakaian nyata (puluhan gambar per simbol).
+- Catatan metode: dua angka awal (7 ms dan 1012 ms) dibuang. Yang pertama mengukur chart yang sudah dibuang (objek tidak tampil), yang kedua diukur saat jendela tidak terlihat (2 frame/dtk). Bench kini memverifikasi jumlah objek nyata dan identitas chart.
+
+Belum dicakup spike (masuk batch 3b atau menunggu perangkat):
+- **kinerja di HP**: belum terukur karena Tailscale PC belum tersambung; target p95 ≤ 33 ms;
 - tombol "Selesai" path di HP (S2);
 - tekan lama 500 ms di layar sentuh nyata;
 - gambar belum disimpan ke server (store/useDrawings).
 
-Keputusan gerbang: kriteria fungsi lulus di KLineChart. Gerbang kinerja menunggu angka `?bench=500` dari Chrome PC (target p95 ≤ 16,7 ms) dan HP (p95 ≤ 33 ms).
+**Keputusan gerbang:**
+- Kriteria fungsi lulus di KLineChart.
+- Kinerja PC lulus (p95 7,0 ms dengan 500 objek) setelah cull.
+- Tetap memakai KLineChart. Cadangan tahap 2–3 (lightweight-charts / mesin sendiri) tidak diperlukan.
+- Angka HP wajib diukur sebelum Tahap 3 dinyatakan selesai.
 
 ## GSTACK REVIEW REPORT
 

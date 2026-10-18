@@ -84,3 +84,16 @@ describe('path/brush', () => {
     expect(simplify(corner, 0.5)).toEqual(corner)
   })
 })
+
+describe('offscreen (cadangan §1: lewati objek di luar layar)', () => {
+  it('di kanan layar selalu dilewati; di kiri dilewati kecuali alat yang memanjang ke kanan', async () => {
+    const { offscreen } = await import('../overlays')
+    const left = [{ x: -50, y: 10 }, { x: -10, y: 20 }]
+    const right = [{ x: 900, y: 10 }, { x: 950, y: 20 }]
+    expect(offscreen('fibret', right, 800)).toBe(true)
+    expect(offscreen('fibret', left, 800)).toBe(true)
+    expect(offscreen('pitchfork', [...left, { x: -5, y: 30 }], 800)).toBe(false)  // median sampai tepi kanan
+    expect(offscreen('fibret', [{ x: -50, y: 10 }, { x: 100, y: 20 }], 800)).toBe(false)  // sebagian di layar
+    expect(offscreen('path', [], 800)).toBe(false)
+  })
+})

@@ -37,6 +37,16 @@ const DRAW: Record<string, Draw> = {
   brush: (P, _v, c) => brush(P, c),
 }
 
+// Alat yang menggambar sampai tepi kanan (median/tine pitchfork) tetap terlihat walau semua titiknya di kiri layar.
+const EXTENDS_RIGHT = new Set(['pitchfork'])
+
+/** true bila tidak ada bagian alat yang mungkin terlihat di area [0, width]. */
+export function offscreen(tool: string, P: Px[], width: number): boolean {
+  if (P.length === 0) return false
+  if (P.every((q) => q.x > width)) return true
+  return !EXTENDS_RIGHT.has(tool) && P.every((q) => q.x < 0)
+}
+
 let registered = false
 export function registerDrawingOverlays() {
   if (registered) return
@@ -57,8 +67,10 @@ export function registerDrawingOverlays() {
           digits: p.overlay.extendData?.digits ?? 2,
           color: p.overlay.extendData?.color ?? DEFAULT_COLOR,
         }
+        const P = p.coordinates as Px[]
+        if (offscreen(t.id, P, p.bounding.width)) return []  // cadangan §1 tahap 1: lewati objek di luar layar
         const values = p.overlay.points.map((x) => x.value ?? 0)
-        return DRAW[t.id](p.coordinates as Px[], values, ctx)
+        return DRAW[t.id](P, values, ctx)
       },
     })
   }

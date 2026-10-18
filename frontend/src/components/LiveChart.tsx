@@ -110,13 +110,14 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
 
   // Spike 3a: ?bench=N membuat N gambar lalu mengukur waktu frame saat chart digeser (rencana Tahap 3 §1)
   const [bench, setBench] = useState<BenchResult | null>(null)
-  const benchRan = useRef(false)
+  const benchFor = useRef<Chart | null>(null)
   useEffect(() => {
     const n = benchCount(window.location.search)
     const chart = chartRef.current
-    if (!n || !chart || !dataReady || benchRan.current) return
-    benchRan.current = true
-    void runBench(chart, n, digits).then(setBench)
+    // satu kali per instance chart; bila chart dibuat ulang (mis. offset/akun berubah), bench diulang di chart baru
+    if (!n || !chart || !dataReady || benchFor.current === chart) return
+    benchFor.current = chart
+    void runBench(chart, n, digits, () => chartRef.current === chart).then((r) => { if (r) setBench(r) })
   }, [dataReady, digits])
 
   useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
@@ -251,7 +252,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
         <div className="bench-result" role="status">
           {bench.frames < 10
             ? <>Bench gagal: tab tidak terlihat saat diukur (frame {bench.frames}). Buka tab ini di depan, lalu muat ulang.</>
-            : <>Bench {bench.objects} objek · {bench.frames} frame · p50 {bench.p50} ms · <b>p95 {bench.p95} ms</b> · maks {bench.max} ms</>}
+            : <>Bench {bench.objects} objek ({bench.visible} di layar) · {bench.frames} frame · p50 {bench.p50} ms · <b>p95 {bench.p95} ms</b> · maks {bench.max} ms</>}
         </div>
       )}
       {move && <TradeLineChip move={move} digits={digits} busy={busy} error="" onConfirm={confirmMove} onCancel={cancelMove} />}

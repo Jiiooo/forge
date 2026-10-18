@@ -4,7 +4,11 @@
 import type { Chart } from 'klinecharts'
 import { overlayName, registerDrawingOverlays } from './overlays'
 
-export interface BenchResult { objects: number; frames: number; p50: number; p95: number; max: number; ua: string; width: number }
+export interface BenchResult {
+  objects: number      // objek yang benar-benar ada di chart (getOverlays), bukan jumlah yang diminta
+  visible: number      // objek yang titik pertamanya ada di rentang bar yang tampil saat selesai
+  frames: number; p50: number; p95: number; max: number; ua: string; width: number
+}
 
 const MIX = ['fibret', 'pitchfork', 'long', 'short', 'path'] as const
 
@@ -14,7 +18,8 @@ export function benchCount(search: string): number | null {
 }
 
 /** Sebar N gambar di atas data yang termuat (deterministik: seed tetap agar hasil antar-perangkat sebanding). */
-export function placeBenchObjects(chart: Chart, n: number, digits: number): number {
+/** visibleOnly: semua objek di ±140 bar terakhir (kasus terburuk: semuanya tampil di layar sekaligus). */
+export function placeBenchObjects(chart: Chart, n: number, digits: number, visibleOnly = false): number {
   registerDrawingOverlays()
   const data = chart.getDataList()
   if (data.length < 30) return 0
@@ -23,7 +28,8 @@ export function placeBenchObjects(chart: Chart, n: number, digits: number): numb
   chart.removeOverlay({ groupId: 'td-bench' })
   for (let i = 0; i < n; i++) {
     const tool = MIX[i % MIX.length]
-    const j = Math.floor(rnd() * (data.length - 25))
+    const lo = visibleOnly ? Math.max(0, data.length - 140) : 0
+    const j = lo + Math.floor(rnd() * (data.length - 25 - lo))
     const a = data[j], b = data[j + 8], c = data[j + 16]
     const pts = tool === 'fibret' ? [{ timestamp: a.timestamp, value: a.low }, { timestamp: b.timestamp, value: b.high }]
       : tool === 'pitchfork' ? [{ timestamp: a.timestamp, value: a.low }, { timestamp: b.timestamp, value: b.high }, { timestamp: c.timestamp, value: c.low }]
@@ -32,15 +38,17 @@ export function placeBenchObjects(chart: Chart, n: number, digits: number): numb
       : [a, b, c, data[j + 24]].map((k) => ({ timestamp: k.timestamp, value: k.close }))
     chart.createOverlay({ name: overlayName(tool), groupId: 'td-bench', points: pts, extendData: { digits } })
   }
-  return n
+  return chart.getOverlays({ groupId: 'td-bench' }).length
 }
 
 const pct = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]
 
-export async function runBench(chart: Chart, n: number, digits: number, durationMs = 5000): Promise<BenchResult> {
+/** null bila chart dibuang/diganti di tengah pengukuran (hasil tidak sah). */
+export async function runBench(chart: Chart, n: number, digits: number, isAlive: () => boolean,
+                               durationMs = 5000): Promise<BenchResult | null> {
   // data dari callback getBars baru masuk ke chart setelah itu; tunggu sampai bar tersedia (maks 10 dtk)
   for (let i = 0; i < 100 && chart.getDataList().length < 30; i++) await new Promise((r) => setTimeout(r, 100))
-  const placed = placeBenchObjects(chart, n, digits)
+  placeBenchObjects(chart, n, digits, new URLSearchParams(window.location.search).get('visible') === '1')
   await new Promise((r) => setTimeout(r, 500))  // biarkan render awal selesai
   const deltas: number[] = []
   const start = performance.now()
@@ -59,9 +67,15 @@ export async function runBench(chart: Chart, n: number, digits: number, duration
     // Tab tersembunyi tidak menjalankan requestAnimationFrame: jangan menunggu selamanya
     setTimeout(done, durationMs + 3000)
   })
+  if (!isAlive()) return null
   const s = deltas.slice(1).sort((x, y) => x - y)
+  const range = chart.getVisibleRange()
+  const data = chart.getDataList()
+  const t0 = data[range.from]?.timestamp ?? 0, t1 = data[Math.max(0, range.to - 1)]?.timestamp ?? 0
+  const visible = chart.getOverlays({ groupId: 'td-bench' })
+    .filter((o) => { const t = o.points[0]?.timestamp ?? -1; return t >= t0 && t <= t1 }).length
   const res: BenchResult = {
-    objects: placed, frames: s.length, p50: round(pct(s, 0.5)), p95: round(pct(s, 0.95)), max: round(s[s.length - 1] ?? 0),
+    objects: chart.getOverlays({ groupId: 'td-bench' }).length, visible, frames: s.length, p50: round(pct(s, 0.5)), p95: round(pct(s, 0.95)), max: round(s[s.length - 1] ?? 0),
     ua: navigator.userAgent, width: window.innerWidth,
   }
   ;(window as unknown as { __tdBench?: BenchResult }).__tdBench = res
