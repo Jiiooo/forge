@@ -2,8 +2,8 @@
 //
 //  ubah lokal ──► tunda 500 ms per objek ──► PUT/DELETE
 //                                      ├─ ok      → versi server dicatat
-//                                      ├─ jaringan/5xx → ulang 2 s → 5 s → 15 s → 60 s (tetap di antrian, "Belum tersimpan")
-//                                      └─ 409/422 → dibuang dari antrian; onConflict memuat ulang dari server
+//                                      ├─ jaringan/5xx (termasuk 503 jam server belum terdeteksi) → ulang 2 s → 5 s → 15 s → 60 s (tetap di antrian, "Belum tersimpan")
+//                                      └─ 409 (konflik versi)/422 → dibuang dari antrian; onConflict memuat ulang dari server
 import { ApiError, type Tf } from '../api'
 import type { DrawStyle } from './overlays'
 

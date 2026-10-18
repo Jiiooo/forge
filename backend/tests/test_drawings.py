@@ -165,7 +165,8 @@ def test_offset_unknown_blocks_saving(api):
     lst = api.get("/api/drawings", params={"account_id": "new1", "symbol": "XAUUSD"}).json()
     assert lst["offset_known"] is False
     r = put(api, acc="new1")
-    assert r.status_code == 409 and "jam server" in r.json()["detail"]
+    assert r.status_code == 503 and "jam server" in r.json()["detail"]
+    assert r.headers["Retry-After"] == "2"
 
 
 def test_confirming_symbol_map_migrates_drawings(api):

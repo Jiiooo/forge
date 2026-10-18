@@ -13,9 +13,11 @@ function fakeApi() {
     calls: [] as string[],
     fail: 0 as number,          // jumlah panggilan berikutnya yang gagal jaringan
     conflict: false,
+    unavailable: 0 as number,   // jumlah panggilan berikutnya yang dijawab 503
     put: vi.fn(async (d: Drawing, version: number | null) => {
       api.calls.push(`put ${d.id} v${version}`)
       if (api.fail > 0) { api.fail--; throw new TypeError('Failed to fetch') }
+      if (api.unavailable > 0) { api.unavailable--; throw new ApiError(503, 'Menunggu jam server broker terdeteksi') }
       if (api.conflict) throw new ApiError(409, 'Gambar sudah diubah di perangkat lain')
       const cur = server.get(d.id)
       const row = { ...d, version: (cur?.version ?? 0) + 1 }
@@ -105,6 +107,24 @@ describe('DrawingStore', () => {
     expect(s.unsaved).toBe(0)
     await tick(60_000)
     expect(api.put).toHaveBeenCalledTimes(1)
+  })
+
+  it('503 (jam server belum terdeteksi) → tetap di antrian, onConflict tidak dipanggil, lalu tersimpan', async () => {
+    const { api, server } = fakeApi()
+    const onConflict = vi.fn()
+    const s = new DrawingStore(api, { onConflict })
+    api.unavailable = 1
+    s.add(D('a'))
+    await tick(DEBOUNCE_MS)
+    expect(api.put).toHaveBeenCalledTimes(1)
+    expect(s.unsaved).toBe(1)
+    expect(s.failing).toBe(1)
+    expect(onConflict).not.toHaveBeenCalled()
+    await tick(RETRY_MS[0])
+    expect(api.put).toHaveBeenCalledTimes(2)
+    expect(server.has('a')).toBe(true)
+    expect(s.unsaved).toBe(0)
+    expect(onConflict).not.toHaveBeenCalled()
   })
 
   it('load dari server tidak menimpa objek yang masih menunggu simpan', async () => {

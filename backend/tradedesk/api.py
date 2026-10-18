@@ -540,7 +540,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         account(acc_id)
         key = drawing_key(acc_id, body.get("symbol"))
         if not offset_known(acc_id):
-            raise HTTPException(409, "Menunggu jam server broker terdeteksi")
+            raise HTTPException(503, "Menunggu jam server broker terdeteksi", headers={"Retry-After": "2"})
         version = body.get("version")
         if version is not None and (not isinstance(version, int) or isinstance(version, bool)):
             raise HTTPException(422, "version harus bilangan bulat")

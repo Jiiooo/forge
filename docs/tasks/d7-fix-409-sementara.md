@@ -1,6 +1,6 @@
 # Tugas: Perbaikan D7, 409 sementara membuang antrian simpan gambar
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -42,5 +42,9 @@ Uji ulang nyata langkah 4 T6 (server mati → geser → nyalakan) dikerjakan ter
 - Butuh keputusan pengguna atau menyentuh order/akun di luar lingkup
 
 ## Laporan (diisi pelaksana)
+- `api.py`: satu-satunya kemunculan "Menunggu jam server" (PUT gambar, baris 543) kini `HTTPException(503, ..., headers={"Retry-After": "2"})`. Tidak ada pemakaian di DELETE/order.
+- Backend: tes `test_offset_unknown_blocks_saving` mengharapkan 503 + header Retry-After. pytest: 221 lulus.
+- Frontend: komentar `store.ts` diperjelas; tes baru 503 (tetap di antrian, onConflict tidak dipanggil, lalu tersimpan setelah RETRY_MS[0]). Tes 409 sudah ada, tidak ditambah. Vitest: 134 lulus; `npm run build` OK.
+- `api.ts` tidak memperlakukan 503 khusus (hanya 401), jadi tidak ada syarat berhenti yang terpenuhi.
 
 ## Review (diisi perancang)
