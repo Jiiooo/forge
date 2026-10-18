@@ -1,6 +1,6 @@
 # Tugas: T6 uji nyata Tahap 3 (alat gambar)
 
-Status: SIAP
+Status: BUTUH KEPUTUSAN
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -49,5 +49,11 @@ Membuktikan di aplikasi nyata (browser PC, akun demo) bahwa gambar tersimpan dan
 - Ada langkah GAGAL yang menghalangi langkah berikutnya
 
 ## Laporan (diisi pelaksana)
+Rincian lengkap: bagian "Hasil uji nyata Tahap 3 (T6, 2026-10-18)" di `docs/designs/tahap-3-plan.md`.
+- Tes: backend 221 lulus, frontend 133 lulus, build OK.
+- LULUS: 3a, 3b, 3c, 3d, 5 (tiket demo 1000000000, dibatalkan), 6 (p95 14,1 ms). 3e: 409 server terbukti, jalur UI tidak bisa dipicu.
+- GAGAL sebagian: 4 (D7). Setelah restart server, PUT geseran Rectangle dijawab 409 "Menunggu jam server broker terdeteksi"; klien menganggapnya konflik versi dan membuang antrian, jadi geseran hilang. Ikon "Belum tersimpan" benar dan pulih dalam 27 dtk; gambar baru tersimpan.
+- Bench HP: BELUM DIUJI (instruksi untuk pengguna ada di dokumen hasil).
+- Server uji di port 8010 (DB scratchpad); port 8000 dipakai proses lain yang tidak disentuh. Server uji sudah dimatikan, gambar uji dihapus, tidak ada order/posisi tersisa.
 
 ## Review (diisi perancang)

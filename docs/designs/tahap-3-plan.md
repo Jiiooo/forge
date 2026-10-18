@@ -761,3 +761,36 @@ Uji:
 - Browser PC, demo BTCUSD: volume profile dengan POC tergambar; AVWAP ditandai ★ lalu dipakai dari bar favorit, garis VWAP tergambar. Setelah uji, gambar dihapus, favorit dilepas, dan bar favorit ditutup.
 
 Sisa Tahap 3: T6 uji nyata (reload/TF/perangkat lain, jaringan putus, Long/Short demo sudah lulus di 3c) dan bench HP.
+
+## Hasil uji nyata Tahap 3 (T6, 2026-10-18)
+
+Lingkungan: server uji di port 8010 dengan `TRADEDESK_DB` di scratchpad dan password uji sendiri (port 8000 sudah dipakai proses lain yang tidak disentuh). Browser bawaan, BTCUSD H1 (pasar tutup, hari Minggu), akun `exness-demo-1` (trade_mode demo, badge DEMO). Tes otomatis: backend 221 lulus, frontend 133 lulus, `npm run build` OK.
+
+| Langkah | Hasil | Bukti |
+|---|---|---|
+| 3 (setup) 5 gambar: Trendline, Fib retracement, Pitchfork, Rectangle, Long position | LULUS | semua tersimpan di server (`GET /api/drawings`) |
+| 3a reload | LULUS | 5 gambar kembali; anchor di tab Gambar sama dengan server |
+| 3b M15 lalu H1 | LULUS | gambar tetap di waktu/harga yang sama, 5 objek tetap terdaftar |
+| 3c ganti simbol | LULUS | EURUSD: "Belum ada gambar di simbol ini"; kembali ke BTCUSD: 5 gambar ada |
+| 3d tab kedua | LULUS | geser Trendline di tab 1 (PUT 200, versi naik); tab 2 menampilkan handle di posisi baru tanpa reload |
+| 3e konflik versi | LULUS sebagian | PUT dengan versi lama langsung ke API → 409 "Gambar sudah diubah di perangkat lain", data tidak berubah. Jalur UI "muat ulang" tidak bisa dipicu karena WS menyinkronkan tab lebih dulu. |
+| 4 server mati/hidup (D7) | **GAGAL sebagian** | Lihat di bawah |
+| 5 Long → order demo | LULUS | ConfirmDialog muncul walau one-click aktif. BUY limit 0,01 @80423.63, SL 79861.46, TP 81277.69, akun demo. Tiket **1000000000** (PLACED), dibatalkan lewat UI (cancel_pending DONE). Tidak ada posisi/order tersisa di kedua akun. |
+| 6 bench PC `?bench=500` | LULUS | 500 objek (46 di layar), 342 frame, p50 7 ms, **p95 14,1 ms**, maks 1005,9 ms (satu stall). Spike 3a: p95 7,0 ms. Masih di bawah target 33 ms. Catatan: bench gagal bila tab tidak di depan. |
+| 7 bench HP | **BELUM DIUJI** | Lihat instruksi di bawah |
+
+### Langkah 4: temuan (butuh keputusan Opus)
+- Saat server mati: ikon "Belum tersimpan (1)" lalu "(2)" muncul dengan benar (1 gambar baru hline + 1 geseran Rectangle), gambar tetap di layar. Server hidup lagi: ikon hilang ≤ 27 dtk. Hline baru tersimpan (PUT 200).
+- **Geseran Rectangle hilang.** Setelah restart, PUT Rectangle dijawab **409** dengan pesan "Menunggu jam server broker terdeteksi" (worker belum mendeteksi offset waktu; `offset_known` masih false). Klien memperlakukan setiap 409 sebagai konflik versi: antrian untuk gambar itu dibuang dan data server dimuat ulang (`store.ts` flush: `e.status === 409` → `jobs.delete`). Setelah reload, Rectangle kembali ke posisi lama (server tetap v1). Hline baru lolos karena percobaan ulangnya jatuh sesudah offset terdeteksi.
+- Dugaan akar masalah (belum diperbaiki sesuai aturan tugas): endpoint simpan mengembalikan 409 untuk "offset belum diketahui", padahal itu kondisi sementara (seharusnya 503 supaya klien mencoba ulang), atau klien harus membedakan 409 konflik versi dari 409 sementara.
+- Catatan kecil: `account-snapshot` menjawab 503 sesaat setelah restart (wajar).
+
+### Bench HP: untuk dilakukan pengguna (BELUM DIUJI)
+1. `powershell -ExecutionPolicy Bypass -File backend\run-tailscale.ps1`
+2. Di Chrome Android buka `http://<nama-magicdns>:8000/?bench=500`; target p95 ≤ 33 ms. Tab harus di depan saat pengukuran.
+3. Cek juga tekan lama 500 ms (menempatkan titik) dan tombol "Selesai" untuk alat bertitik bebas.
+
+### Catatan pengamatan lain
+- Dengan dua klik berurutan tanpa gerak mouse di antaranya, Trendline terbentuk dengan dua titik identik (input sintetis; tidak dianggap bug).
+- Label sumbu harga BTCUSD di tampilan H1 terbaca seperti "$1,8xx" sementara harga sebenarnya 81.8xx (kemungkinan format sumbu); belum diselidiki.
+- Memilih Trendline dengan klik menaikkan versinya (v4→v5) tanpa perubahan geometri; kemungkinan simpan yang tidak perlu.
