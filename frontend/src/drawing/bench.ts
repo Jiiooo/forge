@@ -38,6 +38,8 @@ export function placeBenchObjects(chart: Chart, n: number, digits: number): numb
 const pct = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]
 
 export async function runBench(chart: Chart, n: number, digits: number, durationMs = 5000): Promise<BenchResult> {
+  // data dari callback getBars baru masuk ke chart setelah itu; tunggu sampai bar tersedia (maks 10 dtk)
+  for (let i = 0; i < 100 && chart.getDataList().length < 30; i++) await new Promise((r) => setTimeout(r, 100))
   const placed = placeBenchObjects(chart, n, digits)
   await new Promise((r) => setTimeout(r, 500))  // biarkan render awal selesai
   const deltas: number[] = []
@@ -54,6 +56,8 @@ export async function runBench(chart: Chart, n: number, digits: number, duration
       else done()
     }
     requestAnimationFrame(step)
+    // Tab tersembunyi tidak menjalankan requestAnimationFrame: jangan menunggu selamanya
+    setTimeout(done, durationMs + 3000)
   })
   const s = deltas.slice(1).sort((x, y) => x - y)
   const res: BenchResult = {

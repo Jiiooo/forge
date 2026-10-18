@@ -586,7 +586,7 @@ Asumsi effort: fitur ~30x, tes ~50x, riset/spike ~3x (human ÷ CC).
   - Surfaced by: rencana §1 (R3-9, R3-10); S2
   - Files: frontend/src/drawing/{geometry,overlays,bench}.ts
   - Verify: kriteria §1; angka [measured] dicatat di dokumen ini
-- [ ] **T2 (P1, human: ~1 hari / CC: ~30 menit)** — backend — tabel drawings, CRUD, versi 409, kunci simbol + migrasi, 409 offset, event D6, gzip
+- [x] **T2 (P1, human: ~1 hari / CC: ~30 menit)** — backend — tabel drawings, CRUD, versi 409, kunci simbol + migrasi, 409 offset, event D6, gzip
   - Surfaced by: rencana §3; R1 (D4); R3 (D6); P2; R3-15
   - Files: backend/tradedesk/{drawings,api}.py, backend/tests/{test_drawings,test_quotes}.py
   - Verify: `pytest -q`
@@ -624,6 +624,27 @@ Tidak ada.
 - Outside voice: codex, disabled (codex_reviews dimatikan)
 - Parallelization: 2 lanes, 2 parallel / 2 sequential
 - Lake Score: 4/6 = answers picking a 10/10 option / answers scored for Completeness
+
+
+## Hasil spike 3a (T1, 2026-10-18, BTCUSD M15, akun demo, browser Claude 1100×760)
+
+| Kriteria (rencana §1) | Hasil |
+|---|---|
+| Pitchfork: 3 titik, median melalui titik tengah BC sampai tepi kanan, tine sejajar, isian | lulus (uji browser + `geometry.test.ts`) |
+| Fib retracement berlabel: 7 level, label "level (harga)", pita warna, label harga di sumbu | lulus |
+| Long position: kotak untung/rugi, label Stop/Target dengan %, "LONG · R:R 1.59"; sisi salah diberi peringatan | lulus |
+| Titik di masa depan (target di kanan bar terakhir) | lulus; premis "timestamp di luar data diterima overlay" terverifikasi |
+| Path: titik bebas, selesai dengan dobel-klik (`forceComplete`) | lulus |
+| Brush: `drawingMode: 'continuous'` | goresan tercatat |
+| Geser handle titik (Fib) dan geser seluruh gambar (path) | lulus |
+| **Kinerja `?bench=500`** | **belum terukur**. Panel browser Claude tidak menggambar frame saat jendela tidak terlihat (requestAnimationFrame = 0/dtk), jadi angka dari sana tidak sah. Pengukuran harus dilakukan pengguna di Chrome PC dan di HP. Halaman bench kini memberi pesan jelas bila tab tidak terlihat |
+
+Belum dicakup spike (masuk batch 3b):
+- tombol "Selesai" path di HP (S2);
+- tekan lama 500 ms di layar sentuh nyata;
+- gambar belum disimpan ke server (store/useDrawings).
+
+Keputusan gerbang: kriteria fungsi lulus di KLineChart. Gerbang kinerja menunggu angka `?bench=500` dari Chrome PC (target p95 ≤ 16,7 ms) dan HP (p95 ≤ 33 ms).
 
 ## GSTACK REVIEW REPORT
 

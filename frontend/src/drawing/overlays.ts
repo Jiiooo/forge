@@ -69,3 +69,13 @@ export function startDrawing(chart: Chart, tool: string, digits: number) {
   registerDrawingOverlays()
   chart.createOverlay({ name: overlayName(tool), groupId: 'td-draw', extendData: { digits } })
 }
+
+// Chart yang sedang tampil (diisi LiveChart), agar toolbar bisa memulai gambar tanpa prop drilling.
+// Spike saja: di batch 3b diganti store gambar (useDrawings).
+let active: { chart: Chart; digits: number } | null = null
+export function setActiveChart(chart: Chart | null, digits = 2) { active = chart ? { chart, digits } : null }
+export function drawOnActive(tool: string): boolean {
+  if (!active) return false
+  startDrawing(active.chart, tool, active.digits)
+  return true
+}

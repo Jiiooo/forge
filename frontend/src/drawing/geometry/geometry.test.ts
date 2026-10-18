@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import type { Ctx, Figure, Px } from './common'
+import { extendRight } from './common'
+import { FIB_LEVELS, fibPrice, fibRetracement } from './fib'
+import { medianMid, pitchfork } from './pitchforks'
+import { longShort, positionStats } from './projection'
+import { brush, polyline, simplify } from './shapes'
+
+// Sumbu harga palsu: 100 harga = 1 px, harga 4200 di y = 0
+const ctx: Ctx = { width: 800, height: 400, priceToY: (p) => 4200 - p, digits: 2, color: '#2962ff' }
+const lines = (f: Figure[]) => f.filter((x) => x.type === 'line').map((x) => (x.attrs as { coordinates: Px[] }).coordinates)
+const texts = (f: Figure[]) => f.filter((x) => x.type === 'text').map((x) => (x.attrs as { text: string }).text)
+
+describe('common', () => {
+  it('extendRight sampai tepi kanan, garis tegak tidak diperpanjang', () => {
+    expect(extendRight({ x: 0, y: 0 }, { x: 100, y: 50 }, 800)).toEqual({ x: 800, y: 400 })
+    expect(extendRight({ x: 10, y: 0 }, { x: 10, y: 50 }, 800)).toEqual({ x: 10, y: 50 })
+  })
+})
+
+describe('pitchfork', () => {
+  const P = [{ x: 100, y: 200 }, { x: 200, y: 100 }, { x: 200, y: 300 }]
+  it('median melalui titik tengah BC dan sampai tepi kanan; tine sejajar median', () => {
+    const f = pitchfork(P, ctx)
+    const [median, tineB, tineC] = lines(f)
+    expect(medianMid(P)).toEqual({ x: 200, y: 200 })
+    expect(median[0]).toEqual(P[0])
+    expect(median[1].x).toBe(800)
+    const slope = (s: Px[]) => (s[1].y - s[0].y) / (s[1].x - s[0].x)
+    expect(slope(tineB)).toBeCloseTo(slope(median))
+    expect(slope(tineC)).toBeCloseTo(slope(median))
+  })
+  it('saat menggambar: 2 titik → satu garis, 1 titik → kosong', () => {
+    expect(lines(pitchfork(P.slice(0, 2), ctx))).toHaveLength(1)
+    expect(pitchfork(P.slice(0, 1), ctx)).toEqual([])
+  })
+})
+
+describe('fib retracement', () => {
+  it('level 0 di titik kedua, 1 di titik pertama, 0.618 di harga benar dengan label', () => {
+    expect(fibPrice(4100, 4200, 0)).toBe(4200)
+    expect(fibPrice(4100, 4200, 1)).toBe(4100)
+    expect(fibPrice(4100, 4200, 0.618)).toBeCloseTo(4138.2)
+    const f = fibRetracement([{ x: 100, y: 100 }, { x: 300, y: 0 }], [4100, 4200], ctx)
+    expect(texts(f)).toContain('0.618 (4138.20)')
+    expect(texts(f)).toHaveLength(FIB_LEVELS.length)
+    const lv618 = lines(f).find((c) => Math.abs(c[0].y - (4200 - 4138.2)) < 1e-6)
+    expect(lv618).toEqual([{ x: 100, y: 4200 - 4138.2 }, { x: 300, y: 4200 - 4138.2 }])
+  })
+  it('kurang dari 2 titik → kosong', () => {
+    expect(fibRetracement([{ x: 1, y: 1 }], [4100], ctx)).toEqual([])
+  })
+})
+
+describe('long/short', () => {
+  it('R:R dan validitas sisi', () => {
+    expect(positionStats('buy', 4180, 4170, 4200)).toMatchObject({ rr: 2, valid: true })
+    expect(positionStats('buy', 4180, 4190, 4200).valid).toBe(false)
+    expect(positionStats('sell', 4180, 4190, 4160)).toMatchObject({ rr: 2, valid: true })
+    expect(positionStats('sell', 4180, 4180, 4160).rr).toBeNull()
+  })
+  it('label menampilkan R:R, stop, target; sisi salah diberi peringatan', () => {
+    const P = [{ x: 100, y: 20 }, { x: 100, y: 30 }, { x: 300, y: 0 }]
+    const ok = texts(longShort('buy', P, [4180, 4170, 4200], ctx))
+    expect(ok).toContain('LONG · R:R 2.00')
+    expect(ok.some((t) => t.startsWith('Stop 4170.00'))).toBe(true)
+    expect(ok.some((t) => t.startsWith('Target 4200.00'))).toBe(true)
+    expect(texts(longShort('buy', P, [4180, 4190, 4200], ctx))).toContain('Posisi tidak valid (SL/TP di sisi salah)')
+  })
+})
+
+describe('path/brush', () => {
+  it('polyline memakai semua titik; brush lebih tebal', () => {
+    const P = [{ x: 0, y: 0 }, { x: 10, y: 5 }, { x: 20, y: 0 }]
+    expect(lines(polyline(P, ctx))[0]).toEqual(P)
+    expect((brush(P, ctx)[0].styles as { size: number }).size).toBe(2)
+    expect(polyline(P.slice(0, 1), ctx)).toEqual([])
+  })
+  it('simplify membuang titik yang hampir segaris (RDP), ujung dipertahankan', () => {
+    const pts = Array.from({ length: 50 }, (_, i) => ({ x: i, y: i % 2 === 0 ? 0 : 0.1 }))
+    const s = simplify(pts, 0.5)
+    expect(s).toEqual([pts[0], pts[49]])
+    const corner = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }]
+    expect(simplify(corner, 0.5)).toEqual(corner)
+  })
+})

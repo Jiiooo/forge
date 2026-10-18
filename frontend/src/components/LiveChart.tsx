@@ -8,6 +8,8 @@ import {
   type LineExtend, type TradeLine,
 } from '../chart/tradeLines'
 import { money } from '../trading/validate'
+import { benchCount, runBench, type BenchResult } from '../drawing/bench'
+import { setActiveChart } from '../drawing/overlays'
 
 const PERIOD: Record<Tf, Period> = {
   M1: { type: 'minute', span: 1 }, M5: { type: 'minute', span: 5 }, M15: { type: 'minute', span: 15 },
@@ -58,6 +60,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     const chart = init(el.current, { styles: 'dark' })
     if (!chart) return
     chartRef.current = chart
+    setActiveChart(chart, digits)
     chart.setStyles({ candle: { type: latest.current.chartType } })
     applyIndicators(chart, latest.current.indicators)
     chart.setSymbol({ ticker: symbol, pricePrecision: digits, volumePrecision: 0 })
@@ -99,10 +102,22 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       ro.disconnect()
       unsub?.()
       chartRef.current = null
+      setActiveChart(null)
       dispose(chart) // lewat instance: aman untuk efek ganda React StrictMode
     }
     // offsetKnown ikut: saat zona waktu baru terdeteksi, data dimuat ulang dalam UTC
   }, [accountId, symbol, digits, tf, ready, offsetKnown])
+
+  // Spike 3a: ?bench=N membuat N gambar lalu mengukur waktu frame saat chart digeser (rencana Tahap 3 §1)
+  const [bench, setBench] = useState<BenchResult | null>(null)
+  const benchRan = useRef(false)
+  useEffect(() => {
+    const n = benchCount(window.location.search)
+    const chart = chartRef.current
+    if (!n || !chart || !dataReady || benchRan.current) return
+    benchRan.current = true
+    void runBench(chart, n, digits).then(setBench)
+  }, [dataReady, digits])
 
   useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
   useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, indicators) }, [indicators])
@@ -232,6 +247,13 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       <div ref={el} className="chart" />
       {!ready && <div className="placeholder">Menunggu akun terhubung…</div>}
       {error && <div className="chart-error" onClick={() => setError('')}>{error} ✕</div>}
+      {bench && (
+        <div className="bench-result" role="status">
+          {bench.frames < 10
+            ? <>Bench gagal: tab tidak terlihat saat diukur (frame {bench.frames}). Buka tab ini di depan, lalu muat ulang.</>
+            : <>Bench {bench.objects} objek · {bench.frames} frame · p50 {bench.p50} ms · <b>p95 {bench.p95} ms</b> · maks {bench.max} ms</>}
+        </div>
+      )}
       {move && <TradeLineChip move={move} digits={digits} busy={busy} error="" onConfirm={confirmMove} onCancel={cancelMove} />}
     </div>
   )

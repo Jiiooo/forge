@@ -38,7 +38,11 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .banner { background: rgba(242,54,69,.15); color: var(--down); padding: 6px 12px; cursor: pointer; }
 .body { flex: 1; display: flex; gap: 4px; min-height: 0; }
 .toolbar { width: 48px; flex: none; background: var(--panel); display: flex; flex-direction: column; align-items: center; padding: 4px 0; gap: 2px; overflow-y: auto; }
-.tool { width: 40px; height: 36px; border-radius: 4px; font-size: 16px; opacity: .35; cursor: not-allowed; }
+.tool { width: 40px; height: 36px; border-radius: 4px; font-size: 16px; opacity: .35; cursor: not-allowed; flex: none; }
+.tool.spike { opacity: 1; cursor: pointer; font-weight: 700; }
+.tool.spike:hover, .tool.spike.on { background: var(--panel2); color: var(--accent); }
+.tool-sep { width: 28px; height: 1px; background: var(--border); margin: 4px 0; flex: none; }
+.bench-result { position: absolute; left: 8px; top: 8px; z-index: 6; background: var(--panel); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 10px; font-variant-numeric: tabular-nums; }
 .center { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 
 /* chart */
