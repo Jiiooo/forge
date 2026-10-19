@@ -9,6 +9,7 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 
 ## Status saat ini
 - Tahap 0, 1a, 1b selesai. **Tahap 2 (trading manual) selesai dan lulus uji nyata di 2 akun demo** (2026-10-17). Rencana, review, dan hasil uji ada di [docs/designs/tahap-2-plan.md](docs/designs/tahap-2-plan.md). Uji nyata ulang: `scripts/tahap2_check.py`.
+- **Tahap 3 dan 4 selesai di PC** (Tahap 4: replay + replay trading + alert server + Web Push, uji nyata T6 2026-10-19). Rencana, review, dan hasil uji ada di [docs/designs/tahap-4-plan.md](docs/designs/tahap-4-plan.md). Uji HP (bench Tahap 3, HTTPS Tailscale + Web Push Tahap 4) masih tugas pengguna, lihat TODOS.
 - Setiap tahap berikutnya: **wajib `/plan-eng-review` sendiri sebelum dibangun**. Jangan eksekusi tahap berikutnya sebelum pengguna menyetujui.
 - Uji di luar database pengguna: jalankan server dengan `TRADEDESK_DB=<file lain>` dan password uji sendiri. Jangan pernah menimpa password aplikasi pengguna.
 

@@ -99,6 +99,30 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P3
 **Depends on:** Tahap 4 selesai
 
+### Uji HP Tahap 4: HTTPS Tailscale + Web Push (sebelum Tahap 5)
+
+**What:** Jalankan instruksi "Instruksi uji di HP" di docs/designs/tahap-4-plan.md (hasil T6): aktifkan HTTPS Certificates di Tailscale, `run-tailscale.ps1`, buka `https://<magicdns>` di Chrome Android, aktifkan notifikasi, "Kirim uji", alert dengan HP terkunci, ketuk bar replay, geser garis alert dengan jari.
+
+**Why:** Web Push dan `sw.js` belum pernah jalan nyata (browser bawaan menolak izin); geser garis alert dan klik bar replay belum pernah diuji dengan input nyata.
+
+**Context:** Hasil T6 Tahap 4. Bila gagal, catat di dokumen yang sama dan minta Opus menulis tugas perbaikan.
+
+**Effort:** S (human: ~20 menit)
+**Priority:** P1 sebelum Tahap 5
+**Depends on:** Tailscale PC tersambung
+
+### Tabel tab Alert melebar di HP (375 px)
+
+**What:** Di lebar 375 px kolom Status terpotong, kolom Dibuat dan tombol ↻/✕ di luar layar. Ubah tab Alert jadi kartu/baris bertumpuk di layar sempit.
+
+**Why:** Temuan T6 Tahap 4 langkah 7; tombol hapus/aktifkan ulang sulit dijangkau di HP.
+
+**Context:** `frontend/src/alerts/AlertsTab.tsx`, `App.css`.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** Tahap 4 selesai
+
 ## Completed
 
 ### Bench HP fisik Tahap 3 (sebelum Tahap 5)

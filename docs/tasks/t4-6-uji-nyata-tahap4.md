@@ -1,6 +1,6 @@
 # Tugas: Tahap 4 T6 — uji nyata replay & alert
 
-Status: SELESAI (menunggu review)
+Status: SELESAI (uji HP: BELUM DIUJI, tugas pengguna)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -50,3 +50,4 @@ Hasil lengkap dan bukti ada di `docs/designs/tahap-4-plan.md` bagian "Hasil uji 
 Tidak ada langkah GAGAL yang butuh perbaikan kode; satu temuan UI kecil (langkah 7) untuk dicatat ke TODOS oleh perancang. Tidak ada order/posisi/perintah baru di akun demo, DB dan password pengguna tidak disentuh, server uji dihentikan.
 
 ## Review (diisi perancang)
+Diterima (Opus, 2026-10-19). Hasil di tahap-4-plan.md dibaca: replay tanpa bocor terbukti dengan angka (bar H1 parsial = agregasi M15, beda dari bar broker penuh), replay trading tanpa perintah nyata, alert terpicu dari server tanpa klien, D3 mengirim notify sekali. Sisa: geser garis alert dengan drag nyata, notify "monitored" saat pulih (hanya pytest), garis abu-abu di chart (hanya Vitest), tabel Alert melebar di 375 px, dan seluruh uji HP/Web Push (tugas pengguna). Dicatat di TODOS.
