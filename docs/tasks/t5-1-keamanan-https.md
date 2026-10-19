@@ -73,3 +73,5 @@ Perintah: .\.venv\Scripts\python.exe -m tradedesk.api
 ```
 
 ## Review (diisi perancang)
+**Diterima (Opus, 2026-10-19).** Diff a434c2b sesuai lingkup (api.py, run-tailscale.ps1, test_https.py, CLAUDE.md). Diperiksa ulang: `pytest -q` 309 lulus. `is_https` hanya percaya Origin https yang terdaftar; logout menghapus cookie dengan atribut sama; skrip punya batas 20 dtk dan keluar ≠ 0 tanpa jatuh ke http (dengan `ErrorActionPreference=Stop`, `Write-Error` sudah menghentikan skrip sebelum `exit 1`, hasilnya tetap gagal dengan pesan jelas). Catatan: `/login` REST tidak menolak origin asing (sudah begitu sejak Tahap 1b, dilindungi SameSite=Strict + CSRF untuk route pengubah); tidak diubah di T5-1.
+**Belum:** audit `/cso` **not assessed** (launcher gstack tidak ada) → butuh `/gstack-upgrade` lalu jalankan ulang `/cso` sebelum T5-1 dianggap tuntas. Uji nyata skrip tanpa `-DryRun` menunggu restart server pengguna.
