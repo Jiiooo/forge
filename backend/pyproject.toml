@@ -8,6 +8,7 @@ dependencies = [
   "uvicorn[standard]>=0.30",
   "psutil>=6.0",
   "argon2-cffi>=23.1",
+  "pywebpush>=2.0",
   # Paket resmi MetaQuotes hanya punya wheel win_amd64; diimpor lazy di mt5gw.py
   "MetaTrader5>=5.0.6231; sys_platform == 'win32'",
 ]

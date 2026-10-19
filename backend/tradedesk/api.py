@@ -26,6 +26,7 @@ from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
 from .metrics import MetricsLogger
 from .orders import KINDS, CommandStore, ConflictError, ValidationError, canonical_request, validate
+from .push import PushError, PushStore, Pusher, validate_subscription
 from .protocol import AccountSpec, TIMEFRAMES
 from .registry import Registry, load_accounts_file
 from .supervisor import Supervisor
@@ -124,7 +125,7 @@ class Hub:
 
 def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], Any] | None = None,
                now: Callable[[], float] = time.time,
-               notify: Callable[[str, dict], Any] = lambda kind, payload: None) -> FastAPI:
+               notify: Callable[[str, dict], Any] | None = None) -> FastAPI:
     settings = settings or Settings()
     hub = Hub()
     st: dict[str, Any] = {}
@@ -160,12 +161,15 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         store = CommandStore(settings.db_path)
         drawings = DrawingStore(settings.db_path)
         alert_store = AlertStore(settings.db_path)
+        push_store = PushStore(settings.db_path)
+        pusher = Pusher(push_store, settings.vapid_file or settings.db_path.with_name("vapid.pem"),
+                        subject=settings.vapid_subject)
         sup = Supervisor(specs, on_event=on_sup_event, on_offset=registry.save_offset,
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path))
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
-                  store=store, drawings=drawings, alert_store=alert_store)
+                  store=store, drawings=drawings, alert_store=alert_store, push_store=push_store, pusher=pusher)
         alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
-                              notify=notify)
+                              notify=notify or pusher.notify)
         st["alerts"] = app.state.alerts = alerts
         sup.start()
         quote_task = asyncio.create_task(_quote_loop())
@@ -177,6 +181,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             metrics.flush()
             store.close()
             drawings.close()
+            pusher.close()
+            push_store.close()
             alert_store.close()
             registry.close()
 
@@ -664,6 +670,30 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if row is not None:
             alerts_changed(account_id)
         return {"deleted": row is not None}
+
+    # ---------- Web Push (Tahap 4) ----------
+    @api.get("/push/key")
+    def push_key() -> dict:
+        return {"public_key": st["pusher"].public_key()}
+
+    @api.post("/push/subscriptions", dependencies=[Depends(require_csrf)])
+    def push_subscribe(body: dict = Body(...)) -> dict:
+        try:
+            st["push_store"].save(validate_subscription(body))
+        except PushError as e:
+            raise HTTPException(422, str(e))
+        return {"ok": True, "count": len(st["push_store"].list())}
+
+    @api.delete("/push/subscriptions", dependencies=[Depends(require_csrf)])
+    def push_unsubscribe(body: dict = Body(...)) -> dict:
+        endpoint = body.get("endpoint")
+        if not isinstance(endpoint, str) or not endpoint:
+            raise HTTPException(422, "endpoint wajib diisi")
+        return {"deleted": st["push_store"].delete(endpoint)}
+
+    @api.post("/push/test", dependencies=[Depends(require_csrf)])
+    def push_test() -> dict:
+        return {"sent_to": st["pusher"].notify("test", {})}
 
     app.include_router(public)
     app.include_router(api)

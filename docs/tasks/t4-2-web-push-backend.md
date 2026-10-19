@@ -1,6 +1,6 @@
 # Tugas: Tahap 4 T2 — Web Push di backend + HTTPS Tailscale
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -38,5 +38,13 @@ Backend bisa mengirim Web Push ke perangkat yang berlangganan saat alert terpicu
 - Rencana tidak cocok dengan kode yang ada, atau butuh keputusan pengguna
 
 ## Laporan (diisi pelaksana)
+Selesai. Backend 283 tes lulus, frontend 134 lulus (frontend tidak disentuh). Langkah 1-6, 8, 9 punya tes.
+
+- pywebpush 2.5.0 (+ cryptography 50, py-vapid 1.9.6) terpasang normal di Python 3.14; ditambahkan ke pyproject.
+- `push.py` baru: `PushStore`, `Pusher` (thread pool, sender bisa disuntik, 404/410 -> hapus, error lain -> log saja, maks 20 langganan), kunci VAPID PEM dibuat sekali. Lokasi bawaan `backend/data/vapid.pem` (di samping DB; sudah ter-ignore lewat `backend/data/`, ada tesnya via `git check-ignore`), bisa ditimpa `TRADEDESK_VAPID_FILE`; subjek `TRADEDESK_VAPID_SUBJECT`.
+- `config.py`: `vapid_file`, `vapid_subject`. `api.py`: `create_app(notify=None)` -> bawaan `Pusher.notify`; route `GET /api/push/key`, `POST/DELETE /api/push/subscriptions`, `POST /api/push/test`.
+- Catatan untuk T5/T6: `POST /api/push/test` dan POST lain wajib body JSON (`{}` cukup) + header X-TradeDesk, karena `require_csrf` mewajibkan content-type JSON.
+- Origin https magicdns: REST tidak memeriksa Origin; WS diterima bila ada di `TRADEDESK_PUBLIC_ORIGINS`, ditolak bila tidak (dua tes).
+- Langkah 7 (`run-tailscale.ps1`): `tailscale serve --help` di PC ini mengonfirmasi flag `--bg` dan `--https <port>`, jadi perintah `tailscale serve --bg --https=443 http://<ip>:8000` sesuai. Skrip menambah `https://<dns>` ke PUBLIC_ORIGINS, mencetak kedua alamat, dan bila serve gagal menampilkan peringatan (aktifkan "HTTPS Certificates" di admin console) lalu tetap jalan lewat http. Skrip TIDAK dijalankan; perintah serve belum diuji nyata. Tidak ada `--yes`, jadi serve bisa meminta konfirmasi interaktif saat pertama kali.
 
 ## Review (diisi perancang)

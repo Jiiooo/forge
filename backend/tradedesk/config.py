@@ -29,6 +29,8 @@ class Settings:
     metrics_dir: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_METRICS", BACKEND_DIR / "metrics")))
     frontend_dist: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_FRONTEND", FRONTEND_DIST)))
     public_origins: tuple[str, ...] = field(default_factory=lambda: _list("TRADEDESK_PUBLIC_ORIGINS"))
+    vapid_file: Path | None = field(default_factory=lambda: Path(v) if (v := os.environ.get("TRADEDESK_VAPID_FILE")) else None)
+    vapid_subject: str = field(default_factory=lambda: os.environ.get("TRADEDESK_VAPID_SUBJECT", "mailto:tradedesk@localhost"))
     allow_remote: bool = field(default_factory=lambda: os.environ.get("TRADEDESK_ALLOW_REMOTE") == "1")
     poll_ms: int = field(default_factory=lambda: int(os.environ.get("TRADEDESK_POLL_MS", "200")))
 
