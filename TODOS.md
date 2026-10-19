@@ -99,18 +99,6 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P3
 **Depends on:** Tahap 4 selesai
 
-### Uji HP Tahap 4: HTTPS Tailscale + Web Push (sebelum Tahap 5)
-
-**What:** Jalankan instruksi "Instruksi uji di HP" di docs/designs/tahap-4-plan.md (hasil T6): aktifkan HTTPS Certificates di Tailscale, `run-tailscale.ps1`, buka `https://<magicdns>` di Chrome Android, aktifkan notifikasi, "Kirim uji", alert dengan HP terkunci, ketuk bar replay, geser garis alert dengan jari.
-
-**Why:** Web Push dan `sw.js` belum pernah jalan nyata (browser bawaan menolak izin); geser garis alert dan klik bar replay belum pernah diuji dengan input nyata.
-
-**Context:** Hasil T6 Tahap 4. Bila gagal, catat di dokumen yang sama dan minta Opus menulis tugas perbaikan.
-
-**Effort:** S (human: ~20 menit)
-**Priority:** P1 sebelum Tahap 5
-**Depends on:** Tailscale PC tersambung
-
 ### Tabel tab Alert melebar di HP (375 px)
 
 **What:** Di lebar 375 px kolom Status terpotong, kolom Dibuat dan tombol ↻/✕ di luar layar. Ubah tab Alert jadi kartu/baris bertumpuk di layar sempit.
@@ -122,18 +110,6 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Effort:** S
 **Priority:** P2
 **Depends on:** Tahap 4 selesai
-
-### Bench HP fisik Tahap 3 (sebelum Tahap 5)
-
-**What:** Jalankan `backend\run-tailscale.ps1`, buka `http://<magicdns>:8000/?bench=500` di Chrome Android, catat p95 (target ≤ 33 ms). Cek juga tekan lama 500 ms untuk memilih gambar dan tombol "Selesai" untuk alat bertitik bebas.
-
-**Why:** Masih BELUM DIUJI (tahap-3-plan.md:780, :805); sempat salah tercatat di Completed, dikoreksi di eng review Tahap 5 (S1). Gerbang G1 Tahap 5. Hanya bagian ini dari uji Tahap 3 yang belum diuji (T6, 2026-10-19). Emulasi mode HP di browser bawaan tidak bisa mengukur (frame 0). Pengguna memilih menundanya.
-
-**Context:** Bagian hasil T6 di docs/designs/tahap-3-plan.md. Bila p95 gagal, ikuti urutan cadangan §1 di dokumen itu sebelum memperluas Tahap 4/5.
-
-**Effort:** S (human: ~10 menit)
-**Priority:** P1 sebelum Tahap 5
-**Depends on:** Tailscale PC tersambung
 
 ### VPS Windows + autostart saat boot (Tahap 6)
 
@@ -148,3 +124,31 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Depends on:** Tahap 5 selesai
 
 ## Completed
+
+### Uji HP Tahap 4: HTTPS Tailscale + Web Push (sebelum Tahap 5)
+
+**What:** Jalankan instruksi "Instruksi uji di HP" di docs/designs/tahap-4-plan.md (hasil T6): aktifkan HTTPS Certificates di Tailscale, `run-tailscale.ps1`, buka `https://<magicdns>` di Chrome Android, aktifkan notifikasi, "Kirim uji", alert dengan HP terkunci, ketuk bar replay, geser garis alert dengan jari.
+
+**Why:** Web Push dan `sw.js` belum pernah jalan nyata (browser bawaan menolak izin); geser garis alert dan klik bar replay belum pernah diuji dengan input nyata.
+
+**Context:** Hasil T6 Tahap 4. Bila gagal, catat di dokumen yang sama dan minta Opus menulis tugas perbaikan.
+
+**Effort:** S (human: ~20 menit)
+**Priority:** P1 sebelum Tahap 5
+**Depends on:** Tailscale PC tersambung
+
+**Selesai:** lulus di gerbang G1 Tahap 5, 2026-10-19 (docs/designs/tahap-5-plan.md, "Hasil gerbang G1").
+
+### Bench HP fisik Tahap 3 (sebelum Tahap 5)
+
+**What:** Jalankan `backend\run-tailscale.ps1`, buka `http://<magicdns>:8000/?bench=500` di Chrome Android, catat p95 (target ≤ 33 ms). Cek juga tekan lama 500 ms untuk memilih gambar dan tombol "Selesai" untuk alat bertitik bebas.
+
+**Why:** Masih BELUM DIUJI (tahap-3-plan.md:780, :805); sempat salah tercatat di Completed, dikoreksi di eng review Tahap 5 (S1). Gerbang G1 Tahap 5. Hanya bagian ini dari uji Tahap 3 yang belum diuji (T6, 2026-10-19). Emulasi mode HP di browser bawaan tidak bisa mengukur (frame 0). Pengguna memilih menundanya.
+
+**Context:** Bagian hasil T6 di docs/designs/tahap-3-plan.md. Bila p95 gagal, ikuti urutan cadangan §1 di dokumen itu sebelum memperluas Tahap 4/5.
+
+**Effort:** S (human: ~10 menit)
+**Priority:** P1 sebelum Tahap 5
+**Depends on:** Tailscale PC tersambung
+
+**Selesai:** lulus di gerbang G1 Tahap 5, 2026-10-19 (docs/designs/tahap-5-plan.md, "Hasil gerbang G1").

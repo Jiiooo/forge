@@ -79,6 +79,22 @@ frontend/src/
 - Volume profile: `copy_ticks_range` lambat untuk rentang besar dan dibatasi riwayat tick broker.
 - Cockpit mengirim banyak order: kesalahan peta simbol = order di instrumen salah. Mitigasi: hanya peta confirmed + G2 + akun demo.
 
+### Hasil gerbang G1 (uji HP fisik, 2026-10-19)
+HP Android (Chrome) lewat `https://pc.tailnet.ts.net`; server pengguna dijalankan di `127.0.0.1:8000` + `tailscale serve` HTTPS → 127.0.0.1 (lihat catatan T1). Bukti: screenshot pengguna + log server (permintaan dari 100.64.0.10).
+
+| Langkah | Hasil | Bukti |
+|---|---|---|
+| Bench `?bench=500` | **LULUS** | 500 objek (2 di layar), 308 frame, p50 11,3 ms, **p95 22,9 ms**, maks 44,9 ms (target ≤ 33 ms). Catatan: hanya 2 objek tergambar; kasus banyak gambar terlihat di HP belum terukur. |
+| Tekan lama / edit gambar | LULUS (dari log) | `PUT`/`DELETE /api/drawings/...` 200 dari HP; tombol "Selesai" alat bebas tidak dilaporkan terpisah |
+| ✂ + ketuk bar replay | **LULUS** | jawaban pengguna "YA"; `POST /api/replay-sessions` 200 |
+| Geser garis alert dengan jari | **LULUS** | jawaban pengguna "YA"; `PUT /api/alerts/{id}` 200 |
+| Aktifkan notifikasi + Kirim uji | **LULUS** setelah bantuan | `GET /sw.js`, `GET /api/push/key`, `POST /api/push/subscriptions` 200, `POST /api/push/test` 200; pengguna: "sudah bisa dan berfungsi". Temuan: ketukan pertama "tidak terjadi apa apa" tanpa permintaan apa pun ke server; tidak ada umpan balik → T2 tambah status "Menunggu izin…" + panduan. |
+| Alert saat Chrome tertutup + HP terkunci | **LULUS** | pengguna: notifikasi alert muncul di layar kunci; tidak ada `Push gagal` di log server |
+
+**G1: LULUS** (catatan: bench hanya 2 objek tergambar). Gelombang 5A boleh dimulai.
+
+Temuan HP lain: panel replay menutup ±separuh chart di 375 px (T2); DNS HP sempat NXDOMAIN untuk `.ts.net` sampai pengaturan DNS HP/Chrome diperbaiki (dokumentasikan di panduan HP).
+
 ---
 
 # Eng Review — Tahap 5 (/plan-eng-review, 2026-10-19)
@@ -306,6 +322,7 @@ Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC).
 - [ ] **T0 (P1, human: ~1 jam)** — pengguna — G1 uji HP (bench + Web Push) dan siapkan akun demo broker kedua untuk G2
 - [ ] **T1 (P1, human: ~3 jam / CC: ~20 menit)** — keamanan — `/cso` + HTTPS sesuai D5 (Secure cookie, origin, -AllowHttp)
   - Files: backend/tradedesk/{api,auth,config}.py, backend/run-tailscale.ps1, tes
+  - Temuan persiapan G1 (2026-10-19, terukur): `tailscale serve` → `http://<ip-tailscale>:8000` memberi **502** (permintaan tidak sampai ke uvicorn); → `http://127.0.0.1:8000` memberi 200 (probe + server nyata). Saat Serve belum aktif di tailnet, `run-tailscale.ps1` menunggu tanpa batas alih-alih jatuh ke http. Aturan firewall "TradeDesk (Tailscale)" yang disebut CLAUDE.md tidak ditemukan. Arah T1 (sesuai D5): server bind 127.0.0.1, serve HTTPS → 127.0.0.1, http jarak jauh hanya lewat -AllowHttp; serve diberi batas waktu.
 - [ ] **T2 (P1, human: ~1 hari / CC: ~40 menit)** — PWA — manifest, ikon, sw.js sesuai D6, layar offline, tab Alert kartu < 600 px
   - Files: frontend/public/*, frontend/src/alerts/AlertsTab.tsx, App.css, tes
 - [ ] **T3 (P1, human: ~4 jam / CC: ~20 menit)** — backup.py + rotasi log + restore CLI
