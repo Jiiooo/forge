@@ -75,6 +75,8 @@ export class ReplayController {
   get cursorTime(): number | null { return this.idx >= 0 ? this.bars[this.idx].timestamp : null }
   get atEnd(): boolean { return this.idx >= this.bars.length - 1 && this.endReached }
   get base(): Tf { return this.baseTf }
+  /** Bar TF dasar di kursor (untuk simulasi SL/TP). */
+  get baseBar(): RBar | null { return this.idx >= 0 ? { ...this.bars[this.idx] } : null }
   get ahead(): number { return this.bars.length - 1 - this.idx }
 
   // ---------- memulai / keluar ----------

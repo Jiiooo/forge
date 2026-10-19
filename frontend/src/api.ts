@@ -53,6 +53,18 @@ export interface AccountSnap {
 export interface SymbolSpec {
   name: string; digits: number; point: number; volume_min: number; volume_max: number; volume_step: number
   trade_stops_level: number; trade_contract_size: number; filling_mode: number; bid: number; ask: number
+  trade_tick_value?: number; trade_tick_size?: number; currency_profit?: string
+}
+
+// ---- Tahap 4: sesi replay trading simulasi ----
+export interface ReplaySessionBody {
+  id: string; account_id: string; symbol: string; tf: Tf; start_ms: number; end_ms: number
+  trades: Record<string, unknown>[]; result: number; win_rate: number | null; summary: Record<string, unknown>
+}
+export interface ReplaySessionRow {
+  id: string; account_id: string; symbol: string; tf: Tf; start_ms: number; end_ms: number; result: number
+  win_rate: number | null; summary: Record<string, number | null>; created_at: number; n_trades?: number
+  trades?: Record<string, any>[]
 }
 export interface TradeSettings { max_lot: number; deviation: number; one_click: boolean }
 export interface Deal {
@@ -156,6 +168,13 @@ export const api = {
     req<{ offset_known: boolean; deals: Deal[] }>('GET', `/history?account_id=${q(id)}&from=${from}&to=${to}`),
   tradeSettings: (id: string) => req<TradeSettings>('GET', `/trade-settings/${q(id)}`),
   putTradeSettings: (id: string, v: Partial<TradeSettings>) => req<TradeSettings>('PUT', `/trade-settings/${q(id)}`, v, true),
+  // ---- sesi replay (Tahap 4) ----
+  saveReplaySession: (s: ReplaySessionBody, keepalive = false) =>
+    req<ReplaySessionRow>('POST', '/replay-sessions', s, true, keepalive),
+  replaySessions: (id: string, limit = 50) => req<ReplaySessionRow[]>('GET', `/replay-sessions?account_id=${q(id)}&limit=${limit}`),
+  replaySession: (sid: string) => req<ReplaySessionRow>('GET', `/replay-sessions/${q(sid)}`),
+  deleteReplaySession: (id: string, sid: string) =>
+    req<{ deleted: boolean }>('DELETE', `/replay-sessions/${q(sid)}?account_id=${q(id)}`, undefined, true),
   // ---- gambar chart (Tahap 3) ----
   drawings: (id: string, symbol: string) =>
     req<{ symbol_key: string; offset_known: boolean; drawings: ServerDrawing[] }>('GET', `/drawings?account_id=${q(id)}&symbol=${q(symbol)}`),

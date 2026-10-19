@@ -11,7 +11,10 @@ function api(over: Partial<ReplayApi> = {}, state: Partial<ReplayApi['state']> =
     mode: 'play',
     state: { active: true, playing: false, speed: 1, baseTf: 'M15', cursorTime: Date.UTC(2026, 0, 5, 10, 15), atEnd: false,
              loading: false, message: '', version: 1, ...state },
-    source: undefined, startPick: vi.fn(), cancelPick: vi.fn(), pickBar: vi.fn(), jumpTo: vi.fn(), repick: vi.fn(),
+    source: undefined, notice: '', savedCount: 0, clearNotice: vi.fn(),
+    sim: { ready: true, spec: null, currency: 'USD', positions: [], floating: 0, hasOpen: false, message: '',
+           summary: { n: 0, result: 0, winRate: null, profitFactor: null, maxDrawdown: 0 } },
+    trade: vi.fn(() => null), closePos: vi.fn(), flat: vi.fn(), startPick: vi.fn(), cancelPick: vi.fn(), pickBar: vi.fn(), jumpTo: vi.fn(), repick: vi.fn(),
     exit: vi.fn(), toggle: vi.fn(), step: vi.fn(), togglePlay: vi.fn(), setSpeed: vi.fn(), ...over,
   }
 }

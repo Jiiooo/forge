@@ -26,6 +26,7 @@ interface Props {
   tab?: TradeTab
   accountsPanel: ReactNode
   drawingsPanel?: ReactNode                 // pohon objek gambar (Tahap 3)
+  replayJournal?: ReactNode                 // sesi replay tersimpan (Tahap 4), di bawah jurnal perintah
 }
 
 type Action =
@@ -34,7 +35,7 @@ type Action =
   | { kind: 'modify_pending'; ord: PendingOrder }
   | { kind: 'cancel_pending'; ord: PendingOrder }
 
-export function TradeTabs({ accountId, state, digits, display, canTrade, tab: forced, accountsPanel, drawingsPanel }: Props) {
+export function TradeTabs({ accountId, state, digits, display, canTrade, tab: forced, accountsPanel, drawingsPanel, replayJournal }: Props) {
   const [tab, setTab] = useState<TradeTab>('positions')
   const [action, setAction] = useState<Action | null>(null)
   const active = forced ?? tab
@@ -69,7 +70,7 @@ export function TradeTabs({ accountId, state, digits, display, canTrade, tab: fo
         {active === 'orders' && <OrdersTable list={state.orders} digits={digits} display={display}
                                              canTrade={canTrade} onAction={setAction} />}
         {active === 'history' && <HistoryTable accountId={accountId} digits={digits} display={display} />}
-        {active === 'journal' && <Journal commands={state.commands} display={display} />}
+        {active === 'journal' && <><Journal commands={state.commands} display={display} />{replayJournal}</>}
         {active === 'drawings' && drawingsPanel}
         {active === 'accounts' && accountsPanel}
       </div>

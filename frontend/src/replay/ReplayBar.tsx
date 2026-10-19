@@ -1,7 +1,8 @@
 // Bar replay (Tahap 4 T3): mode pilih bar awal dan mode putar. Slot kontrol trading replay disisakan untuk T4.
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { SPEEDS } from './controller'
-import type { ReplayApi } from './useReplay'
+import { DEFAULT_LOT } from './sim'
+import { fmtMoney, type ReplayApi } from './useReplay'
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
@@ -15,6 +16,10 @@ const fmtTime = (ms: number) =>
 
 export function ReplayBar({ replay: r }: { replay: ReplayApi }) {
   const { mode, state: s } = r
+  const [lot, setLot] = useState(String(DEFAULT_LOT))
+  const [sl, setSl] = useState('')
+  const [tp, setTp] = useState('')
+  const [err, setErr] = useState('')
 
   useEffect(() => {
     if (mode === 'off') return
@@ -44,6 +49,13 @@ export function ReplayBar({ replay: r }: { replay: ReplayApi }) {
     )
   }
   const cur = s.cursorTime
+  const num = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', '.')))
+  const place = (side: 'buy' | 'sell') => {
+    const slV = num(sl), tpV = num(tp)
+    setErr(r.trade(side, Number(lot.replace(',', '.')), slV, tpV) ?? '')
+  }
+  const sm = r.sim.summary
+  const cur$ = r.sim.currency
   return (
     <div className="rbar" role="toolbar" aria-label="Bar replay">
       <span className="rb-tag">REPLAY</span>
@@ -61,7 +73,25 @@ export function ReplayBar({ replay: r }: { replay: ReplayApi }) {
       <span className="rb-time" aria-live="off">{s.loading ? 'Memuat…' : cur ? fmtTime(cur) : '—'}</span>
       {s.atEnd && <span className="rb-hint">Bar terakhir — tekan ⏩ untuk realtime</span>}
       {s.message && <span className="rb-hint" role="status">{s.message}</span>}
-      <span className="rb-slot" data-slot="trading" />
+      <span className="rb-slot" data-slot="trading">
+        <input className="rb-num" aria-label="Lot replay" title="Lot replay" inputMode="decimal" value={lot} onChange={(e) => setLot(e.target.value)} />
+        <input className="rb-num" aria-label="SL replay" placeholder="SL" title="SL (opsional)" inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} />
+        <input className="rb-num" aria-label="TP replay" placeholder="TP" title="TP (opsional)" inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} />
+        <button className="rb-sell" disabled={!r.sim.ready || s.loading} onClick={() => place('sell')}>SELL</button>
+        <button className="rb-buy" disabled={!r.sim.ready || s.loading} onClick={() => place('buy')}>BUY</button>
+        <button disabled={!r.sim.hasOpen} title="Tutup semua posisi replay" onClick={r.flat}>Flat</button>
+        <span className="rb-pl" aria-label="Ringkasan replay">
+          Terbuka <b className={r.sim.floating >= 0 ? 'up' : 'down'}>{fmtMoney(r.sim.floating)}</b> · Hasil <b className={sm.result >= 0 ? 'up' : 'down'}>{fmtMoney(sm.result)}</b> {cur$}
+          {' '}· {sm.n} trx{sm.winRate !== null && <>, WR {Math.round(sm.winRate)}%</>}
+        </span>
+        {r.sim.positions.map((p) => (
+          <span key={p.id} className="rb-pos">
+            <span className={`side-b ${p.side}`}>{p.side.toUpperCase()}</span> {p.lot} <b className={p.pl >= 0 ? 'up' : 'down'}>{fmtMoney(p.pl)}</b>
+            <button aria-label={`Tutup posisi ${p.side} ${p.lot}`} title="Tutup posisi ini" onClick={() => r.closePos(p.id)}>✕</button>
+          </span>
+        ))}
+        {(err || r.sim.message) && <span className="rb-hint" role="alert">{err || r.sim.message}</span>}
+      </span>
       <span className="vs" />
       <button aria-label="Kembali ke realtime" title="Kembali ke realtime" onClick={r.exit}>⏩</button>
       <button aria-label="Keluar replay" title="Keluar replay" onClick={r.exit}>✕</button>

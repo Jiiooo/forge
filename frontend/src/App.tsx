@@ -23,7 +23,9 @@ import { POSITION_TOOLS } from './drawing/positionDraft'
 import { useDrawings } from './drawing/useDrawings'
 import { DEFAULT_DRAWING, type DrawingPrefs } from './store'
 import { useTrading } from './trading/useTrading'
+import { JournalTab } from './replay/JournalTab'
 import { ReplayBar } from './replay/ReplayBar'
+import { ReplayLines } from './replay/ReplayLines'
 import { useReplay } from './replay/useReplay'
 import './App.css'
 
@@ -145,6 +147,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
                      replay={replay.source} onPickBar={replay.mode === 'pick' ? replay.pickBar : undefined}>
             <ReplayBar replay={replay} />
+            <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
+            {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} ✕</div>}
             {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
             <FloatingProps drawings={drawings}>
               {drawings.selected && POSITION_TOOLS.has(drawings.selected.tool) && (
@@ -167,7 +171,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
           <TradeTabs accountId={accountId} state={trading} digits={digits} display={display}
                      canTrade={ready && tradeMode === 'demo'} tab={view === 'accounts' ? 'accounts' : undefined}
                      accountsPanel={statusPanel}
-                     drawingsPanel={<ObjectTree drawings={drawings} digits={digits(per.symbol)} />} />
+                     drawingsPanel={<ObjectTree drawings={drawings} digits={digits(per.symbol)} />}
+                     replayJournal={<JournalTab accountId={accountId} refreshKey={replay.savedCount} display={display} />} />
         </main>
         <div className="side">
           <Watchlist accountId={accountId} symbols={watch} display={display} digits={digits}

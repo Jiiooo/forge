@@ -1,6 +1,6 @@
 # Tugas: Tahap 4 T4 — Batch 4b: replay trading simulasi + sesi tersimpan
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -41,5 +41,18 @@ BUY/SELL/Flat dengan SL/TP opsional di bar replay, P/L dan ringkasan sesi, **tid
 - Rencana tidak cocok dengan kode yang ada, atau butuh keputusan pengguna
 
 ## Laporan (diisi pelaksana)
+Selesai. `npm test` 183 lulus (27 baru), `npx tsc -b` bersih, `npm run build` OK, pytest 302 lulus (19 baru).
+
+Dibuat: `replay/sim.ts` (+ tes), `ReplayLines.tsx` (overlay garis posisi sendiri `tdReplayLine`, bukan jalur garis order nyata), `JournalTab.tsx`, `safety.test.ts` (membaca semua sumber `replay/*` lewat `import.meta.glob`, gagal bila ada sendCommand/createCommand/newClientId/`/commands`/impor `../trading/`), `useReplay.test.tsx` (hook + ReplayBar + JournalTab), `backend/tradedesk/replay_store.py` + route di `api.py` + `tests/test_replay_sessions.py`. `ReplayBar` mengisi slot trading T3 (lot, SL, TP, SELL, BUY, Flat, ringkasan, chip posisi dengan tombol tutup). `api.ts`: fungsi replay-sessions dan field `trade_tick_value/size`. `trading/TradeTabs.tsx`: hanya prop `replayJournal` yang dirender di bawah Jurnal perintah.
+
+Perilaku yang perlu diperhatikan reviewer:
+- Posisi di-Flat otomatis (bukan hanya mundur diblokir) sebelum lompat tanggal, pindah titik awal, dan ganti ke TF lebih kecil, supaya posisi tidak tertinggal di waktu yang salah; pesannya tampil di bar. Mundur 1 bar diblokir selama ada posisi (sesuai tugas).
+- SL/TP SELL dibandingkan langsung dengan high/low (tanpa menambah spread), sesuai rencana. Gap diisi di open bar; SL dan TP di bar yang sama -> SL + `ambiguous`.
+- Sesi = satu uuid sejak replay dimulai sampai keluar; memilih ulang titik awal melanjutkan sesi yang sama (trade menumpuk). Disimpan saat keluar / ⏩ / ganti simbol atau akun / unmount; `pagehide` mengirim keepalive (posisi terbuka di-Flat dulu). Tanpa trade tertutup tidak ada POST.
+- Garis di chart memakai label "REPLAY BUY 0.1 @ harga +P/L USD"; tombol tutup ada di chip posisi di ReplayBar, bukan di garis chart.
+- `profit_factor` null bila tanpa kerugian (JSON tidak bisa Infinity). `win_rate` disimpan 0-100.
+- Mata uang diambil dari `/account-snapshot`; bila gagal kosong.
+
+Uji browser PC (server uji port 8011, DB + password uji di scratchpad), akun demo exness-demo-1, BTCUSD M5: mulai dari tanggal, BUY 0,1 lot (garis REPLAY BUY muncul, P/L berubah per bar), SELL dengan SL 81560 (kena SL @81560, -1,68, pesan tampil), Flat, ⏩ keluar -> toast "Sesi replay selesai: 2 transaksi, hasil -1.20 USD (dicatat di Jurnal)". Setelah reload, sesi muncul di Jurnal. `GET /api/commands` tetap `[]`, `/api/positions` dan `/api/orders` kosong, log server tidak punya `POST /api/commands` (hanya satu `POST /api/replay-sessions`). Uji HP 375 px tidak diulang untuk bar trading (hanya CSS responsif ditambah); klik-tutup via ✕ chip diuji di Vitest, bukan di browser.
 
 ## Review (diisi perancang)

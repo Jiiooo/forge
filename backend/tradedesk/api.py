@@ -26,6 +26,7 @@ from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
 from .metrics import MetricsLogger
 from .orders import KINDS, CommandStore, ConflictError, ValidationError, canonical_request, validate
+from .replay_store import ReplayConflict, ReplayError, ReplayStore, validate as validate_replay
 from .push import PushError, PushStore, Pusher, validate_subscription
 from .protocol import AccountSpec, TIMEFRAMES
 from .registry import Registry, load_accounts_file
@@ -162,12 +163,13 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         drawings = DrawingStore(settings.db_path)
         alert_store = AlertStore(settings.db_path)
         push_store = PushStore(settings.db_path)
+        replay_store = ReplayStore(settings.db_path)
         pusher = Pusher(push_store, settings.vapid_file or settings.db_path.with_name("vapid.pem"),
                         subject=settings.vapid_subject)
         sup = Supervisor(specs, on_event=on_sup_event, on_offset=registry.save_offset,
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path))
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
-                  store=store, drawings=drawings, alert_store=alert_store, push_store=push_store, pusher=pusher)
+                  store=store, drawings=drawings, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
         alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
                               notify=notify or pusher.notify)
         st["alerts"] = app.state.alerts = alerts
@@ -183,6 +185,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             drawings.close()
             pusher.close()
             push_store.close()
+            replay_store.close()
             alert_store.close()
             registry.close()
 
@@ -670,6 +673,35 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if row is not None:
             alerts_changed(account_id)
         return {"deleted": row is not None}
+
+    # ---------- sesi replay trading simulasi (Tahap 4) ----------
+    @api.post("/replay-sessions", dependencies=[Depends(require_csrf)])
+    def save_replay_session(body: dict = Body(...)) -> dict:
+        acc_id = str(body.get("account_id", ""))
+        account(acc_id)
+        try:
+            return st["replay_store"].upsert(acc_id, validate_replay(body))
+        except ReplayError as e:
+            raise HTTPException(422, str(e))
+        except ReplayConflict as e:
+            raise HTTPException(409, str(e))
+
+    @api.get("/replay-sessions")
+    def list_replay_sessions(account_id: str, limit: int = Query(50, ge=1, le=200)) -> list[dict]:
+        account(account_id)
+        return st["replay_store"].list(account_id, limit)
+
+    @api.get("/replay-sessions/{session_id}")
+    def get_replay_session(session_id: str) -> dict:
+        row = st["replay_store"].get(session_id)
+        if row is None:
+            raise HTTPException(404, "Sesi tidak ditemukan")
+        return row
+
+    @api.delete("/replay-sessions/{session_id}", dependencies=[Depends(require_csrf)])
+    def delete_replay_session(session_id: str, account_id: str) -> dict:
+        account(account_id)
+        return {"deleted": st["replay_store"].delete(session_id, account_id)}
 
     # ---------- Web Push (Tahap 4) ----------
     @api.get("/push/key")
