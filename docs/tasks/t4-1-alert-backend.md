@@ -1,6 +1,6 @@
 # Tugas: Tahap 4 T1 — alert di backend
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -37,5 +37,20 @@ Alert harga dicek di server dari tick worker dan tetap jalan saat browser tertut
 - Jangan menjalankan server terhadap database pengguna; uji nyata bukan bagian tugas ini
 
 ## Laporan (diisi pelaksana)
+Selesai. Backend 263 tes lulus, frontend 134 tes lulus (tidak ada perubahan frontend). Semua Langkah 1-8 punya tes.
+
+Yang dibuat:
+- worker.py: `tick_only` (S1) + 2 tes regresi di test_worker.
+- alerts.py baru: `AlertStore` (tabel persis §3, CAS `fire`, batas 200 aktif, pesan <= 200) dan `AlertChecker` (on_tick, cache per (akun, simbol), `sync_subscriptions`, D3 lewat `on_health` + `check_monitoring`, `notify` bisa disuntik dan exception-nya ditangkap).
+- api.py: `create_app(..., notify=...)`; checker ada di `app.state.alerts`; tick/health dari `on_sup_event` diteruskan ke checker; `_quote_loop` memanggil `check_monitoring()` tiap 250 ms; route GET/POST/PUT/DELETE `/api/alerts`; `alert_fired` (latest-wins per id) dan `alerts_changed` (per akun) masuk `TRADE_EVENTS`.
+
+Keputusan kecil yang perlu dilihat reviewer:
+- GET `/api/alerts` mengembalikan `{alerts: [...], monitored: bool}`; POST/PUT mengembalikan `{alert, created?}`. Event `alerts_changed` membawa `monitored` juga.
+- PUT yang hanya mengubah pesan **tidak** menghitung ulang ref_side (dan tidak butuh tick); ref_side dihitung ulang bila price/cond/reactivate berubah. Menyimpang tipis dari "selalu dihitung ulang" agar edit pesan tidak menelan lintasan yang belum terdeteksi.
+- DELETE menghapus baris sungguhan (status 'cancelled' belum dipakai).
+- Bid == level saat membuat alert -> ref_side +1.
+- POST tanpa tick -> 503 saja; server tidak otomatis berlangganan simbol itu (bergantung pada chart browser yang sudah berlangganan quote). Bila ingin otomatis, itu tambahan kecil.
+- `check_monitoring` mulai menghitung 60 dtk dari saat pertama akun ber-alert terlihat tidak HEALTHY (termasuk saat server baru start, state awal STARTING).
+- Satu pemeriksa saja di proses utama; kunci RLock karena route sync jalan di threadpool.
 
 ## Review (diisi perancang)

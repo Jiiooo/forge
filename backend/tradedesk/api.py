@@ -19,6 +19,8 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, ID_RE as ALERT_ID_RE,
+                     ref_side_for, validate_cond, validate_message, validate_price)
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
@@ -37,7 +39,7 @@ MAX_WATCHLIST = 50
 MAX_UI_SETTINGS_BYTES = 20_000
 DEFAULT_WATCHLIST = ("XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD")
 CANONICAL_RE = re.compile(r"^[A-Z0-9._-]{1,20}$")
-TRADE_EVENTS = ("account", "positions", "orders", "command", "drawings_changed")
+TRADE_EVENTS = ("account", "positions", "orders", "command", "drawings_changed", "alert_fired", "alerts_changed")
 TRADE_FLUSH_EVERY = 2            # flush event trading tiap 2 × 250 ms (≤ 2/dtk per kunci)
 SYMBOL_INFO_CACHE_S = 60
 MAX_HISTORY_MS = 90 * 86_400_000
@@ -84,6 +86,8 @@ class Client:
                 key = evt["command"]["client_id"]
             elif t == "drawings_changed":
                 key = f'{evt["account_id"]}|{evt["symbol_key"]}'  # D6: per akun + simbol
+            elif t == "alert_fired":
+                key = evt["id"]                                   # T4-1: tiap alert terpicu tidak boleh saling menimpa
             else:
                 key = evt["account_id"]
             self.pending_trade[(t, key)] = evt
@@ -119,7 +123,8 @@ class Hub:
 
 
 def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], Any] | None = None,
-               now: Callable[[], float] = time.time) -> FastAPI:
+               now: Callable[[], float] = time.time,
+               notify: Callable[[str, dict], Any] = lambda kind, payload: None) -> FastAPI:
     settings = settings or Settings()
     hub = Hub()
     st: dict[str, Any] = {}
@@ -136,6 +141,12 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             evt = {"type": "command", "account_id": row["account_id"], "command": row}
         elif t in ("account", "positions", "orders"):
             snapshots[(t, evt["account_id"])] = evt
+        alerts = st.get("alerts")
+        if alerts is not None:
+            if t == "tick":
+                alerts.on_tick(evt["account_id"], evt["symbol"], evt["bid"])
+            elif t == "health":
+                alerts.on_health(evt)
         hub.broadcast(evt)
 
     @asynccontextmanager
@@ -148,10 +159,14 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         metrics = MetricsLogger(settings.metrics_dir, {s.id: s.terminal_path for s in specs})
         store = CommandStore(settings.db_path)
         drawings = DrawingStore(settings.db_path)
+        alert_store = AlertStore(settings.db_path)
         sup = Supervisor(specs, on_event=on_sup_event, on_offset=registry.save_offset,
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path))
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
-                  store=store, drawings=drawings)
+                  store=store, drawings=drawings, alert_store=alert_store)
+        alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
+                              notify=notify)
+        st["alerts"] = app.state.alerts = alerts
         sup.start()
         quote_task = asyncio.create_task(_quote_loop())
         try:
@@ -162,6 +177,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             metrics.flush()
             store.close()
             drawings.close()
+            alert_store.close()
             registry.close()
 
     async def _quote_loop() -> None:
@@ -170,6 +186,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             await asyncio.sleep(QUOTE_INTERVAL_S)
             n += 1
             now_ms = int(time.time() * 1000)
+            st["alerts"].check_monitoring()
             for c in list(hub.clients):
                 c.flush_quotes(now_ms)
                 if n % TRADE_FLUSH_EVERY == 0:
@@ -569,6 +586,84 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         n = st["drawings"].delete_all(acc_id, key)
         on_sup_event({"type": "drawings_changed", "account_id": acc_id, "symbol_key": key})
         return {"deleted": n}
+
+    # ---------- alert harga (Tahap 4) ----------
+    def alerts_changed(account_id: str) -> None:
+        st["alerts"].reload()
+        on_sup_event(st["alerts"].changed_event(account_id))
+
+    def last_bid(account_id: str, symbol: str) -> float:
+        bid = st["alerts"].last_bid.get((account_id, symbol))
+        if bid is None:
+            raise HTTPException(503, "Menunggu harga", headers={"Retry-After": "2"})
+        return bid
+
+    @api.get("/alerts")
+    def list_alerts(account_id: str) -> dict:
+        account(account_id)
+        return {"alerts": st["alert_store"].list(account_id), "monitored": st["alerts"].monitored(account_id)}
+
+    @api.post("/alerts", dependencies=[Depends(require_csrf)])
+    def create_alert(body: dict = Body(...)) -> dict:
+        acc_id, aid, symbol = str(body.get("account_id", "")), body.get("id"), body.get("symbol")
+        account(acc_id)
+        if not isinstance(aid, str) or not ALERT_ID_RE.match(aid):
+            raise HTTPException(422, "id alert tidak valid")
+        if not isinstance(symbol, str) or not 0 < len(symbol) <= 32:
+            raise HTTPException(422, "symbol wajib diisi")
+        try:
+            cond, price = validate_cond(body.get("cond")), validate_price(body.get("price"))
+            message = validate_message(body.get("message", ""))
+            existing = st["alert_store"].get(aid)
+            ref = ref_side_for(last_bid(acc_id, symbol), price) if existing is None else 1
+            row, created = st["alert_store"].create(aid, acc_id, symbol, cond, price, ref, message)
+        except AlertError as e:
+            raise HTTPException(422, str(e))
+        except AlertConflict as e:
+            raise HTTPException(409, str(e))
+        if created:
+            alerts_changed(acc_id)
+        return {"alert": row, "created": created}
+
+    @api.put("/alerts/{alert_id}", dependencies=[Depends(require_csrf)])
+    def put_alert(alert_id: str, body: dict = Body(...)) -> dict:
+        version = body.get("version")
+        if not isinstance(version, int) or isinstance(version, bool):
+            raise HTTPException(422, "version harus bilangan bulat")
+        reactivate = body.get("reactivate", False)
+        if not isinstance(reactivate, bool):
+            raise HTTPException(422, "reactivate harus true/false")
+        row = st["alert_store"].get(alert_id)
+        if row is None:
+            raise HTTPException(404, "Alert tidak ditemukan")
+        try:
+            changes: dict = {}
+            if "price" in body:
+                changes["price"] = validate_price(body["price"])
+            if "cond" in body:
+                changes["cond"] = validate_cond(body["cond"])
+            if "message" in body:
+                changes["message"] = validate_message(body["message"])
+            ref = None
+            if "price" in changes or "cond" in changes or reactivate:   # hanya ubah pesan: ref_side tetap
+                ref = ref_side_for(last_bid(row["account_id"], row["symbol"]), changes.get("price", row["price"]))
+            new = st["alert_store"].update(alert_id, version, changes, ref, reactivate)
+        except AlertError as e:
+            raise HTTPException(422, str(e))
+        except AlertConflict as e:
+            raise HTTPException(409, str(e))
+        except AlertNotFound as e:
+            raise HTTPException(404, str(e))
+        alerts_changed(row["account_id"])
+        return {"alert": new}
+
+    @api.delete("/alerts/{alert_id}", dependencies=[Depends(require_csrf)])
+    def delete_alert(alert_id: str, account_id: str) -> dict:
+        account(account_id)
+        row = st["alert_store"].delete(alert_id, account_id)
+        if row is not None:
+            alerts_changed(account_id)
+        return {"deleted": row is not None}
 
     app.include_router(public)
     app.include_router(api)

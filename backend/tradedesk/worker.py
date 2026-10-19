@@ -48,6 +48,7 @@ class WorkerCore:
         self.offset_known = spec.offset_s is not None
         self.last_offset_check = 0.0
         self.tick_symbols: set[str] = set()
+        self.tick_only: set[str] = set()
         self.bar_subs: set[tuple[str, str]] = set()
         self.last_tick_msc: dict[str, int] = {}
         self.last_bar: dict[tuple[str, str], tuple] = {}
@@ -133,11 +134,15 @@ class WorkerCore:
             self.tick_symbols.add(cmd.symbol)
             if cmd.tf:
                 self.bar_subs.add((cmd.symbol, cmd.tf))
+            else:
+                self.tick_only.add(cmd.symbol)   # S1: langganan tick-saja (mis. alert milik server)
         elif isinstance(cmd, Unsubscribe):
             if cmd.tf:
                 self.bar_subs.discard((cmd.symbol, cmd.tf))
                 self.last_bar.pop((cmd.symbol, cmd.tf), None)
-            if not any(s == cmd.symbol for s, _ in self.bar_subs):
+            else:
+                self.tick_only.discard(cmd.symbol)
+            if cmd.symbol not in self.tick_only and not any(s == cmd.symbol for s, _ in self.bar_subs):
                 self.tick_symbols.discard(cmd.symbol)
         elif isinstance(cmd, GetSymbols):
             self.emit(self.symbols(cmd))

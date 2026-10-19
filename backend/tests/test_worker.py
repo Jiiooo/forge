@@ -1,6 +1,6 @@
 from fake_mt5 import FakeMT5
 
-from tradedesk.protocol import AccountSpec, Bar, GetCandles, GetSymbols, Reply, State, Subscribe, Tick
+from tradedesk.protocol import AccountSpec, Bar, GetCandles, GetSymbols, Reply, State, Subscribe, Tick, Unsubscribe
 from tradedesk.worker import WorkerCore
 
 SPEC = AccountSpec(id="ex1", broker="Exness", login=1001, server="Demo-Server", terminal_path=r"D:\MT5\ex1\terminal64.exe")
@@ -138,3 +138,23 @@ def test_heartbeat_carries_state_and_samples():
     assert hb.state == State.HEALTHY and hb.connected
     assert hb.poll_samples_ms and abs(hb.poll_samples_ms[0] - 200) < 1
     assert core.heartbeat().poll_samples_ms == ()
+
+
+# ---------- Tahap 4 T1 (S1): langganan tick-saja milik server ----------
+def test_tick_only_survives_bar_unsubscribe():
+    core, _, _, _ = make()
+    core.start()
+    core.handle(Subscribe("XAUUSD", "M1"))
+    core.handle(Subscribe("XAUUSD"))            # alert milik server: tick-saja
+    core.handle(Unsubscribe("XAUUSD", "M1"))    # chart ditutup
+    assert "XAUUSD" in core.tick_symbols and not core.bar_subs
+    core.handle(Unsubscribe("XAUUSD"))          # alert terakhir hilang
+    assert "XAUUSD" not in core.tick_symbols
+
+
+def test_bar_unsubscribe_without_tick_only_releases_symbol():
+    core, _, _, _ = make()
+    core.start()
+    core.handle(Subscribe("XAUUSD", "M1"))
+    core.handle(Unsubscribe("XAUUSD", "M1"))
+    assert "XAUUSD" not in core.tick_symbols

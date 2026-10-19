@@ -112,3 +112,20 @@ def test_no_resync_without_overflow():
     c.flush_trade()
     c.flush_quotes(now_ms=0)
     assert [e["type"] for e in drain(c)] == ["command"]
+
+
+def test_alert_fired_latest_wins_per_id_and_alerts_changed_per_account():
+    c = Client(DummyWS(), "tok")
+    fired = lambda i, price: {"type": "alert_fired", "id": i, "account_id": "ex1", "symbol": "XAUUSD", "price": price,
+                              "message": "", "fired_at": 1}
+    c.on_event(fired("alert001", 1.0))
+    c.on_event(fired("alert001", 2.0))
+    c.on_event(fired("alert002", 3.0))          # alert lain tidak boleh tergeser
+    c.on_event({"type": "alerts_changed", "account_id": "ex1", "monitored": True})
+    c.on_event({"type": "alerts_changed", "account_id": "ex1", "monitored": False})
+    c.on_event({"type": "alerts_changed", "account_id": "ic1", "monitored": True})
+    c.flush_trade()
+    out = drain(c)
+    assert sorted((e["id"], e["price"]) for e in out if e["type"] == "alert_fired") == [("alert001", 2.0), ("alert002", 3.0)]
+    ch = {e["account_id"]: e["monitored"] for e in out if e["type"] == "alerts_changed"}
+    assert ch == {"ex1": False, "ic1": True}
