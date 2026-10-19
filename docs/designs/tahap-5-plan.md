@@ -1,6 +1,6 @@
 # Rencana Tahap 5 — HP (PWA), keamanan, backup, chart lanjutan, risk cockpit
 
-Status: REVIEWED (/plan-eng-review 2026-10-19, laporan di akhir file); menunggu persetujuan pengguna sebelum implementasi
+Status: APPROVED oleh pengguna (2026-10-19); implementasi dimulai setelah gerbang G1 (5A) dan G2 (5C)
 Dasar:
 - docs/designs/tradedesk-foundation.md: tabel tahapan baris 5 ("PWA, pindah VPS, backup, risk cockpit (perbandingan risiko per akun; kirim order ke banyak akun hanya untuk demo sampai teruji, konfirmasi per akun)"), "Versi terkuat" risk cockpit (baris 37);
 - mockup `mockup/index.html` fase 5 (5a PWA, 5b login + listen hanya LAN/Tailscale, 5c audit `/cso`, 5d VPS, 5e backup + rotasi log, 5f multi-akun);

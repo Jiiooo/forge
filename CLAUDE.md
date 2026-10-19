@@ -22,8 +22,8 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 | 2 | Trading manual | Panel order + pemilih akun, siklus hidup order + rekonsiliasi, geser-untuk-ubah dengan konfirmasi, blokir akun real di server |
 | 3 | Alat gambar | Spike KLineChart (Pitchfork, Fib berlabel, Long/Short), lalu batch alat |
 | 4 | Replay & alert | Replay + replay trading simulasi, alert di backend + notifikasi |
-| 5 | HP, keamanan, VPS, multi-akun lanjutan | PWA, VPS, backup, risk cockpit |
-| 6 | EA & bot (ditunda) | Setelah tahap 0–5 stabil |
+| 5 | HP, keamanan, multi-akun lanjutan | PWA, backup, chart lanjutan, risk cockpit (rencana: docs/designs/tahap-5-plan.md) |
+| 6 | VPS, EA & bot | VPS + autostart (D2 Tahap 5), lalu EA & bot setelah tahap 0–5 stabil |
 
 ## Arsitektur (Tahap 1a)
 ```

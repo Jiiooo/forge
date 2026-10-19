@@ -134,7 +134,7 @@ Tabel ini **menggantikan** penomoran di halaman Rencana mockup dan di CLAUDE.md;
 | 2 | Trading manual | Panel order dengan pemilih akun, siklus hidup order + rekonsiliasi, geser-untuk-ubah dengan konfirmasi, blokir akun real di server |
 | 3 | Alat gambar | Spike KLineChart dulu, lalu batch alat sesuai Rencana |
 | 4 | Replay & alert | Replay + replay trading simulasi, alert di backend + notifikasi |
-| 5 | HP, keamanan, VPS, multi-akun lanjutan | PWA, pindah VPS, backup, risk cockpit (perbandingan risiko per akun; kirim order ke banyak akun hanya untuk demo sampai teruji, konfirmasi per akun) |
+| 5 | HP, keamanan, VPS, multi-akun lanjutan | PWA, backup, risk cockpit (VPS dipindah ke Tahap 6, keputusan D2 2026-10-19) (perbandingan risiko per akun; kirim order ke banyak akun hanya untuk demo sampai teruji, konfirmasi per akun) |
 | 6 | EA & bot (ditunda) | Dikerjakan setelah tahap 0–5 stabil |
 
 ### Uji beban Tahap 1a
