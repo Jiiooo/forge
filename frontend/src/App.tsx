@@ -23,6 +23,12 @@ import { POSITION_TOOLS } from './drawing/positionDraft'
 import { useDrawings } from './drawing/useDrawings'
 import { DEFAULT_DRAWING, type DrawingPrefs } from './store'
 import { useTrading } from './trading/useTrading'
+import { AlertDialog } from './alerts/AlertDialog'
+import { AlertLines } from './alerts/AlertChartLines'
+import { AlertsTab, NotifyPanel } from './alerts/AlertsTab'
+import { useAlerts } from './alerts/useAlerts'
+import type { AlertLine } from './alerts/alertLines'
+import { ApiError } from './api'
 import { JournalTab } from './replay/JournalTab'
 import { ReplayBar } from './replay/ReplayBar'
 import { ReplayLines } from './replay/ReplayLines'
@@ -42,7 +48,7 @@ export default function App() {
   return <Main onLogout={() => { live.stop(); setAuth('out') }} />
 }
 
-type Dialog = 'symbol' | 'indicators' | 'symbolmap' | null
+type Dialog = 'symbol' | 'indicators' | 'symbolmap' | 'alert' | null
 
 function Main({ onLogout }: { onLogout: () => void }) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
@@ -99,6 +105,16 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const dprefs: DrawingPrefs = prefs?.drawing ?? DEFAULT_DRAWING
   const replay = useReplay(accountId, perNow.symbol, perNow.tf)
   const replaying = replay.mode !== 'off'
+  const alerts = useAlerts(accountId, display, digits)
+  useEffect(() => {   // Alt+A = tambah alert (bebas dari shortcut alat gambar)
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'a') { e.preventDefault(); setDialog('alert') }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const drawings = useDrawings(chart, accountId, perNow.symbol, perNow.tf, digits(perNow.symbol),
                                health[accountId]?.offset_known ?? false, {
     cursor, magnet: dprefs.magnet, stay: dprefs.stay, lockAll, hidden: hidden.drawings,
@@ -120,6 +136,16 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const changeWatch = (list: string[]) => { setWatch(list); api.putWatchlist(accountId, list).catch((e: Error) => setError(e.message)) }
   const account = accounts.find((a) => a.id === accountId)!
   const tradeMode = health[accountId]?.trade_mode ?? null
+  const moveAlert = async (line: AlertLine, price: number): Promise<string | null> => {
+    try {
+      await api.alerts.update(line.id, { version: line.version, price })
+      alerts.reload()
+      return null
+    } catch (e) {
+      alerts.reload()
+      return e instanceof ApiError && e.status === 409 ? 'Alert sudah diubah di perangkat lain — dimuat ulang' : (e as Error).message
+    }
+  }
   const statusPanel = <StatusPanel accounts={accounts} health={health} onRetry={(id) => api.retry(id).catch(() => {})} />
 
   return (
@@ -130,7 +156,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
         symbolLabel={display(per.symbol)} onOpenSymbol={() => setDialog('symbol')}
         tf={per.tf} onTf={(tf) => setPer({ tf })}
         chartType={prefs.chartType} onChartType={(chartType) => updatePrefs((p) => ({ ...p, chartType }))}
-        replayOn={replaying} onReplay={replay.toggle}
+        replayOn={replaying} onReplay={replay.toggle} onAlert={() => setDialog('alert')}
         onOpenIndicators={() => setDialog('indicators')} onOpenSymbolMap={() => setDialog('symbolmap')}
         onLogout={() => api.logout().finally(onLogout)}
       />
@@ -147,6 +173,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
                      replay={replay.source} onPickBar={replay.mode === 'pick' ? replay.pickBar : undefined}>
             <ReplayBar replay={replay} />
+            <AlertLines chart={chart} alerts={alerts.alerts} symbol={per.symbol} monitored={alerts.monitored}
+                        digits={digits(per.symbol)} hidden={replaying} onMove={moveAlert} />
             <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
             {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} ✕</div>}
             {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
@@ -172,6 +200,9 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      canTrade={ready && tradeMode === 'demo'} tab={view === 'accounts' ? 'accounts' : undefined}
                      accountsPanel={statusPanel}
                      drawingsPanel={<ObjectTree drawings={drawings} digits={digits(per.symbol)} />}
+                     alertsPanel={<AlertsTab alerts={alerts.alerts} monitored={alerts.monitored} accountId={accountId} display={display}
+                                             digits={digits} reload={alerts.reload} notifyPanel={<NotifyPanel />} />}
+                     alertCount={alerts.alerts.filter((a) => a.status === 'active').length}
                      replayJournal={<JournalTab accountId={accountId} refreshKey={replay.savedCount} display={display} />} />
         </main>
         <div className="side">
@@ -184,6 +215,11 @@ function Main({ onLogout }: { onLogout: () => void }) {
         </div>
       </div>
       <MobileNav view={view} onView={setView} />
+      {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} ✕</div>}
+      {dialog === 'alert' && (
+        <AlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} digits={digits(per.symbol)}
+                     onClose={() => setDialog(null)} onCreated={alerts.reload} />
+      )}
       {dialog === 'symbol' && <SymbolSearch rows={rows} onPick={(symbol) => setPer({ symbol })} onClose={() => setDialog(null)} />}
       {dialog === 'indicators' && (
         <IndicatorDialog value={prefs.indicators} onChange={(indicators) => updatePrefs((p) => ({ ...p, indicators }))}

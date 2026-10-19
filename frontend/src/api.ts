@@ -56,6 +56,17 @@ export interface SymbolSpec {
   trade_tick_value?: number; trade_tick_size?: number; currency_profit?: string
 }
 
+// ---- Tahap 4: alert harga + Web Push ----
+export type AlertCond = 'cross' | 'up' | 'down'
+export interface AlertRow {
+  id: string; account_id: string; symbol: string; cond: AlertCond; price: number; ref_side: number; message: string
+  status: 'active' | 'fired' | 'cancelled'; version: number; created_at: number; updated_at: number
+  fired_at: number | null; fired_price: number | null
+}
+export interface AlertFired { id: string; account_id: string; symbol: string; price: number; message: string; fired_at: number }
+export interface AlertsChanged { account_id: string; monitored: boolean }
+export interface PushSubscriptionBody { endpoint: string; keys: { p256dh: string; auth: string }; label?: string }
+
 // ---- Tahap 4: sesi replay trading simulasi ----
 export interface ReplaySessionBody {
   id: string; account_id: string; symbol: string; tf: Tf; start_ms: number; end_ms: number
@@ -168,6 +179,22 @@ export const api = {
     req<{ offset_known: boolean; deals: Deal[] }>('GET', `/history?account_id=${q(id)}&from=${from}&to=${to}`),
   tradeSettings: (id: string) => req<TradeSettings>('GET', `/trade-settings/${q(id)}`),
   putTradeSettings: (id: string, v: Partial<TradeSettings>) => req<TradeSettings>('PUT', `/trade-settings/${q(id)}`, v, true),
+  // ---- alert + push (Tahap 4) ----
+  alerts: {
+    list: (id: string) => req<{ alerts: AlertRow[]; monitored: boolean }>('GET', `/alerts?account_id=${q(id)}`),
+    create: (b: { id: string; account_id: string; symbol: string; cond: AlertCond; price: number; message: string }) =>
+      req<{ alert: AlertRow; created: boolean }>('POST', '/alerts', b, true),
+    update: (id: string, b: { version: number; price?: number; cond?: AlertCond; message?: string; reactivate?: boolean }) =>
+      req<{ alert: AlertRow }>('PUT', `/alerts/${q(id)}`, b, true),
+    remove: (accountId: string, id: string) =>
+      req<{ deleted: boolean }>('DELETE', `/alerts/${q(id)}?account_id=${q(accountId)}`, undefined, true),
+  },
+  push: {
+    key: () => req<{ public_key: string }>('GET', '/push/key'),
+    subscribe: (b: PushSubscriptionBody) => req<{ ok: boolean; count: number }>('POST', '/push/subscriptions', b, true),
+    unsubscribe: (endpoint: string) => req<{ deleted: boolean }>('DELETE', '/push/subscriptions', { endpoint }, true),
+    test: () => req<{ sent_to: number }>('POST', '/push/test', {}, true),
+  },
   // ---- sesi replay (Tahap 4) ----
   saveReplaySession: (s: ReplaySessionBody, keepalive = false) =>
     req<ReplaySessionRow>('POST', '/replay-sessions', s, true, keepalive),
@@ -210,6 +237,8 @@ class Live {
   private trade = new Set<Listener<TradeEvent>>()
   private resync = new Set<() => void>()
   private drawingsChanged = new Set<Listener<{ account_id: string; symbol_key: string }>>()
+  private alertFired = new Set<Listener<AlertFired>>()
+  private alertsChanged = new Set<Listener<AlertsChanged>>()
   private everOpened = false
   private lastLatencySent = new Map<string, number>()
   private reconnectTimer: number | undefined
@@ -264,6 +293,10 @@ class Live {
       this.trade.forEach((l) => l(evt as TradeEvent))
     } else if (evt.type === 'drawings_changed') {
       this.drawingsChanged.forEach((l) => l(evt as unknown as { account_id: string; symbol_key: string }))
+    } else if (evt.type === 'alert_fired') {
+      this.alertFired.forEach((l) => l(evt as unknown as AlertFired))
+    } else if (evt.type === 'alerts_changed') {
+      this.alertsChanged.forEach((l) => l(evt as unknown as AlertsChanged))
     } else if (evt.type === 'resync') this.resync.forEach((l) => l())  // D7: ada event yang terbuang di server
     else if (evt.type === 'error') console.warn('TradeDesk WS:', evt.error)
   }
@@ -291,6 +324,17 @@ class Live {
   onResync(l: () => void): () => void {
     this.resync.add(l)
     return () => this.resync.delete(l)
+  }
+
+  /** T4-1: alert terpicu di server (semua akun). */
+  onAlertFired(l: Listener<AlertFired>): () => void {
+    this.alertFired.add(l)
+    return () => this.alertFired.delete(l)
+  }
+
+  onAlertsChanged(l: Listener<AlertsChanged>): () => void {
+    this.alertsChanged.add(l)
+    return () => this.alertsChanged.delete(l)
   }
 
   /** D6: gambar berubah di tab/perangkat lain. */

@@ -1,0 +1,90 @@
+// Tab "Alert" di panel bawah (Tahap 4 T5): daftar alert akun, aktifkan ulang, hapus, dan panel notifikasi push.
+import { useEffect, useState } from 'react'
+import { api, ApiError, type AlertRow } from '../api'
+import { COND_LABEL } from './alertLines'
+import { browserEnv, disablePush, enablePush, INSECURE_TEXT, isSubscribed, pushSupport, UNSUPPORTED_TEXT, type PushEnv } from './notify'
+
+const when = (ms: number) => new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+export function NotifyPanel({ env = browserEnv() }: { env?: PushEnv }) {
+  const support = pushSupport(env)
+  const [on, setOn] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { void isSubscribed(env).then(setOn) }, [env])
+
+  if (support === 'insecure') return <p className="muted small notify" role="note">{INSECURE_TEXT}</p>
+  if (support === 'unsupported') return <p className="muted small notify" role="note">{UNSUPPORTED_TEXT}</p>
+  const run = async (fn: () => Promise<{ ok: boolean; message: string }>, after: (ok: boolean) => void) => {
+    setBusy(true)
+    const r = await fn()
+    setMsg(r.message)
+    after(r.ok)
+    setBusy(false)
+  }
+  return (
+    <div className="notify">
+      {on
+        ? <>
+            <span className="up">Notifikasi aktif di perangkat ini.</span>
+            <button disabled={busy} onClick={() => void run(async () => {
+              try { const r = await api.push.test(); return { ok: true, message: `Notifikasi uji dikirim ke ${r.sent_to} perangkat.` } }
+              catch (e) { return { ok: false, message: (e as Error).message } }
+            }, () => {})}>Kirim uji</button>
+            <button disabled={busy} onClick={() => void run(() => disablePush(api.push, env), (ok) => ok && setOn(false))}>Matikan</button>
+          </>
+        : <button disabled={busy} onClick={() => void run(() => enablePush(api.push, env), (ok) => ok && setOn(true))}>Aktifkan notifikasi</button>}
+      {msg && <span className="muted small" role="status">{msg}</span>}
+    </div>
+  )
+}
+
+export function AlertsTab({ alerts, monitored, accountId, display, digits, reload, notifyPanel }: {
+  alerts: AlertRow[]; monitored: boolean; accountId: string; display: (s: string) => string; digits: (s: string) => number
+  reload: () => void; notifyPanel?: React.ReactNode
+}) {
+  const [error, setError] = useState('')
+  const act = (p: Promise<unknown>) => p.then(() => { setError(''); reload() }, (e: Error) => {
+    setError(e instanceof ApiError && e.status === 503 ? 'Menunggu harga dari akun ini — coba lagi sebentar.' : e.message)
+    reload()
+  })
+  return (
+    <div className="alerts-tab">
+      {!monitored && alerts.some((a) => a.status === 'active') && (
+        <p className="warn" role="alert">Akun tidak dipantau: server sedang tidak menerima harga dari terminal, alert tidak diperiksa sampai akun pulih.</p>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+      {notifyPanel}
+      {!alerts.length
+        ? <div className="empty">Belum ada alert. Klik ⏰ Alert di atas atau Alt+A.</div>
+        : (
+          <table className="tt">
+            <thead><tr><th>Simbol</th><th>Kondisi</th><th>Harga</th><th>Pesan</th><th>Status</th><th className="hide-m">Dibuat</th><th /></tr></thead>
+            <tbody>
+              {alerts.map((a) => (
+                <tr key={a.id}>
+                  <td>{display(a.symbol)}</td>
+                  <td>{COND_LABEL[a.cond]}</td>
+                  <td>{a.price.toFixed(digits(a.symbol))}</td>
+                  <td className="muted">{a.message}</td>
+                  <td>
+                    {a.status === 'fired'
+                      ? <span className="warn-t">Terpicu {a.fired_at ? when(a.fired_at) : ''}{a.fired_price != null ? ` @ ${a.fired_price.toFixed(digits(a.symbol))}` : ''}</span>
+                      : monitored ? <span className="up">Aktif</span> : <span className="warn-t">Tidak dipantau</span>}
+                  </td>
+                  <td className="muted hide-m">{when(a.created_at)}</td>
+                  <td>
+                    {a.status === 'fired' && (
+                      <button aria-label={`Aktifkan ulang alert ${a.symbol}`} title="Aktifkan ulang"
+                              onClick={() => void act(api.alerts.update(a.id, { version: a.version, reactivate: true }))}>↻</button>
+                    )}
+                    <button aria-label={`Hapus alert ${a.symbol}`} title="Hapus" onClick={() => void act(api.alerts.remove(accountId, a.id))}>✕</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+    </div>
+  )
+}

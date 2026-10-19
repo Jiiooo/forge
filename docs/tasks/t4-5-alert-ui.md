@@ -1,6 +1,6 @@
 # Tugas: Tahap 4 T5 — Batch 4d: UI alert + notifikasi
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -33,5 +33,16 @@ Pengguna bisa membuat, menggeser, mengaktifkan ulang, dan menghapus alert harga 
 - Rencana tidak cocok dengan kode yang ada, atau butuh keputusan pengguna
 
 ## Laporan (diisi pelaksana)
+Selesai. `npm test` 205 lulus (23 baru; `PositionOrder.test.tsx` tidak goyah kali ini), `npx tsc -b` bersih, `npm run build` OK (`dist/sw.js` ada), pytest 302 lulus. Backend tidak disentuh dan tidak ada yang kurang.
+
+Dibuat di `frontend/src/alerts/`: `alertLines.ts` (murni), `notify.ts` (beep WebAudio + pendaftaran push dengan lingkungan yang bisa disuntik), `useAlerts.ts`, `AlertDialog.tsx`, `AlertChartLines.tsx` (komponen `AlertLines`; nama berkas beda dari `alertLines.ts` karena Windows tidak membedakan huruf besar/kecil), `AlertsTab.tsx` (+ `NotifyPanel`), tes `alerts.test.tsx` dan `AlertChartLines.test.tsx`; `public/sw.js`. Perubahan lain: `api.ts` (alerts.*, push.*, event `alert_fired`/`alerts_changed` di `Live`), `Topbar.tsx` (tombol ⏰ Alert), `TradeTabs.tsx` (tab Alert lewat prop `alertsPanel`/`alertCount`), `App.tsx`/`App.css` (Alt+A, dialog, toast, garis). `LiveChart.tsx` TIDAK diubah: garis alert adalah komponen sendiri yang menerima `chart` dari App (pola yang sama dengan garis replay), jadi `vite.config.ts` juga tidak perlu diubah (`public/sw.js` disajikan di root oleh dist).
+
+Hal yang perlu diketahui:
+- Tidak ada menu klik kanan di chart, jadi dialog hanya dari tombol ⏰ dan Alt+A (Alt+A tidak bentrok dengan alat gambar; diabaikan saat mengetik).
+- Garis alert memakai overlay sendiri `tdAlertLine`: klik untuk memilih, geser, chip ✓/✕ (batal otomatis 10 dtk), konfirmasi -> PUT `{version, price}`; galat/409 -> pesan di chip, garis kembali, daftar dimuat ulang. Tersembunyi saat replay. Akun tidak dipantau -> abu-abu putus-putus dengan label "(tidak dipantau)".
+- Toast alert 8 dtk di semua tab/akun (dedupe per `id:fired_at`), beep tanpa file suara.
+- 503 "Menunggu harga" di dialog diterjemahkan jadi pesan yang jelas; harga bawaan = bid pertama yang masuk.
+
+Uji browser PC (server uji port 8011, DB + password uji di scratchpad), BTCUSD akun demo: dialog (Alt+A/tombol) -> alert Crossing @ 82620 dengan pesan "uji T5" -> garis oranye "⏰ 82620.00" dan badge tab Alert = 1 -> harga menyilang, alert terpicu otomatis (server) -> toast muncul dan baris di tab Alert berstatus "Terpicu 19 Okt, 11.42 @ 82621.88" -> ↻ aktifkan ulang (status Aktif) -> ✕ hapus ("Belum ada alert..."). Lembar bawah dialog di emulasi 375 px bagus. BELUM TERUJI: (1) menggeser garis di browser (drag sintetis alat uji tidak menggerakkan overlay; geser -> chip -> PUT diuji di Vitest dengan chart palsu), (2) Web Push: browser pane menolak izin notifikasi ("Izin notifikasi ditolak di browser", pesan tampil rapi), jadi pendaftaran/Kirim uji/sw.js belum diuji nyata, ditunda ke T6 di HP; (3) peringatan tidak dipantau (D3) di browser, hanya Vitest; (4) tab Alert di 375 px hanya CSS bawaan tabel, tidak dilihat langsung.
 
 ## Review (diisi perancang)

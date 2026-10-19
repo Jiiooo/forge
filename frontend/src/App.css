@@ -293,3 +293,22 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 .linkish { text-decoration: underline; text-align: left; }
 .rdetail { margin: 4px 0 8px 12px; }
 @media (max-width: 820px) { .rbar .rb-num { width: 64px; height: 40px; } .rb-slot { gap: 6px; } }
+
+/* ---------- alert (Tahap 4 T5) ---------- */
+.alert-toast { position: fixed; top: 54px; right: 16px; z-index: 60; background: var(--panel); border: 1px solid var(--warn); border-left-width: 4px; border-radius: 6px; padding: 10px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.5); cursor: pointer; max-width: min(420px, calc(100vw - 32px)); }
+.alert-form { display: flex; flex-direction: column; gap: 8px; }
+.alert-form label { display: flex; flex-direction: column; gap: 4px; }
+.alert-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.alert-actions button { padding: 8px 14px; border-radius: 4px; }
+.alert-actions .primary { background: var(--accent); color: #fff; }
+.alert-actions .primary:disabled { opacity: .5; }
+.notify { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0 8px; }
+.notify button { background: var(--panel2); padding: 5px 10px; border-radius: 4px; }
+.alerts-tab td button { padding: 2px 8px; }
+@media (max-width: 820px) {
+  .modal-wrap { align-items: flex-end; padding: 0; }
+  .modal-wrap .modal { width: 100%; border-radius: 12px 12px 0 0; max-height: 90vh; }
+  .alert-form input, .alert-form select { height: 44px; font-size: 16px; }
+  .alert-actions button { padding: 12px 18px; }
+  .alert-toast { left: 16px; right: 16px; }
+}
