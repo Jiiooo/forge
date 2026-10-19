@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, ID_RE as ALERT_ID_RE,
                      ref_side_for, validate_cond, validate_message, validate_price)
+from .backup import BackupState, due as backup_due, run_once as backup_once, INTERVAL_S as BACKUP_INTERVAL_S
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
@@ -158,7 +159,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         for spec in file_specs:
             registry.upsert(spec)
         specs = registry.list(only={s.id for s in file_specs})
-        metrics = MetricsLogger(settings.metrics_dir, {s.id: s.terminal_path for s in specs})
+        metrics = MetricsLogger(settings.metrics_dir, {s.id: s.terminal_path for s in specs},
+                          keep_months=settings.metrics_keep_months)
         store = CommandStore(settings.db_path)
         drawings = DrawingStore(settings.db_path)
         alert_store = AlertStore(settings.db_path)
@@ -169,16 +171,18 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         sup = Supervisor(specs, on_event=on_sup_event, on_offset=registry.save_offset,
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path))
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
-                  store=store, drawings=drawings, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
+                  store=store, backup=BackupState(), drawings=drawings, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
         alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
                               notify=notify or pusher.notify)
         st["alerts"] = app.state.alerts = alerts
         sup.start()
         quote_task = asyncio.create_task(_quote_loop())
+        backup_task = asyncio.create_task(_backup_loop())
         try:
             yield
         finally:
             quote_task.cancel()
+            backup_task.cancel()
             await sup.stop()
             metrics.flush()
             store.close()
@@ -188,6 +192,15 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             replay_store.close()
             alert_store.close()
             registry.close()
+
+    async def _backup_loop() -> None:
+        """Backup saat start bila terakhir > 24 jam, lalu tiap 24 jam; di thread agar loop event tidak tertahan."""
+        first = True
+        while True:
+            if not first or backup_due(settings.backup_path, now()):
+                await asyncio.to_thread(backup_once, settings, st["backup"], now())
+            first = False
+            await asyncio.sleep(BACKUP_INTERVAL_S)
 
     async def _quote_loop() -> None:
         n = 0
@@ -253,6 +266,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
 
     # ---------- wajib sesi ----------
     api = APIRouter(prefix="/api", dependencies=[Depends(require_session)])
+
+    @api.get("/backup/status")
+    def backup_status() -> dict:
+        return st["backup"].as_dict(settings.backup_path, now())
 
     @api.post("/logout")
     def logout(request: Request, response: Response, token: str = Depends(require_session)) -> dict:

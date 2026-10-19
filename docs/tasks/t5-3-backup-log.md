@@ -1,6 +1,6 @@
 # Tugas: T5-3 Backup database terjadwal + rotasi log metrik (Tahap 5, gelombang 5A)
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -40,11 +40,11 @@ Database TradeDesk punya salinan harian yang aman (konsisten walau WAL aktif), 1
 6. **Uji nyata kecil:** DB uji di scratchpad (`TRADEDESK_DB`), jalankan `backup now`, `list`, `restore` (server uji mati) dan tempel keluarannya di Laporan. Jangan menjalankan CLI terhadap DB pengguna.
 
 ## Kriteria selesai
-- [ ] Tes backend `backend/.venv/Scripts/python -m pytest -q` lulus (sebutkan jumlah), tes baru langkah 5 termasuk
-- [ ] Tes frontend `npm test` tetap lulus (tanpa perubahan frontend)
-- [ ] Keluaran uji nyata langkah 6 di Laporan
-- [ ] CLAUDE.md: paragraf backup & pemulihan
-- [ ] Commit hanya file dalam lingkup
+- [x] Tes backend `backend/.venv/Scripts/python -m pytest -q` lulus (sebutkan jumlah), tes baru langkah 5 termasuk
+- [x] Tes frontend `npm test` tetap lulus (tanpa perubahan frontend)
+- [x] Keluaran uji nyata langkah 6 di Laporan
+- [x] CLAUDE.md: paragraf backup & pemulihan
+- [x] Commit hanya file dalam lingkup
 
 ## Berhenti dan lapor bila
 - Backup online tidak bisa konsisten tanpa mengubah cara store membuka DB
@@ -52,5 +52,11 @@ Database TradeDesk punya salinan harian yang aman (konsisten walau WAL aktif), 1
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+
+- Dibuat: `backup.py` (make_backup/prune/latest_age_s/restore + CLI), env baru di config.py, jadwal + `GET /api/backup/status` di api.py (hanya lifespan + 1 route), rotasi bulanan di metrics.py, `.gitignore`, CLAUDE.md, tes `test_backup.py` (11) + 2 tes metrik baru (tes metrik lama disesuaikan ke nama file bulanan).
+- Temuan: salinan `src.backup()` mewarisi mode WAL dan meninggalkan `-wal/-shm`; ditambah `PRAGMA journal_mode=DELETE` pada salinan agar backup berupa satu file (ada tesnya).
+- pytest backend: 322 lulus. `npm test`: lulus (tanpa perubahan frontend).
+- Uji nyata (DB di scratchpad, port 18653, bukan DB pengguna): `now` ×2 → 2 file `tradedesk-20261019-0750xx.db` (8192 byte); `list` → "2 backup"; tambah baris 'baru' ke DB, `restore <file pertama>` → "Dipulihkan ... Salinan lama: ...\pre-restore-20261019-075031"; isi DB setelah restore = [('asli',)]; folder backups berisi `pre-restore-*` + 2 file `.db`, tanpa sisa .tmp/-wal.
+- Catatan: tes "jadwal saat start" diuji lewat `due()` (2 jam → tidak, 30 jam → ya) dan tes status API (backup start berjalan); tidak ada tes terpisah yang memverifikasi loop 24 jam.
 
 ## Review (diisi perancang)

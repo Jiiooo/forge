@@ -1,7 +1,9 @@
 """Metrics uji beban Tahap 1a: satu baris CSV per akun per menit."""
 from __future__ import annotations
 
+import contextlib
 import csv
+import re
 import statistics
 import time
 from collections import defaultdict
@@ -43,14 +45,18 @@ def terminal_usage(terminal_path: str) -> tuple[float | None, float | None]:
 
 
 class MetricsLogger:
-    def __init__(self, out_dir: Path, terminal_paths: dict[str, str], now=time.time, usage=terminal_usage) -> None:
+    def __init__(self, out_dir: Path, terminal_paths: dict[str, str], now=time.time, usage=terminal_usage,
+                 keep_months: int = 3) -> None:
         self.out_dir = out_dir
         self.terminal_paths = terminal_paths
         self.now = now
         self.usage = usage
+        self.keep_months = keep_months
         self.reset()
         self.minute = int(now() // 60)
         self.restarts: dict[str, int] = defaultdict(int)
+        self.month = self._month(self.minute)
+        self.prune()
 
     def reset(self) -> None:
         self.poll: dict[str, list[float]] = defaultdict(list)
@@ -73,11 +79,28 @@ class MetricsLogger:
     def set_restarts(self, account_id: str, n: int) -> None:
         self.restarts[account_id] = n
 
+    @staticmethod
+    def _month(minute: int) -> str:
+        return time.strftime("%Y-%m", time.gmtime(minute * 60))
+
     def maybe_flush(self) -> None:
         minute = int(self.now() // 60)
         if minute != self.minute:
             self.flush()
             self.minute = minute
+            if self._month(minute) != self.month:
+                self.month = self._month(minute)
+                self.prune()
+
+    def prune(self) -> None:
+        """Hapus `<akun>-YYYY-MM.csv` yang lebih tua dari keep_months bulan; file lama tanpa bulan tidak disentuh."""
+        y, m = (int(x) for x in self.month.split("-"))
+        cutoff = y * 12 + (m - 1) - (self.keep_months - 1)   # bulan tertua yang disimpan
+        for f in self.out_dir.glob("*-????-??.csv") if self.out_dir.is_dir() else ():
+            mm = re.search(r"-(\d{4})-(\d{2})\.csv$", f.name)
+            if mm and int(mm.group(1)) * 12 + int(mm.group(2)) - 1 < cutoff:
+                with contextlib.suppress(OSError):
+                    f.unlink()
 
     def rows(self) -> list[dict]:
         out = []
@@ -99,7 +122,7 @@ class MetricsLogger:
         if rows:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             for row in rows:
-                path = self.out_dir / f"{row['account_id']}.csv"
+                path = self.out_dir / f"{row['account_id']}-{time.strftime('%Y-%m', time.gmtime(self.minute * 60))}.csv"
                 new = not path.exists()
                 with path.open("a", newline="", encoding="utf-8") as f:
                     w = csv.DictWriter(f, fieldnames=FIELDS)

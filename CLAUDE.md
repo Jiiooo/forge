@@ -54,7 +54,9 @@ docs/designs/  dokumen desain + laporan review
 2. Build frontend: `cd frontend && npm run build` (backend menyajikan `frontend/dist`).
 3. Jalankan: `cd backend && .venv\Scripts\python -m tradedesk.api` → buka http://127.0.0.1:8000 (satu origin; API di `/api/*`, WS di `/api/ws`).
 4. Dev frontend: `npm run dev` di 5173, proxy `/api` ke 8000.
-5. Dari HP (hanya HTTPS, keputusan D5): `powershell -ExecutionPolicy Bypass -File backendun-tailscale.ps1` (Tailscale PC `jiiooo-1`). Server bind `127.0.0.1`; `tailscale serve` meneruskan `https://<magicdns>` ke `127.0.0.1:8000` (batas waktu 20 dtk; gagal → keluar kode ≠ 0, tidak jatuh ke http). Cookie sesi `Secure` bila Origin https terdaftar di `TRADEDESK_PUBLIC_ORIGINS`. Saklar darurat `-AllowHttp` (bind IP Tailscale + `TRADEDESK_ALLOW_REMOTE=1`, tanpa HTTPS); `-DryRun` mencetak env/perintah saja. IP LAN dan 0.0.0.0 tetap ditolak.
+5. Dari HP (hanya HTTPS, keputusan D5): `powershell -ExecutionPolicy Bypass -File backend
+un-tailscale.ps1` (Tailscale PC `jiiooo-1`). Server bind `127.0.0.1`; `tailscale serve` meneruskan `https://<magicdns>` ke `127.0.0.1:8000` (batas waktu 20 dtk; gagal → keluar kode ≠ 0, tidak jatuh ke http). Cookie sesi `Secure` bila Origin https terdaftar di `TRADEDESK_PUBLIC_ORIGINS`. Saklar darurat `-AllowHttp` (bind IP Tailscale + `TRADEDESK_ALLOW_REMOTE=1`, tanpa HTTPS); `-DryRun` mencetak env/perintah saja. IP LAN dan 0.0.0.0 tetap ditolak.
+6. **Backup & pemulihan (T5-3):** server membuat backup DB otomatis saat start (bila yang terbaru > 24 jam) lalu tiap 24 jam ke `<folder db>/backups` (`TRADEDESK_BACKUP_DIR`), menyimpan `TRADEDESK_BACKUP_KEEP` (14) terbaru; status di `GET /api/backup/status`. CLI (dari `backend/`): `python -m tradedesk.backup now | list | restore <file>`. `restore` hanya jalan saat server mati, memeriksa integritas sumber, dan menyimpan DB lama ke `backups/pre-restore-*`. CSV metrik kini per bulan (`metrics/<akun>-YYYY-MM.csv`), disimpan `TRADEDESK_METRICS_KEEP_MONTHS` (3) bulan.
 
 ## Testing
 - Backend: `backend/.venv/Scripts/python -m pytest -q` (dari folder `backend/`). Tes memakai `tests/fake_mt5.py`, tidak butuh terminal MT5.

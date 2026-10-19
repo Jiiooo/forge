@@ -32,7 +32,14 @@ class Settings:
     vapid_file: Path | None = field(default_factory=lambda: Path(v) if (v := os.environ.get("TRADEDESK_VAPID_FILE")) else None)
     vapid_subject: str = field(default_factory=lambda: os.environ.get("TRADEDESK_VAPID_SUBJECT", "mailto:tradedesk@localhost"))
     allow_remote: bool = field(default_factory=lambda: os.environ.get("TRADEDESK_ALLOW_REMOTE") == "1")
+    backup_dir: Path | None = field(default_factory=lambda: Path(v) if (v := os.environ.get("TRADEDESK_BACKUP_DIR")) else None)
+    backup_keep: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_BACKUP_KEEP", "14"))))
+    metrics_keep_months: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_METRICS_KEEP_MONTHS", "3"))))
     poll_ms: int = field(default_factory=lambda: int(os.environ.get("TRADEDESK_POLL_MS", "200")))
+
+    @property
+    def backup_path(self) -> Path:
+        return self.backup_dir or self.db_path.parent / "backups"
 
     @property
     def allowed_origins(self) -> tuple[str, ...]:

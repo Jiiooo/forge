@@ -35,3 +35,8 @@ backend/accounts.json
 backend/data/
 backend/metrics/
 *.egg-info/
+
+# Backup DB (default di backend/data/backups sudah tercakup; ini untuk BACKUP_DIR lain)
+backups/
+pre-restore-*/
+tradedesk-*.db
