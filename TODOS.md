@@ -123,16 +123,28 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P2
 **Depends on:** Tahap 4 selesai
 
-## Completed
-
 ### Bench HP fisik Tahap 3 (sebelum Tahap 5)
 
 **What:** Jalankan `backend\run-tailscale.ps1`, buka `http://<magicdns>:8000/?bench=500` di Chrome Android, catat p95 (target ≤ 33 ms). Cek juga tekan lama 500 ms untuk memilih gambar dan tombol "Selesai" untuk alat bertitik bebas.
 
-**Why:** Hanya bagian ini dari uji Tahap 3 yang belum diuji (T6, 2026-10-19). Emulasi mode HP di browser bawaan tidak bisa mengukur (frame 0). Pengguna memilih menundanya.
+**Why:** Masih BELUM DIUJI (tahap-3-plan.md:780, :805); sempat salah tercatat di Completed, dikoreksi di eng review Tahap 5 (S1). Gerbang G1 Tahap 5. Hanya bagian ini dari uji Tahap 3 yang belum diuji (T6, 2026-10-19). Emulasi mode HP di browser bawaan tidak bisa mengukur (frame 0). Pengguna memilih menundanya.
 
 **Context:** Bagian hasil T6 di docs/designs/tahap-3-plan.md. Bila p95 gagal, ikuti urutan cadangan §1 di dokumen itu sebelum memperluas Tahap 4/5.
 
 **Effort:** S (human: ~10 menit)
 **Priority:** P1 sebelum Tahap 5
 **Depends on:** Tailscale PC tersambung
+
+### VPS Windows + autostart saat boot (Tahap 6)
+
+**What:** Pindahkan terminal MT5 + backend ke VPS Windows, jalan otomatis saat boot (Task Scheduler/NSSM) dan pulih sendiri setelah restart.
+
+**Why:** Ditunda dari Tahap 5 lewat keputusan D2 (2026-10-19). Tanpa VPS, alert server dan data berhenti saat PC mati/tidur.
+
+**Context:** Mockup fase 5d; docs/designs/tahap-5-plan.md (D2, D7). Jalankan `/cso` sebelum pindah.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** Tahap 5 selesai
+
+## Completed
