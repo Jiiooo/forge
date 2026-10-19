@@ -62,3 +62,4 @@ Rincian lengkap: bagian "Hasil uji nyata Tahap 3 (T6, 2026-10-18)" di `docs/desi
 - 2026-10-18 (Opus): diff 608b107 hanya menyentuh dua file dokumen, sesuai lingkup. Langkah 3a–3d, 5, 6 diterima LULUS. 3e diterima sebagian: respons 409 di server terbukti, jalur UI-nya belum.
 - Temuan D7 terkonfirmasi di kode: `backend/tradedesk/api.py:543` memakai 409 untuk kondisi sementara (offset jam broker belum terdeteksi), sedangkan `frontend/src/drawing/store.ts:146` menganggap semua 409 sebagai konflik versi lalu membuang item dari antrian. Perbaikan butuh tugas baru: status sementara (mis. 503) atau kode error yang bisa dibedakan, ditambah tes store "antrian tetap diulang".
 - Tahap 3 belum selesai: perbaikan D7 dan bench HP (oleh pengguna) masih terbuka.
+- 2026-10-19 (Opus): uji ulang langkah 4 setelah 35c5e84 diterima LULUS (33eea27, hanya dokumen). T6 dianggap selesai di PC. Satu-satunya sisa Tahap 3: bench HP oleh pengguna.
