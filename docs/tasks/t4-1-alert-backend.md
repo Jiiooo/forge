@@ -54,3 +54,4 @@ Keputusan kecil yang perlu dilihat reviewer:
 - Satu pemeriksa saja di proses utama; kunci RLock karena route sync jalan di threadpool.
 
 ## Review (diisi perancang)
+Diterima (Opus, 2026-10-19). `pytest -q` dijalankan ulang: 263 lulus. Diff fac4f97 dibaca: S1 di worker benar (tick_only dilepas hanya lewat Unsubscribe tf=None), `fire` memakai CAS status+versi sehingga satu event per alert, notify ditangkap. Keputusan kecil pelaksana diterima: PUT pesan saja tidak menghitung ulang ref_side; DELETE menghapus baris; POST tanpa tick → 503 (browser membuat alert dari chart yang sudah berlangganan). Catatan untuk T5 (UI): alert `up` yang dibuat saat harga sudah di atas level tidak akan pernah terpicu; dialog sebaiknya memperingatkan. Uji nyata menunggu T6.
