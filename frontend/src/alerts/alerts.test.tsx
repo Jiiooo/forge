@@ -176,6 +176,17 @@ describe('AlertsTab', () => {
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(2))
   })
 
+  it('mode kartu (HP): sel berkelas kartu dan tombol aksi tetap ada di DOM', () => {
+    const { container } = render(<AlertsTab {...tabProps} monitored reload={vi.fn()}
+                                            alerts={[row({ status: 'fired', fired_at: 2_000, fired_price: 101 })]} />)
+    expect(container.querySelector('table.alerts-table')).toBeTruthy()
+    for (const c of ['c-sym', 'c-cond', 'c-price', 'c-msg', 'c-status', 'c-act']) expect(container.querySelector(`td.${c}`)).toBeTruthy()
+    const act = container.querySelector('td.c-act')!
+    expect(act.querySelectorAll('button').length).toBe(2)
+    expect(screen.getByLabelText('Aktifkan ulang alert BTCUSD')).toBeTruthy()
+    expect(screen.getByLabelText('Hapus alert BTCUSD')).toBeTruthy()
+  })
+
   it('akun tidak dipantau → peringatan dan status "Tidak dipantau"', () => {
     render(<AlertsTab {...tabProps} monitored={false} alerts={[row()]} reload={vi.fn()} />)
     expect(screen.getByText('Tidak dipantau')).toBeTruthy()

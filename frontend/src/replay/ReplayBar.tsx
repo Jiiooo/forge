@@ -20,6 +20,7 @@ export function ReplayBar({ replay: r }: { replay: ReplayApi }) {
   const [sl, setSl] = useState('')
   const [tp, setTp] = useState('')
   const [err, setErr] = useState('')
+  const [more, setMore] = useState(false) // HP (< 600 px): kontrol trading dibuka-tutup
 
   useEffect(() => {
     if (mode === 'off') return
@@ -73,7 +74,7 @@ export function ReplayBar({ replay: r }: { replay: ReplayApi }) {
       <span className="rb-time" aria-live="off">{s.loading ? 'Memuat…' : cur ? fmtTime(cur) : '—'}</span>
       {s.atEnd && <span className="rb-hint">Bar terakhir — tekan ⏩ untuk realtime</span>}
       {s.message && <span className="rb-hint" role="status">{s.message}</span>}
-      <span className="rb-slot" data-slot="trading">
+      <span className={`rb-slot${more ? ' open' : ''}`} data-slot="trading">
         <input className="rb-num" aria-label="Lot replay" title="Lot replay" inputMode="decimal" value={lot} onChange={(e) => setLot(e.target.value)} />
         <input className="rb-num" aria-label="SL replay" placeholder="SL" title="SL (opsional)" inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} />
         <input className="rb-num" aria-label="TP replay" placeholder="TP" title="TP (opsional)" inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} />
@@ -93,7 +94,8 @@ export function ReplayBar({ replay: r }: { replay: ReplayApi }) {
         {(err || r.sim.message) && <span className="rb-hint" role="alert">{err || r.sim.message}</span>}
       </span>
       <span className="vs" />
-      <button aria-label="Kembali ke realtime" title="Kembali ke realtime" onClick={r.exit}>⏩</button>
+      <button className="rb-more" aria-label="Kontrol trading replay" aria-expanded={more} onClick={() => setMore((v) => !v)}>BUY/SELL {more ? '▴' : '▾'}</button>
+      <button className="rb-rt" aria-label="Kembali ke realtime" title="Kembali ke realtime" onClick={r.exit}>⏩</button>
       <button aria-label="Keluar replay" title="Keluar replay" onClick={r.exit}>✕</button>
     </div>
   )

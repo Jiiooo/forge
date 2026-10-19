@@ -4,6 +4,9 @@ import type { PushSubscriptionBody } from '../api'
 export type PushSupport = 'ok' | 'insecure' | 'unsupported'
 
 export const INSECURE_TEXT = 'Notifikasi HP butuh alamat https://<nama-tailscale>; buka lewat alamat itu.'
+export const PENDING_TEXT = 'Menunggu izin… (cek ikon di bilah alamat Chrome)'
+export const PERMISSION_HELP = 'Izin notifikasi belum diberikan. Ketuk ikon di kiri alamat → Permissions → Notifications → Allow, lalu coba lagi.'
+export const PERMISSION_TIMEOUT_MS = 15_000
 export const UNSUPPORTED_TEXT = 'Browser ini tidak mendukung notifikasi push.'
 
 /** Lingkungan yang bisa diganti di tes. */
@@ -16,6 +19,8 @@ export interface PushEnv {
   }
   hasPushManager: boolean
   requestPermission: () => Promise<string>
+  /** Status izin saat ini ('default' | 'granted' | 'denied'); opsional di tes. */
+  permission?: () => string
   userAgent: string
 }
 export interface PushManagerLike {
@@ -35,6 +40,7 @@ export function browserEnv(): PushEnv {
     serviceWorker: 'serviceWorker' in navigator ? (navigator.serviceWorker as unknown as PushEnv['serviceWorker']) : undefined,
     hasPushManager: 'PushManager' in window,
     requestPermission: () => Notification.requestPermission(),
+    permission: () => Notification.permission,
     userAgent: navigator.userAgent,
   }
 }

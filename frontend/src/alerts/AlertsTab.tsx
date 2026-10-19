@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, type AlertRow } from '../api'
 import { COND_LABEL } from './alertLines'
-import { browserEnv, disablePush, enablePush, INSECURE_TEXT, isSubscribed, pushSupport, UNSUPPORTED_TEXT, type PushEnv } from './notify'
+import { browserEnv, disablePush, enablePush, INSECURE_TEXT, isSubscribed, PENDING_TEXT, PERMISSION_HELP, PERMISSION_TIMEOUT_MS, pushSupport, UNSUPPORTED_TEXT, type PushEnv } from './notify'
 
 const when = (ms: number) => new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -11,6 +11,7 @@ export function NotifyPanel({ env = browserEnv() }: { env?: PushEnv }) {
   const [on, setOn] = useState(false)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [help, setHelp] = useState(false)
   useEffect(() => { void isSubscribed(env).then(setOn) }, [env])
 
   if (support === 'insecure') return <p className="muted small notify" role="note">{INSECURE_TEXT}</p>
@@ -21,6 +22,19 @@ export function NotifyPanel({ env = browserEnv() }: { env?: PushEnv }) {
     setMsg(r.message)
     after(r.ok)
     setBusy(false)
+  }
+  // Temuan G1: ketukan pertama tanpa umpan balik. Tampilkan status menunggu, lalu panduan bila izin tak kunjung dijawab.
+  const enable = async () => {
+    setHelp(false)
+    if (env.permission?.() === 'denied') { setMsg(''); setHelp(true); return }
+    setMsg(PENDING_TEXT)
+    const timer = setTimeout(() => setHelp(true), PERMISSION_TIMEOUT_MS)
+    try {
+      await run(() => enablePush(api.push, env), (ok) => {
+        if (ok) setOn(true)
+        else if (env.permission?.() === 'denied') setHelp(true)
+      })
+    } finally { clearTimeout(timer) }
   }
   return (
     <div className="notify">
@@ -33,8 +47,9 @@ export function NotifyPanel({ env = browserEnv() }: { env?: PushEnv }) {
             }, () => {})}>Kirim uji</button>
             <button disabled={busy} onClick={() => void run(() => disablePush(api.push, env), (ok) => ok && setOn(false))}>Matikan</button>
           </>
-        : <button disabled={busy} onClick={() => void run(() => enablePush(api.push, env), (ok) => ok && setOn(true))}>Aktifkan notifikasi</button>}
+        : <button disabled={busy} onClick={() => void enable()}>Aktifkan notifikasi</button>}
       {msg && <span className="muted small" role="status">{msg}</span>}
+      {help && !on && <span className="warn-t small" role="note">{PERMISSION_HELP}</span>}
     </div>
   )
 }
@@ -58,22 +73,22 @@ export function AlertsTab({ alerts, monitored, accountId, display, digits, reloa
       {!alerts.length
         ? <div className="empty">Belum ada alert. Klik ⏰ Alert di atas atau Alt+A.</div>
         : (
-          <table className="tt">
+          <table className="tt alerts-table">
             <thead><tr><th>Simbol</th><th>Kondisi</th><th>Harga</th><th>Pesan</th><th>Status</th><th className="hide-m">Dibuat</th><th /></tr></thead>
             <tbody>
               {alerts.map((a) => (
                 <tr key={a.id}>
-                  <td>{display(a.symbol)}</td>
-                  <td>{COND_LABEL[a.cond]}</td>
-                  <td>{a.price.toFixed(digits(a.symbol))}</td>
-                  <td className="muted">{a.message}</td>
-                  <td>
+                  <td className="c-sym">{display(a.symbol)}</td>
+                  <td className="c-cond">{COND_LABEL[a.cond]}</td>
+                  <td className="c-price">{a.price.toFixed(digits(a.symbol))}</td>
+                  <td className="muted c-msg">{a.message}</td>
+                  <td className="c-status">
                     {a.status === 'fired'
                       ? <span className="warn-t">Terpicu {a.fired_at ? when(a.fired_at) : ''}{a.fired_price != null ? ` @ ${a.fired_price.toFixed(digits(a.symbol))}` : ''}</span>
                       : monitored ? <span className="up">Aktif</span> : <span className="warn-t">Tidak dipantau</span>}
                   </td>
-                  <td className="muted hide-m">{when(a.created_at)}</td>
-                  <td>
+                  <td className="muted hide-m c-made">{when(a.created_at)}</td>
+                  <td className="c-act">
                     {a.status === 'fired' && (
                       <button aria-label={`Aktifkan ulang alert ${a.symbol}`} title="Aktifkan ulang"
                               onClick={() => void act(api.alerts.update(a.id, { version: a.version, reactivate: true }))}>↻</button>

@@ -1,6 +1,6 @@
 # Tugas: T5-2 PWA + layout HP (Tahap 5, gelombang 5A)
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -43,5 +43,18 @@ TradeDesk bisa dipasang sebagai PWA ("Add to Home Screen") di Chrome Android, me
 - Perubahan layout HP menyentuh `frontend/src/trading/` lebih dari CSS kecil, atau rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI (kecuali uji HP nyata).
+
+**Dibuat:** `public/manifest.webmanifest`, ikon PNG (`icon-192/512`, `icon-maskable-512`, `apple-touch-icon`) dari `frontend/scripts/make_icons.py` (stdlib), `index.html` (title, manifest, theme-color, apple-touch-icon), `public/sw.js` (cache `td-shell-v1`, /assets + ikon/manifest cache-first, navigasi network-first + fallback index + halaman offline, `/api/*`/non-GET/origin lain tidak dicegat, push+notificationclick tetap), `src/pwa/registerSW.ts` (+ dipanggil di `main.tsx`), tombol notifikasi (`notify.ts` + `AlertsTab.tsx`: "Menunggu izin…", panduan setelah 15 dtk, panduan langsung bila `denied`), CSS kartu Alert dan bilah replay ringkas `< 600 px` di `App.css`, toggle "BUY/SELL" di `ReplayBar.tsx` (perilaku replay tidak berubah).
+
+**Tes:** `npm test` 219 lulus (27 file; baru: `pwa/sw.test.ts` 6, `pwa/registerSW.test.ts` 4, `alerts/NotifyPanel.test.tsx` 3, +1 kartu Alert). `npm run build` sukses. Backend pytest 309 lulus (tanpa perubahan backend).
+
+**Uji browser:**
+- Chrome nyata (server uji 127.0.0.1:8022, DB di scratchpad): manifest terbaca (name TradeDesk, 3 ikon); SW `activated` dan mengontrol halaman; setelah reload cache `td-shell-v1` berisi index.html, /assets/*.js+css, manifest, ikon; aset dilayani worker (transferSize 0); tidak ada entri `/api/*` di cache setelah `fetch('/api/accounts')`.
+- Browser pane bawaan tidak mendukung SW (register gagal), jadi SW diuji di Chrome.
+- Layout 375×812: server uji tanpa akun MT5 sehingga chart/tab Alert/replay tidak bisa dirender di app. Sebagai gantinya halaman harness statis (markup sama dengan komponen, CSS asli hasil build) di scratchpad; screenshot: tab Alert berupa kartu (simbol+kondisi+harga, pesan, status, tombol ↻/✕ 40 px di kanan), bilah replay 2 baris (▶ ⏮ ⏭ ✂ kecepatan, BUY/SELL, ✕) ≈ 11% tinggi layar; saat BUY/SELL dibuka maksimum ±30vh. Verifikasi pada app penuh dengan data: BELUM DIUJI (HP/akun nyata).
+- Langkah 4 (server putus saat app terbuka): tidak diubah; perilaku WS yang ada tidak diperiksa mendalam di sini. Cek visual saat server mati belum dilakukan.
+
+**BELUM DIUJI (HP):** install PWA. Instruksi pengguna: buka `https://pc.tailnet.ts.net` di Chrome Android (setelah build ulang + server jalan), menu ⋮ → "Instal aplikasi" / "Tambahkan ke layar utama"; buka dari ikon (mode standalone, tanpa bilah alamat); matikan server lalu buka ulang: harus muncul kerangka/“Server tidak terjangkau”, tidak ada harga basi; cek tab Alert (kartu) dan ✂ replay (bilah ringkas); ketuk "Aktifkan notifikasi" dan lihat pesan menunggu izin.
 
 ## Review (diisi perancang)

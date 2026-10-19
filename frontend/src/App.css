@@ -312,3 +312,33 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
   .alert-actions button { padding: 12px 18px; }
   .alert-toast { left: 16px; right: 16px; }
 }
+
+/* ---------- PWA / HP < 600 px (Tahap 5 T5-2) ---------- */
+.rb-more { display: none; }
+@media (max-width: 599px) {
+  /* tab Alert: baris jadi kartu bertumpuk */
+  .alerts-table thead { display: none; }
+  .alerts-table, .alerts-table tbody { display: block; }
+  .alerts-table tr { display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: "sym cond price act" "msg msg msg act" "status status status act"; gap: 2px 10px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+  .alerts-table td { display: block; padding: 0; border: 0; white-space: normal; text-align: left; }
+  .alerts-table tr:hover td { background: transparent; }
+  .alerts-table .c-sym { grid-area: sym; font-weight: 700; }
+  .alerts-table .c-cond { grid-area: cond; }
+  .alerts-table .c-price { grid-area: price; text-align: right; }
+  .alerts-table td.hide-m { display: none; }
+  .alerts-table .c-msg { grid-area: msg; overflow-wrap: anywhere; }
+  .alerts-table .c-msg:empty { display: none; }
+  .alerts-table .c-status { grid-area: status; font-size: 12px; }
+  .alerts-table .c-act { grid-area: act; display: flex; gap: 6px; }
+  .alerts-table .c-act button, .alerts-tab td button { min-width: 40px; min-height: 40px; padding: 0 10px; font-size: 16px; }
+
+  /* replay: bilah ringkas; kontrol trading dibuka-tutup */
+  .rbar { bottom: 52px; left: 8px; right: 8px; transform: none; max-width: none; justify-content: space-between; gap: 4px; padding: 4px 6px; }
+  .rbar .rb-tag, .rbar .rb-time, .rbar .rb-rt, .rbar input[type="datetime-local"], .rbar > .rb-hint { display: none; }
+  .rbar button { height: 40px; min-width: 40px; padding: 0 6px; }
+  .rbar select { height: 40px; width: 92px; font-size: 14px; }
+  .rb-more { display: inline-block; font-size: 12px !important; font-weight: 700; }
+  .rb-slot { display: none; width: 100%; max-height: 30vh; overflow-y: auto; }
+  .rb-slot.open { display: flex; }
+  .rb-slot:empty { display: none; }
+}

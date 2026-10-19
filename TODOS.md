@@ -99,18 +99,6 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P3
 **Depends on:** Tahap 4 selesai
 
-### Tabel tab Alert melebar di HP (375 px)
-
-**What:** Di lebar 375 px kolom Status terpotong, kolom Dibuat dan tombol ↻/✕ di luar layar. Ubah tab Alert jadi kartu/baris bertumpuk di layar sempit.
-
-**Why:** Temuan T6 Tahap 4 langkah 7; tombol hapus/aktifkan ulang sulit dijangkau di HP.
-
-**Context:** `frontend/src/alerts/AlertsTab.tsx`, `App.css`.
-
-**Effort:** S
-**Priority:** P2
-**Depends on:** Tahap 4 selesai
-
 ### VPS Windows + autostart saat boot (Tahap 6)
 
 **What:** Pindahkan terminal MT5 + backend ke VPS Windows, jalan otomatis saat boot (Task Scheduler/NSSM) dan pulih sendiri setelah restart.
@@ -124,6 +112,20 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Depends on:** Tahap 5 selesai
 
 ## Completed
+
+### Tabel tab Alert melebar di HP (375 px)
+
+**What:** Di lebar 375 px kolom Status terpotong, kolom Dibuat dan tombol ↻/✕ di luar layar. Ubah tab Alert jadi kartu/baris bertumpuk di layar sempit.
+
+**Why:** Temuan T6 Tahap 4 langkah 7; tombol hapus/aktifkan ulang sulit dijangkau di HP.
+
+**Context:** `frontend/src/alerts/AlertsTab.tsx`, `App.css`.
+
+**Effort:** S
+**Priority:** P2
+**Depends on:** Tahap 4 selesai
+
+**Completed:** T5-2 (2026-10-19): tab Alert jadi kartu < 600 px (CSS `.alerts-table`).
 
 ### Uji HP Tahap 4: HTTPS Tailscale + Web Push (sebelum Tahap 5)
 
