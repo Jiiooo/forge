@@ -56,3 +56,4 @@ Catatan untuk reviewer:
 - Tidak diuji: tanggal lebih tua dari riwayat di terminal nyata (hanya di tes unit), `?bench=`.
 
 ## Review (diisi perancang)
+Diterima (Opus, 2026-10-19). `npm test` dijalankan ulang: 156 lulus; `replay/` tidak mengimpor sendCommand. Diff 3655541 dibaca: controller murni dengan invarian tanpa bar masa depan, OrderPanel hanya mendapat prop `lockedReason`. Penyimpangan kecil diterima: tanpa garis biru/peredupan di mode pilih (crosshair + petunjuk). Catatan terbuka: bucket H4/D1 bar parsial memakai batas UTC, sedangkan bar broker memakai jam server, sehingga bar TF besar di replay bisa beda dari bar live broker (dicatat untuk T6, bukan pemblokir). Klik bar di layar sentuh diuji di T6.
