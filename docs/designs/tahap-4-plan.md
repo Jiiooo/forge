@@ -517,3 +517,28 @@ Tidak ada.
 - **VERDICT:** belum ada review yang CLEAR; eng review required (status issues_open karena temuan dicatat sebagai pekerjaan T1–T6, bukan karena keputusan terbuka). Rencana siap diimplementasikan setelah pengguna menyetujui.
 
 NO UNRESOLVED DECISIONS
+
+## Hasil uji nyata Tahap 4 (T6, 2026-10-19)
+
+Server uji `127.0.0.1:8011` (DB + password uji di scratchpad, bukan milik pengguna), akun demo `exness-demo-1`, BTCUSD. Server uji kedua `:8012` untuk D3. Tidak ada kode yang diubah. Terminal MT5 pengguna tidak disentuh.
+
+| Langkah | Hasil | Bukti |
+|---|---|---|
+| 1. Tes otomatis | **LULUS** | `pytest -q` 302 lulus; `npm test` 205 lulus (24 berkas); `npm run build` OK; `npx vitest run` 3x berturut-turut semuanya hijau, `drawing/PositionOrder.test.tsx` tidak goyah. `git status` bersih di awal. |
+| 2. Replay tanpa bocor | **LULUS** | Kursor 02:15 UTC (M15). Bar H1 02:00 di chart replay: O 82352.07 H 82515.58 L 82255.24 C 82270.04 Vol 2134 = agregasi 2 bar M15 (02:00, 02:15) dari `GET /api/candles` (sama persis). Bar H1 penuh milik broker: H 82722.90, C 82609.93, Vol 4717 (tidak terlihat di replay). Ganti ke M5 lalu H4 lalu M15: waktu kursor tetap 09:15 (waktu lokal UTC+7). Catatan: bar M15 yang masih berjalan saat replay dimulai berisi data pada saat dimuat (bukan kebocoran, tetapi beda dari `/api/candles` yang dipanggil kemudian). H4/D1: bar broker akun ini jatuh di 00:00 UTC (server broker UTC+0), jadi batas UTC pada agregasi sama; selisih karena offset server TIDAK teramati di akun ini, risiko tetap ada untuk broker ber-offset. |
+| 3. Replay trading | **LULUS** | BUY, SELL dengan SL, Flat -> 2 trx (-2.72 USD). Tab dipindahkan tanpa keluar (pagehide) -> `POST /api/replay-sessions` 200 dan sesi 23a66875 (2 trx) ada di daftar. `GET /api/commands` = `[]`, `/api/positions` = `[]`, `/api/orders` = `[]`, log server 0x `POST /api/commands`. Sesi T4 juga tampil di Jurnal setelah reload. Catatan: pagehide diuji dengan navigasi tab, bukan menutup jendela. |
+| 4. Alert tab tertutup | **LULUS** | Alert Crossing @ 82726.56 (bid 82701.56) dibuat 11:48:04; seluruh tab ditutup (pane browser ditutup). Polling `GET /api/alerts`: status `fired`, fired_price 82733.61, fired_at 1792385305089 (11:48:25). Dipicu server sendiri tanpa klien WS. Alert dibuat lewat API dengan cookie sesi (ref_side dihitung server), bukan lewat dialog (dialog sudah teruji di T5). |
+| 5. Geser garis alert | **BELUM DIUJI (UI)** | Klik pilih + `left_click_drag` pada garis tidak memunculkan chip (drag sintetis tidak menggerakkan overlay, sama seperti T5); harga di server tetap 82726.56 versi 3. Sebagai pengganti hanya endpoint: `PUT version=3 price=82900` -> versi 4, ref_side dihitung ulang (-1); PUT dengan versi lama -> 409. Jalur geser->chip->PUT hanya diuji Vitest. |
+| 6. Tidak dipantau (D3) | **LULUS sebagian** | DB uji terpisah + `accounts.json` dengan terminal `D:\tidak-ada\terminal64.exe` (akun `ghost-1`, state RESTARTING, tanpa menyentuh terminal pengguna), alert aktif dimasukkan lewat DB uji, plus 1 langganan push palsu. `GET /api/alerts` -> `monitored: false`; tab Alert menampilkan peringatan "Akun tidak dipantau..." dan status "Tidak dipantau" (screenshot). Setelah ±75 dtk log memuat tepat satu `Push gagal (WebPushException): Invalid p256dh key specified` (langganan palsu), dan tetap 1 setelah 2,5 menit: notify "unmonitored" dikirim sekali. **BELUM DIUJI**: garis abu-abu putus-putus di chart (akun tidak sehat tidak punya chart, hanya Vitest) dan notify "monitored" saat pulih (akun uji tidak bisa pulih; hanya pytest). |
+| 7. Tab Alert 375 px | **LULUS sebagian** | Emulasi 375 px: tab Alert, badge, peringatan, tombol "Aktifkan notifikasi" terbaca. **Temuan:** tabel melebar; kolom Status terpotong dan kolom Dibuat serta tombol ↻/✕ berada di luar layar (harus geser horizontal). Dialog lembar bawah sudah teruji di T5. Bukan perbaikan T6; usul perbaikan ke TODOS. |
+| 8. HP + Web Push | **BELUM DIUJI** | Di browser pane izin notifikasi "denied" (pesan tampil rapi), jadi pendaftaran push/"Kirim uji"/`sw.js` belum pernah jalan nyata. Instruksi untuk pengguna di bawah. |
+
+### Instruksi uji di HP (untuk pengguna)
+1. Aktifkan "HTTPS Certificates" di admin console Tailscale (DNS) bila belum.
+2. `powershell -ExecutionPolicy Bypass -File backend\run-tailscale.ps1` (pertama kali `tailscale serve` bisa meminta konfirmasi; bila gagal skrip tetap jalan lewat http).
+3. Di Chrome Android buka `https://<magicdns>`, login, tab Alert -> "Aktifkan notifikasi" -> izinkan -> "Kirim uji" -> notifikasi muncul walau Chrome ditutup.
+4. Buat alert dekat harga, kunci HP -> notifikasi alert muncul.
+5. Cek juga klik bar replay dengan ketukan dan geser garis alert dengan jari (belum pernah diuji di layar sentuh/drag nyata).
+
+### Pembersihan
+Alert dan 2 sesi replay uji dihapus, kedua server uji dihentikan. Tidak ada perintah, posisi, atau order baru di akun demo dari uji ini (`/api/commands`, `/api/positions`, `/api/orders` kosong; 0 `POST /api/commands` di log). DB dan password pengguna tidak disentuh.

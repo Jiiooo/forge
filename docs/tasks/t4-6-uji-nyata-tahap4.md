@@ -1,6 +1,6 @@
 # Tugas: Tahap 4 T6 — uji nyata replay & alert
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -46,5 +46,7 @@ Membuktikan di aplikasi nyata (browser PC, akun demo) bahwa replay tidak bocor m
 - Butuh keputusan pengguna
 
 ## Laporan (diisi pelaksana)
+Hasil lengkap dan bukti ada di `docs/designs/tahap-4-plan.md` bagian "Hasil uji nyata Tahap 4 (T6, 2026-10-19)". Ringkas: langkah 1 LULUS (302 pytest, 205 vitest x3 hijau, build OK, PositionOrder tidak goyah); 2 LULUS (bar H1 parsial sama persis dengan agregasi M15; waktu kursor tetap saat ganti TF); 3 LULUS (sesi tersimpan lewat pagehide, `/api/commands` kosong, tanpa posisi/order); 4 LULUS (alert terpicu server saat semua tab tertutup, fired_price 82733.61); 5 BELUM DIUJI di UI (drag sintetis tidak menggerakkan overlay; PUT API versi 3->4 dan 409 teruji); 6 LULUS sebagian (monitored=false, label "Tidak dipantau", tepat satu notify "unmonitored"; garis abu-abu dan notify "monitored" belum teruji nyata); 7 LULUS sebagian dengan temuan (di 375 px tabel Alert terpotong, kolom Status/Dibuat dan tombol aksi harus digeser horizontal); 8 BELUM DIUJI (izin notifikasi ditolak di browser pane; instruksi HP ditulis).
+Tidak ada langkah GAGAL yang butuh perbaikan kode; satu temuan UI kecil (langkah 7) untuk dicatat ke TODOS oleh perancang. Tidak ada order/posisi/perintah baru di akun demo, DB dan password pengguna tidak disentuh, server uji dihentikan.
 
 ## Review (diisi perancang)
