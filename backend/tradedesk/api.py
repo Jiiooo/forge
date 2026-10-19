@@ -229,6 +229,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         st["registry"].save_symbol_map(account_id, proposals, keep_confirmed=True)
         return rows, ambiguous
 
+    def is_https(request: Request) -> bool:
+        origin = request.headers.get("origin", "")
+        return origin.startswith("https://") and origin in settings.allowed_origins
+
     # ---------- tanpa sesi ----------
     public = APIRouter(prefix="/api")
 
@@ -242,17 +246,18 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             token = st["auth"].login(password, ip)
         except LoginError as e:
             raise HTTPException(e.status, e.message)
-        # Secure tidak bisa dipasang di HTTP; akses jarak jauh hanya lewat Tailscale yang terenkripsi (D3).
-        response.set_cookie(COOKIE, token, max_age=SESSION_S, httponly=True, samesite="strict", path="/")
+        # Secure bila halaman dibuka lewat HTTPS (D5): Origin https DAN terdaftar. Header X-Forwarded-* tidak dipercaya.
+        response.set_cookie(COOKIE, token, max_age=SESSION_S, httponly=True, samesite="strict", path="/",
+                            secure=is_https(request))
         return {"ok": True}
 
     # ---------- wajib sesi ----------
     api = APIRouter(prefix="/api", dependencies=[Depends(require_session)])
 
     @api.post("/logout")
-    def logout(response: Response, token: str = Depends(require_session)) -> dict:
+    def logout(request: Request, response: Response, token: str = Depends(require_session)) -> dict:
         st["auth"].logout(token)
-        response.delete_cookie(COOKIE, path="/")
+        response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict", secure=is_https(request))
         return {"ok": True}
 
     @api.get("/me")

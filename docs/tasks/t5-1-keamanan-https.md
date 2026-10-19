@@ -43,4 +43,33 @@ Baca dulu di docs/designs/tahap-5-plan.md: R1 (D5), "Hasil gerbang G1", dan "Tem
 
 ## Laporan (diisi pelaksana)
 
+**Selesai, kecuali audit /cso (tidak bisa jalan, lihat poin 4).**
+
+1. Cookie Secure: `is_https()` di `backend/tradedesk/api.py` (Origin diawali `https://` DAN ada di `allowed_origins`; `X-Forwarded-*` tidak dipercaya). Dipakai oleh `/login` (set_cookie) dan `/logout` (delete_cookie dengan atribut sama: httponly, samesite=strict, secure). Catatan: `/login` REST memang tidak punya aturan tolak-origin (hanya WS); origin https tak terdaftar tetap bisa login tetapi cookie-nya tanpa Secure, tidak ada perubahan perilaku penolakan.
+2. Config: `allowed_origins` sudah menerima `TRADEDESK_PUBLIC_ORIGINS` saat host 127.0.0.1; tidak ada perubahan kode config, hanya tes.
+3. `backend/run-tailscale.ps1` ditulis ulang (bawaan HTTPS/127.0.0.1, serve dengan batas 20 dtk → `exit 1` tanpa jatuh ke http, `-AllowHttp`, `-DryRun`). Tidak dijalankan tanpa `-DryRun`.
+4. **/cso tidak bisa jalan:** launcher ttepercaya `~/.claude/skills/gstack/bin/gstack-cso-launcher[.exe]` tidak ada (`ls ~/.claude/skills/gstack/bin/ | grep -i cso` kosong; hanya `cso/sections/audit-phases.md` ada). Sesuai skill: laporan **not assessed**, tidak ada alat repo dijalankan. Prasyarat: pasang ulang/upgrade gstack (`/gstack-upgrade` atau `./setup`) agar `gstack-cso-launcher` ada. Tidak ada temuan P0/P1/P2.
+5. CLAUDE.md langkah 5 diperbarui (HTTPS, 127.0.0.1, `-AllowHttp`, klaim firewall dihapus).
+
+Tes: backend `pytest -q` = 309 lulus (termasuk 7 tes baru di `backend/tests/test_https.py`); frontend `npm test` = 205 lulus (24 file).
+
+Keluaran `-DryRun`:
+```
+[DryRun] Tidak ada yang dijalankan.
+TRADEDESK_HOST=127.0.0.1
+TRADEDESK_ALLOW_REMOTE=(tidak diset)
+TRADEDESK_PUBLIC_ORIGINS=https://pc.tailnet.ts.net
+Perintah: tailscale serve --bg --https=443 http://127.0.0.1:8000  (batas waktu 20 dtk)
+Perintah: .\.venv\Scripts\python.exe -m tradedesk.api
+```
+Keluaran `-DryRun -AllowHttp`:
+```
+WARNING: MODE DARURAT: tanpa HTTPS. ...
+[DryRun] Tidak ada yang dijalankan.
+TRADEDESK_HOST=100.64.0.11
+TRADEDESK_ALLOW_REMOTE=1
+TRADEDESK_PUBLIC_ORIGINS=http://pc.tailnet.ts.net:8000,http://jiiooo-1:8000
+Perintah: .\.venv\Scripts\python.exe -m tradedesk.api
+```
+
 ## Review (diisi perancang)
