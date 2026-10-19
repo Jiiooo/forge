@@ -1,6 +1,6 @@
 # Tugas: T6 uji nyata Tahap 3 (alat gambar)
 
-Status: BUTUH KEPUTUSAN
+Status: SELESAI (bench HP: BELUM DIUJI, tugas pengguna)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -55,6 +55,8 @@ Rincian lengkap: bagian "Hasil uji nyata Tahap 3 (T6, 2026-10-18)" di `docs/desi
 - GAGAL sebagian: 4 (D7). Setelah restart server, PUT geseran Rectangle dijawab 409 "Menunggu jam server broker terdeteksi"; klien menganggapnya konflik versi dan membuang antrian, jadi geseran hilang. Ikon "Belum tersimpan" benar dan pulih dalam 27 dtk; gambar baru tersimpan.
 - Bench HP: BELUM DIUJI (instruksi untuk pengguna ada di dokumen hasil).
 - Server uji di port 8010 (DB scratchpad); port 8000 dipakai proses lain yang tidak disentuh. Server uji sudah dimatikan, gambar uji dihapus, tidak ada order/posisi tersisa.
+
+**Uji ulang langkah 4 (setelah 35c5e84), 2026-10-19: LULUS.** Server mati → buat Hline + geser Rectangle → "Belum tersimpan (2)" → server hidup: PUT 503 (offset belum terdeteksi) lalu PUT 200 untuk keduanya; Rectangle v2 titik baru, Hline v1; ikon hilang, reload menampilkan keduanya. Gambar uji dihapus, server dimatikan. Rincian di tahap-3-plan.md.
 
 ## Review (diisi perancang)
 - 2026-10-18 (Opus): diff 608b107 hanya menyentuh dua file dokumen, sesuai lingkup. Langkah 3a–3d, 5, 6 diterima LULUS. 3e diterima sebagian: respons 409 di server terbukti, jalur UI-nya belum.

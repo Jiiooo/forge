@@ -794,3 +794,9 @@ Lingkungan: server uji di port 8010 dengan `TRADEDESK_DB` di scratchpad dan pass
 - Dengan dua klik berurutan tanpa gerak mouse di antaranya, Trendline terbentuk dengan dua titik identik (input sintetis; tidak dianggap bug).
 - Label sumbu harga BTCUSD di tampilan H1 terbaca seperti "$1,8xx" sementara harga sebenarnya 81.8xx (kemungkinan format sumbu); belum diselidiki.
 - Memilih Trendline dengan klik menaikkan versinya (v4→v5) tanpa perubahan geometri; kemungkinan simpan yang tidak perlu.
+
+### Uji ulang langkah 4 (setelah 35c5e84), 2026-10-19: LULUS
+Setup sama (port 8010, DB scratchpad, BTCUSD H1, akun demo). Rectangle disiapkan lebih dulu (PUT 200), server dimatikan, lalu di browser dibuat 1 Horizontal line baru dan sudut Rectangle digeser. Ikon "Belum tersimpan (2)" muncul, gambar tetap di layar. Server dinyalakan lagi.
+- Network: PUT gagal `ERR_CONNECTION_REFUSED` (server mati) → **503** untuk Rectangle dan Hline sesaat setelah server naik (offset belum terdeteksi; sebelumnya 409 dan edit hilang) → **200** untuk keduanya. Log server: 503, 503, 200, 200.
+- Server: Rectangle v2 dengan titik baru (79459.8), Hline v1 tersimpan.
+- Ikon hilang ≤ 46 dtk sejak server dinyalakan (diukur saat pengecekan; tidak ada ikon setelah itu); setelah reload kedua perubahan ada. Gambar uji dihapus, server uji dimatikan, tidak ada order/posisi.
