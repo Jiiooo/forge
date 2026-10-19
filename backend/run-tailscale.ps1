@@ -38,6 +38,7 @@ $env:TRADEDESK_PUBLIC_ORIGINS = $origins
 if (-not $AllowHttp) {
     # Tanpa batas waktu, `tailscale serve --bg` menunggu selamanya bila Serve belum aktif di tailnet.
     $p = Start-Process -FilePath $ts -ArgumentList @('serve', '--bg', '--https=443', 'http://127.0.0.1:8000') -NoNewWindow -PassThru
+    $null = $p.Handle  # PowerShell 5.1: tanpa membaca Handle, ExitCode kosong setelah proses selesai
     if (-not $p.WaitForExit(20000)) {
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
         Write-Error "tailscale serve tidak selesai dalam 20 dtk. Aktifkan Serve dan 'HTTPS Certificates' di admin console Tailscale (tab DNS / URL yang dicetak tailscale di atas), lalu jalankan ulang. Pakai -AllowHttp hanya untuk darurat."
