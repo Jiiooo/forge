@@ -68,3 +68,15 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Depends on:** Tahap 3 selesai
 
 ## Completed
+
+### Bench HP fisik Tahap 3 (sebelum Tahap 5)
+
+**What:** Jalankan `backend\run-tailscale.ps1`, buka `http://<magicdns>:8000/?bench=500` di Chrome Android, catat p95 (target ≤ 33 ms). Cek juga tekan lama 500 ms untuk memilih gambar dan tombol "Selesai" untuk alat bertitik bebas.
+
+**Why:** Hanya bagian ini dari uji Tahap 3 yang belum diuji (T6, 2026-10-19). Emulasi mode HP di browser bawaan tidak bisa mengukur (frame 0). Pengguna memilih menundanya.
+
+**Context:** Bagian hasil T6 di docs/designs/tahap-3-plan.md. Bila p95 gagal, ikuti urutan cadangan §1 di dokumen itu sebelum memperluas Tahap 4/5.
+
+**Effort:** S (human: ~10 menit)
+**Priority:** P1 sebelum Tahap 5
+**Depends on:** Tailscale PC tersambung
