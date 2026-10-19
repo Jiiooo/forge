@@ -1,6 +1,6 @@
 # Tugas: Tahap 4 T3 — Batch 4a: bar replay
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -40,5 +40,19 @@ Bar replay seperti TradingView: pilih bar awal (klik di chart atau tanggal), lal
 - Jangan pernah mengirim order; replay tidak boleh mengimpor `sendCommand`
 
 ## Laporan (diisi pelaksana)
+Selesai. `npm test` 156 lulus (22 baru), `npx tsc -b` bersih, `npm run build` OK, pytest backend 283 lulus.
+
+Dibuat: `replay/controller.ts` (murni; agregasi inkremental, muat blok maju bila sisa < 500, rebase ke TF lebih kecil, seekTime, timer disuntik), `useReplay.ts`, `ReplayBar.tsx` (+ slot kosong `.rb-slot[data-slot=trading]` untuk T4), tes controller dan ReplayBar. Perubahan kecil: `LiveChart.tsx` (prop `replay`/`onPickBar`; saat replay data loader memakai pengendali, subscribeBar live tidak dipakai, garis order disembunyikan, badge REPLAY), `Topbar.tsx` (tombol Replay), `App.tsx`/`App.css`, dan `trading/OrderPanel.tsx` (hanya prop opsional `lockedReason`; panel order menampilkan "Chart sedang replay" dan tombol nonaktif; PositionOrder dinonaktifkan lewat `ready`). Replay tidak mengimpor `sendCommand`.
+
+Mekanisme: masuk/keluar replay membuat ulang chart (deps `replaying`), perubahan data total (mundur, lompat, ganti TF dasar) memakai `chart.resetData()`, langkah maju mendorong bar lewat callback `subscribeBar`.
+
+Uji browser PC (server uji port 8011, DB + password uji di scratchpad; DB pengguna tidak disentuh), akun demo exness-demo-1, simbol XAUUSD (bukan BTCUSD; mekanismenya sama, BTCUSD tidak sempat dicoba): Replay -> klik bar -> mulai di 07:00; maju/mundur 1 bar; play 1 bar/dtk (07:15 -> 08:30 dalam ±4 dtk) lalu pause; ganti ke H1 (bar 08:00 parsial, close = close M15 08:30); ganti ke M5 (kursor tetap 08:30, data dimuat ulang); ⏩ kembali ke live (bar sampai terbaru, panel order aktif lagi). Emulasi 375 px: bar muat (4 baris, tombol 40 px) setelah `bottom` dinaikkan di atas sheet Order. Tidak ada error konsol selain 401 saat saya tidak sengaja menekan Keluar.
+
+Catatan untuk reviewer:
+- Klik bar di chart memakai pointerdown/up + `convertFromPixel` (onCandleBarClick dan onCrosshairChange v10 tidak memberi timestamp andal). Di layar sentuh belum diuji (bench HP fisik memang ditunda).
+- Pick-mode: garis biru khusus/peredupan area kanan tidak dibuat; yang dipakai crosshair bawaan + hint "Klik bar awal replay · Esc batal".
+- Batas periode H4/D1 memakai UTC sesuai rencana; broker dengan offset server bukan 0 bisa punya bucket H4/D1 sendiri yang berbeda dari agregasi ini (bar parsial TF besar bisa sedikit tidak identik dengan bar broker). Perlu dicatat bila dipakai untuk analisis serius.
+- Memulai di TF besar (mis. D1) lalu turun ke TF kecil memakai bar kecil terakhir <= waktu kursor sesuai D4, jadi sebagian isi bar besar terakhir hilang dari pandangan (disengaja agar tak melihat masa depan).
+- Tidak diuji: tanggal lebih tua dari riwayat di terminal nyata (hanya di tes unit), `?bench=`.
 
 ## Review (diisi perancang)

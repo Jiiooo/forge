@@ -18,6 +18,8 @@ interface Props {
   chartType: ChartType
   onChartType: (t: ChartType) => void
   onOpenIndicators: () => void
+  replayOn: boolean
+  onReplay: () => void
   onOpenSymbolMap: () => void
   onLogout: () => void
 }
@@ -45,6 +47,8 @@ export function Topbar(p: Props) {
         {CHART_TYPES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
       </select>
       <button className="tb" onClick={p.onOpenIndicators}>ƒ<span className="hide-m"> Indikator</span></button>
+      <button className={`tb ${p.replayOn ? 'on' : ''}`} aria-pressed={p.replayOn} onClick={p.onReplay}
+              title="Replay — putar ulang pasar bar demi bar (Shift+→ maju, Spasi play/pause)">⏪<span className="hide-m"> Replay</span></button>
       <div className="grow" />
       <button className="tb hide-m" onClick={p.onOpenSymbolMap} title="Pengaturan → Simbol">⚙ Simbol</button>
       <button className="tb" onClick={p.onLogout} title="Keluar">⎋<span className="hide-m"> Keluar</span></button>

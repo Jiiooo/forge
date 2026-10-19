@@ -23,6 +23,8 @@ import { POSITION_TOOLS } from './drawing/positionDraft'
 import { useDrawings } from './drawing/useDrawings'
 import { DEFAULT_DRAWING, type DrawingPrefs } from './store'
 import { useTrading } from './trading/useTrading'
+import { ReplayBar } from './replay/ReplayBar'
+import { useReplay } from './replay/useReplay'
 import './App.css'
 
 export default function App() {
@@ -93,6 +95,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
   // lapisan gambar (Tahap 3): hook dipanggil sebelum return awal agar urutan hook tetap
   const perNow = prefs?.perAccount[accountId] ?? { symbol: watch[0] ?? 'XAUUSD', tf: 'M15' as Tf }
   const dprefs: DrawingPrefs = prefs?.drawing ?? DEFAULT_DRAWING
+  const replay = useReplay(accountId, perNow.symbol, perNow.tf)
+  const replaying = replay.mode !== 'off'
   const drawings = useDrawings(chart, accountId, perNow.symbol, perNow.tf, digits(perNow.symbol),
                                health[accountId]?.offset_known ?? false, {
     cursor, magnet: dprefs.magnet, stay: dprefs.stay, lockAll, hidden: hidden.drawings,
@@ -124,6 +128,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
         symbolLabel={display(per.symbol)} onOpenSymbol={() => setDialog('symbol')}
         tf={per.tf} onTf={(tf) => setPer({ tf })}
         chartType={prefs.chartType} onChartType={(chartType) => updatePrefs((p) => ({ ...p, chartType }))}
+        replayOn={replaying} onReplay={replay.toggle}
         onOpenIndicators={() => setDialog('indicators')} onOpenSymbolMap={() => setDialog('symbolmap')}
         onLogout={() => api.logout().finally(onLogout)}
       />
@@ -137,12 +142,14 @@ function Main({ onLogout }: { onLogout: () => void }) {
           <LiveChart accountId={accountId} symbol={per.symbol} digits={digits(per.symbol)} tf={per.tf}
                      chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
                      positions={trading.positions} orders={trading.orders} canTrade={ready && tradeMode === 'demo'}
-                     onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}>
+                     onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
+                     replay={replay.source} onPickBar={replay.mode === 'pick' ? replay.pickBar : undefined}>
+            <ReplayBar replay={replay} />
             {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
             <FloatingProps drawings={drawings}>
               {drawings.selected && POSITION_TOOLS.has(drawings.selected.tool) && (
                 <PositionOrder drawing={drawings.selected} accountId={accountId} symbol={per.symbol} label={display(per.symbol)}
-                               tradeMode={tradeMode} ready={ready} commands={trading.commands} settings={tradeSettings}
+                               tradeMode={tradeMode} ready={ready && !replay.source} commands={trading.commands} settings={tradeSettings}
                                setExtra={drawings.setExtra} />
               )}
             </FloatingProps>
@@ -167,7 +174,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      available={rows.map((r) => r.name)} active={per.symbol}
                      onSelect={(symbol) => { setPer({ symbol }); setView('chart') }} onChange={changeWatch} />
           <OrderPanel accountId={accountId} symbol={per.symbol} label={display(per.symbol)} tradeMode={tradeMode}
-                      ready={ready} commands={trading.commands} settings={tradeSettings} onSettings={changeTradeSettings} />
+                      ready={ready} commands={trading.commands} settings={tradeSettings} onSettings={changeTradeSettings}
+                      lockedReason={replaying ? 'Chart sedang replay' : undefined} />
         </div>
       </div>
       <MobileNav view={view} onView={setView} />

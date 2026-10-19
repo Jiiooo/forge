@@ -10,6 +10,7 @@ import {
 import { money } from '../trading/validate'
 import { benchCount, runBench, type BenchResult } from '../drawing/bench'
 import type { CursorMode } from '../drawing/catalog'
+import type { ReplaySource } from '../replay/useReplay'
 
 const PERIOD: Record<Tf, Period> = {
   M1: { type: 'minute', span: 1 }, M5: { type: 'minute', span: 5 }, M15: { type: 'minute', span: 15 },
@@ -45,12 +46,14 @@ interface Props {
   hideIndicators?: boolean
   hidePositions?: boolean
   cursor?: CursorMode
+  replay?: ReplaySource                       // bar replay aktif: data dari pengendali replay, bukan live
+  onPickBar?: (timestamp: number) => void     // mode pilih bar awal replay: klik bar → panggil
   children?: ReactNode                        // elemen di atas chart (properti gambar, tombol Selesai)
 }
 
 export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators, health,
                             positions = [], orders = [], canTrade = false, onChart, hideIndicators = false,
-                            hidePositions = false, cursor = 'cross', children }: Props) {
+                            hidePositions = false, cursor = 'cross', replay, onPickBar, children }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const chartRef = useRef<Chart | null>(null)
   const [error, setError] = useState('')
@@ -58,6 +61,10 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   const ready = health?.state === 'HEALTHY' || health?.state === 'DEGRADED'
   const offsetKnown = health?.offset_known ?? false
   const shownIndicators = useMemo(() => (hideIndicators ? [] : indicators), [hideIndicators, indicators])
+  const replaying = !!replay
+  const replayRef = useRef(replay)
+  replayRef.current = replay
+  const resetSeen = useRef(-1)
   const latest = useRef({ chartType, indicators: shownIndicators })
   latest.current = { chartType, indicators: shownIndicators }
 
@@ -72,12 +79,18 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     chart.setSymbol({ ticker: symbol, pricePrecision: digits, volumePrecision: 0 })
     chart.setPeriod(PERIOD[tf])
     let unsub: (() => void) | undefined
+    const rp = replayRef.current
+    resetSeen.current = rp?.resetKey ?? -1
     chart.setDataLoader({
       getBars: async ({ type, timestamp, callback }) => {
         try {
           // KLineChart v10: 'forward' = data LEBIH LAMA (ditempel di kiri), 'backward' = data lebih baru (di kanan).
           // Data baru datang lewat subscribeBar, jadi 'backward' tidak pernah diminta.
-          if (type === 'init') {
+          if (rp) {
+            // replay: hanya bar sampai kursor; tidak pernah memuat bar live atau riwayat lebih lama dari yang dimiliki pengendali
+            callback(type === 'init' ? rp.bars(tf) : [], { forward: false, backward: false })
+            if (type === 'init') setDataReady((n) => n + 1)
+          } else if (type === 'init') {
             const r = await api.candles(accountId, symbol, tf, 1000)
             callback(r.bars.map(toK), { forward: r.bars.length > 0, backward: false })
             setDataReady((n) => n + 1)  // garis trading butuh bar terakhir sebagai titik waktu
@@ -95,7 +108,8 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
         }
       },
       subscribeBar: ({ callback }) => {
-        unsub = live.subscribeBars(accountId, symbol, tf, (b) => callback(toK(b)))
+        if (rp) { rp.bind(callback); unsub = () => rp.bind(null) }
+        else unsub = live.subscribeBars(accountId, symbol, tf, (b) => callback(toK(b)))
       },
       unsubscribeBar: () => unsub?.(),
     })
@@ -111,7 +125,44 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       dispose(chart) // lewat instance: aman untuk efek ganda React StrictMode
     }
     // offsetKnown ikut: saat zona waktu baru terdeteksi, data dimuat ulang dalam UTC
-  }, [accountId, symbol, digits, tf, ready, offsetKnown])
+  }, [accountId, symbol, digits, tf, ready, offsetKnown, replaying])
+
+  // data replay berubah total (mundur, lompat, mulai ulang, ganti TF dasar): muat ulang lewat data loader
+  const resetKey = replay?.resetKey
+  useEffect(() => {
+    if (resetKey === undefined || resetSeen.current === resetKey) return
+    resetSeen.current = resetKey
+    chartRef.current?.resetData()
+  }, [resetKey])
+
+  // mode pilih bar awal replay
+  const picking = !!onPickBar
+  const onPickRef = useRef(onPickBar)
+  onPickRef.current = onPickBar
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!picking || !chart) return
+    // klik tanpa geser = pilih bar di bawah kursor (konversi piksel → indeks bar → waktu bar nyata)
+    let down: { x: number; y: number } | null = null
+    const node = el.current
+    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY } }
+    const onUp = (e: PointerEvent) => {
+      const moved = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : 99
+      down = null
+      if (moved >= 5 || !node) return
+      const r = node.getBoundingClientRect()
+      const pt = chart.convertFromPixel([{ x: e.clientX - r.left, y: e.clientY - r.top }], { paneId: CANDLE_PANE }) as Array<{ dataIndex?: number }>
+      const list = chart.getDataList()
+      const i = Math.max(0, Math.min(list.length - 1, pt[0]?.dataIndex ?? -1))
+      if (list[i]) onPickRef.current?.(list[i].timestamp)
+    }
+    node?.addEventListener('pointerdown', onDown, true)
+    node?.addEventListener('pointerup', onUp, true)
+    return () => {
+      node?.removeEventListener('pointerdown', onDown, true)
+      node?.removeEventListener('pointerup', onUp, true)
+    }
+  }, [picking, dataReady])
 
   // Spike 3a: ?bench=N membuat N gambar lalu mengukur waktu frame saat chart digeser (rencana Tahap 3 §1)
   const [bench, setBench] = useState<BenchResult | null>(null)
@@ -144,8 +195,9 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   }, [cursor, dataReady])
 
   // ---------- garis entry/SL/TP + geser-untuk-ubah (Tahap 2) ----------
-  const lines = useMemo(() => (hidePositions ? [] : linesFor(positions, orders, symbol, digits)),
-                        [positions, orders, symbol, digits, hidePositions])
+  const hideLines = hidePositions || replaying      // garis order/posisi nyata tidak ikut replay
+  const lines = useMemo(() => (hideLines ? [] : linesFor(positions, orders, symbol, digits)),
+                        [positions, orders, symbol, digits, hideLines])
   const key = linesKey(lines)
   const linesRef = useRef<TradeLine[]>(lines)
   linesRef.current = lines
@@ -171,7 +223,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   }, [])
 
   const extendOf = useCallback((line: TradeLine, isSelected: boolean): LineExtend =>
-    ({ ...line, draggable: line.draggable && canTrade, selected: isSelected, digits }), [canTrade, digits])
+    ({ ...line, draggable: line.draggable && canTrade && !replaying, selected: isSelected, digits }), [canTrade, replaying, digits])
 
   const setLine = useCallback((line: TradeLine, opts: { selected: boolean; price?: number }) => {
     const chart = chartRef.current
@@ -264,9 +316,11 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   }
 
   return (
-    <div className="chart-wrap">
+    <div className={`chart-wrap${picking ? ' picking' : ''}${replaying ? ' replaying' : ''}`}>
       {/* Elemen chart selalu ada: kalau diganti placeholder, dispose() KLineChart gagal (removeChild). */}
       <div ref={el} className="chart" />
+      {replaying && <div className="replay-badge" role="status">REPLAY</div>}
+      {picking && <div className="drawing-hint" role="status">Klik bar awal replay · Esc batal</div>}
       {!ready && <div className="placeholder">Menunggu akun terhubung…</div>}
       {error && <div className="chart-error" onClick={() => setError('')}>{error} ✕</div>}
       {bench && (

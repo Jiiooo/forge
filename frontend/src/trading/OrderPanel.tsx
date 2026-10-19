@@ -21,9 +21,10 @@ interface Props {
   commands: Command[]
   settings: TradeSettings | null
   onSettings: (v: Partial<TradeSettings>) => void
+  lockedReason?: string                 // mis. "Chart sedang replay": tombol order nonaktif
 }
 
-export function OrderPanel({ accountId, symbol, label, tradeMode, ready, commands, settings, onSettings }: Props) {
+export function OrderPanel({ accountId, symbol, label, tradeMode, ready, commands, settings, onSettings, lockedReason }: Props) {
   const [spec, setSpec] = useState<SymbolSpec | null>(null)
   const [quote, setQuote] = useState<{ bid: number; ask: number } | null>(null)
   const [type, setType] = useState<OrderType>('market')
@@ -120,7 +121,7 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, ready, command
   }
 
   const spread = quote && spec ? Math.round((quote.ask - quote.bid) / spec.point) : null
-  const disabled = !ready || !spec || !quote || busy || !!blocking || !isDemo
+  const disabled = !ready || !spec || !quote || busy || !!blocking || !isDemo || !!lockedReason
   const confirmRows = useMemo(() => {
     if (!confirm) return []
     const d = confirm.draft
@@ -144,6 +145,7 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, ready, command
         <b>{label}</b>
         <span className="muted small">{spread == null ? '' : `spread ${spread}`}</span>
       </div>
+      {lockedReason && <p className="blocked" role="alert">{lockedReason}</p>}
       {!isDemo && tradeMode && <p className="blocked" role="alert">Order diblokir untuk akun ini ({tradeMode.toUpperCase()})</p>}
       <div className="seg" role="tablist" aria-label="Tipe order">
         {(['market', 'limit', 'stop'] as const).map((t) => (
