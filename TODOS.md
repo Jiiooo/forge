@@ -67,6 +67,38 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P3
 **Depends on:** Tahap 3 selesai
 
+### Alert pada gambar dan indikator
+
+**What:** Alert saat harga menembus gambar (trendline, kanal, hline dari alat gambar) atau saat indikator (RSI, MA) melewati nilai tertentu, dicek di server.
+
+**Why:** Fitur yang sering dipakai di TradingView. Ditunda lewat keputusan D6 eng review Tahap 4 agar Tahap 4 cukup dengan alert level harga.
+
+**Pros:** Memakai gambar yang sudah disimpan di server (titik waktu UTC + harga), jadi garis bisa dihitung per waktu.
+
+**Cons:** Butuh perhitungan garis miring per bar dan indikator dari candle di server, plus tesnya.
+
+**Context:** Pemeriksa alert Tahap 4 (`backend/tradedesk/alerts.py`) menerima tick; tambahkan jenis kondisi baru yang membaca `drawings` atau candle. Lihat docs/designs/tahap-4-plan.md, R-TODO D6.
+
+**Effort:** M
+**Priority:** P2
+**Depends on:** Tahap 4 selesai
+
+### Replay intrabar dari data M1
+
+**What:** Replay dan simulasi SL/TP memakai bar M1 di dalam tiap candle untuk urutan harga yang lebih realistis.
+
+**Why:** Tahap 4 memakai aturan konservatif "SL dulu" bila SL dan TP tersentuh di candle yang sama. Mockup menyebut intrabar sebagai tahap lanjut. Ditunda lewat keputusan D5 eng review Tahap 4.
+
+**Pros:** Hasil replay trading lebih akurat; `/api/candles` sudah bisa memberi M1.
+
+**Cons:** Unduhan data jauh lebih besar dan dibatasi "Max bars in chart" terminal.
+
+**Context:** `frontend/src/replay/sim.ts` dan agregasi D4 di `controller.ts`. Lihat docs/designs/tahap-4-plan.md.
+
+**Effort:** S
+**Priority:** P3
+**Depends on:** Tahap 4 selesai
+
 ## Completed
 
 ### Bench HP fisik Tahap 3 (sebelum Tahap 5)
