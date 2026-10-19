@@ -800,3 +800,6 @@ Setup sama (port 8010, DB scratchpad, BTCUSD H1, akun demo). Rectangle disiapkan
 - Network: PUT gagal `ERR_CONNECTION_REFUSED` (server mati) → **503** untuk Rectangle dan Hline sesaat setelah server naik (offset belum terdeteksi; sebelumnya 409 dan edit hilang) → **200** untuk keduanya. Log server: 503, 503, 200, 200.
 - Server: Rectangle v2 dengan titik baru (79459.8), Hline v1 tersimpan.
 - Ikon hilang ≤ 46 dtk sejak server dinyalakan (diukur saat pengecekan; tidak ada ikon setelah itu); setelah reload kedua perubahan ada. Gambar uji dihapus, server uji dimatikan, tidak ada order/posisi.
+
+### Bench HP (emulasi, bukan HP fisik), 2026-10-19: BELUM DIUJI
+Percobaan di browser bawaan dengan preset mobile (375x812, UA Android, 5 titik sentuh) dan `/?bench=500`, dua kali: sekali saat sesi tidak terbuka di jendela, sekali setelah sesi dibuka di split view dan pane dibuka. Keduanya menghasilkan "Bench gagal: tab tidak terlihat saat diukur (frame 0)" meski `visibilityState` = visible dan `hasFocus()` = false: `requestAnimationFrame` tidak berjalan di pane ini. (Pada PC desktop bench sama berjalan normal saat pane tampil.) Karena itu p95/fps, throttling CPU 4×, cek tekan lama 500 ms, dan tombol "Selesai" **tidak diukur**; tidak ada angka yang dikarang. Bench HP fisik juga tetap BELUM DIUJI (instruksi di atas).

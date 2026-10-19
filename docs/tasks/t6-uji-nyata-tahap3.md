@@ -58,6 +58,8 @@ Rincian lengkap: bagian "Hasil uji nyata Tahap 3 (T6, 2026-10-18)" di `docs/desi
 
 **Uji ulang langkah 4 (setelah 35c5e84), 2026-10-19: LULUS.** Server mati → buat Hline + geser Rectangle → "Belum tersimpan (2)" → server hidup: PUT 503 (offset belum terdeteksi) lalu PUT 200 untuk keduanya; Rectangle v2 titik baru, Hline v1; ikon hilang, reload menampilkan keduanya. Gambar uji dihapus, server dimatikan. Rincian di tahap-3-plan.md.
 
+**Bench HP emulasi (2026-10-19): BELUM DIUJI.** Preset mobile + `/?bench=500` dua kali, selalu "frame 0" (rAF tidak berjalan di pane meski visible dan sesi sudah split view). Tidak ada angka p95/fps, throttling, tekan lama, atau Selesai. Server uji dimatikan, emulasi dikembalikan ke desktop. Bench HP fisik tetap tugas pengguna.
+
 ## Review (diisi perancang)
 - 2026-10-18 (Opus): diff 608b107 hanya menyentuh dua file dokumen, sesuai lingkup. Langkah 3a–3d, 5, 6 diterima LULUS. 3e diterima sebagian: respons 409 di server terbukti, jalur UI-nya belum.
 - Temuan D7 terkonfirmasi di kode: `backend/tradedesk/api.py:543` memakai 409 untuk kondisi sementara (offset jam broker belum terdeteksi), sedangkan `frontend/src/drawing/store.ts:146` menganggap semua 409 sebagai konflik versi lalu membuang item dari antrian. Perbaikan butuh tugas baru: status sementara (mis. 503) atau kode error yang bisa dibedakan, ditambah tes store "antrian tetap diulang".
