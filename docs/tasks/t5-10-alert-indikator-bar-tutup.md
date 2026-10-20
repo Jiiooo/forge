@@ -41,3 +41,5 @@ Dugaan, belum dibuktikan:
 - Catatan: saya sempat menjalankan `git stash` keliru, langsung `stash pop`; tidak ada perubahan hilang.
 
 ## Review (diisi perancang)
+**Diterima sebagian (Opus, 2026-10-20).** Penyebab (b) terbukti: ada tes yang gagal sebelum perbaikan. Perbaikan 4a523fa membuat `set_history` hanya mengevaluasi saat start atau saat ada bar tutup baru. Diperiksa ulang: `pytest -q` 390 lulus, `test_alerts.py` tidak diubah, tree bersih, stash list kosong. Pelaksana sempat memakai `git stash` (melanggar aturan sesi) lalu langsung `pop`, dan tidak ada yang hilang. Saat start server, bar tutup terakhir tetap dievaluasi sekali (mengejar pemicu yang terlewat selama server mati); ini disengaja.
+**Belum:** dugaan (a), selisih jam broker vs PC, belum diukur, dan uji nyata ulang alert indikator belum dilakukan. Keduanya butuh izin pengguna untuk menghentikan server sebentar. Server pengguna masih memakai alerts.py lama sampai di-restart.
