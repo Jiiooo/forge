@@ -26,6 +26,7 @@ export interface MapRow { broker_symbol: string; canonical: string; status: 'pro
 export interface Quote { account_id: string; symbol: string; bid: number; ask: number; time_ms: number; detected_ms: number; held_ms: number }
 
 import type { Drawing, ServerDrawing } from './drawing/store'
+import type { DrawingTemplate } from './drawing/templates'
 
 // ---- Tahap 2: trading ----
 export type Side = 'buy' | 'sell'
@@ -211,6 +212,11 @@ export const api = {
     req<{ deleted: boolean }>('DELETE', `/drawings/${q(drawingId)}?account_id=${q(id)}`, undefined, true),
   deleteAllDrawings: (id: string, symbol: string) =>
     req<{ deleted: number }>('POST', '/drawings/delete-all', { account_id: id, symbol }, true),
+  // ---- template gaya gambar (Tahap 5) ----
+  drawingTemplates: () => req<{ templates: DrawingTemplate[] }>('GET', '/drawing-templates'),
+  putDrawingTemplate: (id: string, t: { tool: string; name: string; style: Record<string, unknown>; is_default: boolean }, version: number | null) =>
+    req<DrawingTemplate>('PUT', `/drawing-templates/${q(id)}`, { ...t, version }, true),
+  deleteDrawingTemplate: (id: string) => req<{ deleted: boolean }>('DELETE', `/drawing-templates/${q(id)}`, undefined, true),
 }
 
 /** Kirim perintah. Bila jaringan putus sebelum ada jawaban, kirim ulang dengan client_id yang SAMA:

@@ -43,18 +43,6 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P1 sebelum Tahap 5
 **Depends on:** Tahap 2 selesai
 
-### Template gambar (Tahap 5)
-
-**What:** Menyimpan gaya alat gambar (warna, tebal, level Fib, teks) sebagai template bernama, lalu memakainya saat menggambar.
-
-**Why:** Ada di daftar "Lebih dari TradingView" (CLAUDE.md). Ditunda lewat keputusan D1 eng review Tahap 3 agar Tahap 3 fokus pada alat, penyimpanan, dan kinerja.
-
-**Context:** `drawings.style` disimpan sebagai JSON, jadi template cukup berupa tabel kecil `drawing_templates(tool, name, style)` tanpa migrasi gambar.
-
-**Effort:** S
-**Priority:** P2
-**Depends on:** Tahap 3 selesai
-
 ### Volume profile dengan data tick (Tahap 5)
 
 **What:** Histogram volume per level harga untuk rentang yang dipilih.
@@ -112,6 +100,10 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Depends on:** Tahap 5 selesai
 
 ## Completed
+
+### Template gambar (Tahap 5, T5-4)
+
+**What:** Template gaya per alat (global, bernama, satu bawaan per alat): tabel `drawing_templates`, route `/api/drawing-templates`, menu "Template ▾" di toolbar gambar terpilih. Bawaan diterapkan ke gambar baru. Selesai 2026-10-20; lihat docs/tasks/t5-4-template-gambar.md.
 
 ### Tabel tab Alert melebar di HP (375 px)
 

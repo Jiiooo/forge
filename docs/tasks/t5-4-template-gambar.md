@@ -43,5 +43,9 @@ Pengguna bisa menyimpan gaya alat gambar (warna, tebal, jenis garis, level Fib, 
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+- **Backend:** `templates_store.py` (tabel, validasi, 409 versi/nama, bawaan tunggal dalam satu transaksi, maks 50/alat), 3 route di `api.py`, `tests/test_templates.py` (13 tes). `pytest -q`: 335 lulus.
+- **Frontend:** `drawing/templates.ts` (murni + cache bersama), `TemplateMenu.tsx` (terapkan, simpan, ★ bawaan, ✕ hapus dengan `confirm`), disambung di `FloatingProps`, `useDrawings` (bawaan dipakai di `startTool` dan `onDrawEnd`; cache dimuat saat hook dipasang dan saat fokus), `api.ts`, CSS. `templates.test.tsx` (6 tes). `npm test`: 225 lulus (28 berkas, termasuk tes baru); `tsc -b` dan `npm run build` sukses.
+- **Keputusan:** kunci gaya template = `color,width,dashed,levels`; `text` sengaja tidak dibawa (milik gambar). Validasi alat memakai `TOOL_RE` yang sama dengan `drawings` (backend tidak punya daftar alat tetap).
+- **Uji browser** (server uji 8023, DB scratchpad, 1 akun demo `exness-demo-1`, server pengguna tidak jalan): simpan template "Merah tebal" (#f23645, 4px) sebagai bawaan → API menyimpan `is_default: true`; gambar trendline baru setelah muat ulang → merah 4px (sebelum perbaikan cache, gambar pertama tetap biru: cache kini dimuat di `useDrawings`); reload → tetap merah tebal. Emulasi 375 px: menu x 95–315 dari 375, tombol 40 px, terbaca (screenshot diambil di sesi, tidak disimpan ke repo). Catatan: pada gambar yang baru dibuat di pane ini, garis kanvas kadang tidak langsung tampak sampai reload; tidak terkait fitur ini.
 
 ## Review (diisi perancang)

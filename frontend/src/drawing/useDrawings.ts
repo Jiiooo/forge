@@ -9,6 +9,7 @@ import { api, live, type Tf } from '../api'
 import { toolById, type CursorMode } from './catalog'
 import { DEFAULT_STYLE, overlayName, registerDrawingOverlays, setDrawingCount, toolOfOverlay, type DrawExtend, type DrawStyle } from './overlays'
 import { DrawingStore, visibleOn, type Drawing, type Point } from './store'
+import { refreshTemplates, styleForNew } from './templates'
 
 export const GROUP = 'td-draw'
 const MAX_POINTS = 200
@@ -122,7 +123,7 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
       if (!tool) return
       const def = toolById(tool)
       const preset = (overlay.extendData as DrawExtend | undefined)?.style ?? {}
-      let style: DrawStyle = { ...optsRef.current.style, ...(preset.text ? { text: preset.text } : {}) }
+      let style: DrawStyle = { ...styleForNew(optsRef.current.style, tool), ...(preset.text ? { text: preset.text } : {}) }
       if (def?.needsText) {
         const text = tool === 'table'
           ? window.prompt('Tabel (kolom dipisah |, baris dipisah ;):', 'Level|Harga;Support|-;Resist|-')
@@ -155,6 +156,13 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
     setVer((n) => n + 1)
   }, [])
   useEffect(() => { rendered.current = new Map() }, [chart])
+  // cache template bawaan harus sudah ada sebelum gambar pertama dibuat
+  useEffect(() => {
+    const load = () => { refreshTemplates().catch(() => undefined) }
+    load()
+    window.addEventListener('focus', load)
+    return () => window.removeEventListener('focus', load)
+  }, [])
   useEffect(() => {
     if (!chart) return
     registerDrawingOverlays()
@@ -188,7 +196,7 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
     registerDrawingOverlays()
     chart.createOverlay({
       name: overlayName(tool), id: newId(), groupId: GROUP, mode: MODE[optsRef.current.magnet],
-      extendData: { style: { ...DEFAULT_STYLE, ...optsRef.current.style, ...extra }, digits }, ...handlers,
+      extendData: { style: { ...DEFAULT_STYLE, ...styleForNew(optsRef.current.style, tool), ...extra }, digits }, ...handlers,
     })
     setActiveTool(tool)
   }, [chart, blockedReason, digits, handlers])

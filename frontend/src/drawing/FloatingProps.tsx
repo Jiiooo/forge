@@ -4,6 +4,7 @@ import { Modal } from '../components/Modal'
 import { toolById } from './catalog'
 import type { Drawing } from './store'
 import type { DrawingsApi } from './useDrawings'
+import { TemplateMenu } from './TemplateMenu'
 
 export const COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0', '#d1d4dc']
 
@@ -25,6 +26,7 @@ export function FloatingProps({ drawings, children }: { drawings: DrawingsApi; c
       </select>
       <button className={d.style.dashed ? 'on' : ''} aria-label="Garis putus-putus" title="Garis putus-putus"
               onClick={() => style({ dashed: !d.style.dashed })}>┄</button>
+      <TemplateMenu d={d} onApply={(s) => set({ style: s })} />
       <button className={d.locked ? 'on' : ''} aria-label={d.locked ? 'Buka kunci' : 'Kunci'} title="Kunci"
               onClick={() => set({ locked: !d.locked })}>🔒</button>
       <button aria-label="Sembunyikan" title="Sembunyikan" onClick={() => set({ visible: false })}>👁</button>

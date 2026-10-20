@@ -25,6 +25,7 @@ from .backup import BackupState, due as backup_due, run_once as backup_once, INT
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
+from .templates_store import TemplateConflict, TemplateError, TemplateStore
 from .metrics import MetricsLogger
 from .orders import KINDS, CommandStore, ConflictError, ValidationError, canonical_request, validate
 from .replay_store import ReplayConflict, ReplayError, ReplayStore, validate as validate_replay
@@ -163,6 +164,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                           keep_months=settings.metrics_keep_months)
         store = CommandStore(settings.db_path)
         drawings = DrawingStore(settings.db_path)
+        templates = TemplateStore(settings.db_path)
         alert_store = AlertStore(settings.db_path)
         push_store = PushStore(settings.db_path)
         replay_store = ReplayStore(settings.db_path)
@@ -171,7 +173,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         sup = Supervisor(specs, on_event=on_sup_event, on_offset=registry.save_offset,
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path))
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
-                  store=store, backup=BackupState(), drawings=drawings, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
+                  store=store, backup=BackupState(), drawings=drawings, templates=templates, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
         alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
                               notify=notify or pusher.notify)
         st["alerts"] = app.state.alerts = alerts
@@ -187,6 +189,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             metrics.flush()
             store.close()
             drawings.close()
+            templates.close()
             pusher.close()
             push_store.close()
             replay_store.close()
@@ -617,6 +620,27 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         n = st["drawings"].delete_all(acc_id, key)
         on_sup_event({"type": "drawings_changed", "account_id": acc_id, "symbol_key": key})
         return {"deleted": n}
+
+    # ---------- template gaya gambar (Tahap 5, T5-4) ----------
+    @api.get("/drawing-templates")
+    def list_templates() -> dict:
+        return {"templates": st["templates"].list()}
+
+    @api.put("/drawing-templates/{template_id}", dependencies=[Depends(require_csrf)])
+    def put_template(template_id: str, body: dict = Body(...)) -> dict:
+        version = body.get("version")
+        if version is not None and (not isinstance(version, int) or isinstance(version, bool)):
+            raise HTTPException(422, "version harus bilangan bulat")
+        try:
+            return st["templates"].save(template_id, body, version)
+        except TemplateError as e:
+            raise HTTPException(422, str(e))
+        except TemplateConflict as e:
+            raise HTTPException(409, str(e))
+
+    @api.delete("/drawing-templates/{template_id}", dependencies=[Depends(require_csrf)])
+    def delete_template(template_id: str) -> dict:
+        return {"deleted": st["templates"].delete(template_id)}
 
     # ---------- alert harga (Tahap 4) ----------
     def alerts_changed(account_id: str) -> None:
