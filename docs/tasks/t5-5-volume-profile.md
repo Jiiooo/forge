@@ -46,5 +46,7 @@ Alat "Volume profile rentang tetap": pengguna memilih rentang waktu di chart, se
 - Ukur agregasi Python murni: 3 juta tick = 2,2 dtk (jauh di bawah anggaran 20 dtk). Waktu `copy_ticks_range` nyata belum diukur.
 - Uji nyata langkah 8 (1 hari BTCUSD, jumlah tick + durasi): BELUM. Tidak ada terminal bebas (server pengguna di 8000 memakai terminal demo), jadi tidak ada worker kedua dijalankan. Dibawa ke T9. Syarat berhenti "copy_ticks_range memblokir lebih lama dari busy_until" belum teruji pada data nyata.
 - Catatan: `Gateway.copy_ticks_range` mengirim datetime UTC-naif-dari-epoch (jam server dipetakan apa adanya, sama seperti `copy_rates_from`); perlu dikonfirmasi pada terminal nyata di T9.
+- Perbaikan review: `Supervisor.request` kini punya `timeout_s` opsional; `tick_profile` memakai `TICK_BUSY_S + 5` (konstanta diimpor dari worker.py), panggilan lain tetap 10 dtk. Tes baru: tick_profile menerima balasan yang datang setelah batas lama, candles tetap timeout (pytest 349 lulus).
+- Batasan: selama pengambilan tick (sampai ~20 dtk), akun itu tidak mengirim tick/quote/snapshot karena worker satu thread; heartbeat diumumkan lewat busy_until sehingga worker tidak di-restart.
 
 ## Review (diisi perancang)

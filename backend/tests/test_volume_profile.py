@@ -174,3 +174,32 @@ def test_api_profile_roundtrip_and_offset_unknown(env):
             break
         time.sleep(0.02)
     assert r.status_code == 503 and "jam server" in r.json()["detail"].lower()
+
+
+# ---------- timeout supervisor ----------
+async def test_tick_profile_request_outlives_default_timeout(monkeypatch):
+    """Worker boleh sibuk sampai TICK_BUSY_S: tick_profile memakai timeout lebih panjang, candles tetap timeout lama."""
+    import asyncio
+
+    from test_supervisor import FakeHandle
+    from tradedesk import supervisor as sv
+    from tradedesk.protocol import State
+
+    monkeypatch.setattr(sv, "TICK_BUSY_S", -4.6)   # timeout tick_profile = 0.4 dtk; default di bawah = 0.1 dtk
+
+    class SlowHandle(FakeHandle):
+        def send(self, cmd):
+            super().send(cmd)
+            rid = getattr(cmd, "req_id", None)
+            if rid:
+                asyncio.get_running_loop().call_later(0.25, lambda: sup.pending[rid].set_result(Reply(rid, True, {"ok": 1}))
+                                                      if rid in sup.pending and not sup.pending[rid].done() else None)
+
+    sup = sv.Supervisor([SPEC], on_event=lambda e: None, spawn=lambda spec: SlowHandle(), request_timeout_s=0.1)
+    acc = sup.accounts["ex1"]
+    acc.start()
+    acc.state = State.HEALTHY
+    r = await sup.tick_profile("ex1", "XAUUSD", 0, 1000, 70)
+    assert r.ok and r.data == {"ok": 1}
+    r = await sup.candles("ex1", "XAUUSD", "M1", 10, None)
+    assert not r.ok and "batas waktu" in r.error

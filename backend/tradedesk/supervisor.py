@@ -15,6 +15,7 @@ from dataclasses import asdict
 from typing import Any, Callable, Protocol
 
 from .orders import CommandStore
+from .worker import TICK_BUSY_S
 from .protocol import (
     AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo, GetTickProfile,
     GetSymbols,
@@ -303,7 +304,8 @@ class Supervisor:
         return await self.request(account_id, lambda rid: GetHistory(rid, from_ms, to_ms))
 
     async def tick_profile(self, account_id: str, symbol: str, from_ms: int, to_ms: int, bins: int) -> Reply:
-        return await self.request(account_id, lambda rid: GetTickProfile(rid, symbol, from_ms, to_ms, bins))
+        return await self.request(account_id, lambda rid: GetTickProfile(rid, symbol, from_ms, to_ms, bins),
+                                  timeout_s=TICK_BUSY_S + 5)  # worker boleh sibuk sampai TICK_BUSY_S
 
     async def calc_risk(self, account_id: str, **kw: Any) -> Reply:
         return await self.request(account_id, lambda rid: CalcRisk(rid, **kw))
@@ -334,7 +336,7 @@ class Supervisor:
                 acc.handle.send(Unsubscribe(symbol, tf))
 
     # ---------- permintaan ke worker ----------
-    async def request(self, account_id: str, make_cmd: Callable[[str], object]) -> Reply:
+    async def request(self, account_id: str, make_cmd: Callable[[str], object], timeout_s: float | None = None) -> Reply:
         acc = self.accounts[account_id]
         if acc.handle is None or acc.state not in (State.HEALTHY, State.DEGRADED):
             return Reply("", False, error=f"Akun {account_id} tidak siap ({acc.state.value})")
@@ -343,7 +345,7 @@ class Supervisor:
         self.pending[req_id] = fut
         acc.handle.send(make_cmd(req_id))
         try:
-            return await asyncio.wait_for(fut, self.request_timeout_s)
+            return await asyncio.wait_for(fut, self.request_timeout_s if timeout_s is None else timeout_s)
         except asyncio.TimeoutError:
             self.pending.pop(req_id, None)
             return Reply(req_id, False, error="Worker tidak menjawab dalam batas waktu")
