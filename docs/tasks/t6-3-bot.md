@@ -75,4 +75,6 @@ Keputusan implementasi / hal yang perlu dilihat reviewer:
 8. `POST /api/bots` mengembalikan `{"bot": ...}`; `GET /api/bots` mengembalikan `{"bots", "killed", "defaults"}`.
 9. `bot_commands` dipertahankan saat bot dihapus (jejak audit); `bot_events` ikut dihapus. Hapus bot ditolak 409 bila ada posisi/order terbuka atau perintah dalam perjalanan (kecuali `BLOCKED_REAL`).
 
+Perbaikan pasca-review (`_owned_rows`): baris perintah bot kini diambil berdasarkan `client_id` dari `bot_commands` (query IN per 400 id lewat `CommandStore._query`, orders.py tidak diubah), bukan 500 perintah terbaru akun. Tes regresi `test_bot_limits.py::test_posisi_bot_lama_tetap_terhitung_walau_ada_500_perintah_lain_yang_lebih_baru` (gagal sebelum, lulus sesudah). pytest penuh lulus.
+
 ## Review (diisi perancang)

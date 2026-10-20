@@ -194,3 +194,18 @@ def test_submit_hanya_lewat_submit_command_tanpa_mt5(env):
     acc, cid, kind, req = env.submitted[0]
     assert (acc, kind) == ("demo1", "open") and req["type"] == "market" and req["side"] == "buy"
     assert SimpleNamespace(**req).sl == 99.0
+
+
+def test_posisi_bot_lama_tetap_terhitung_walau_ada_500_perintah_lain_yang_lebih_baru(env):
+    """Regresi: _owned_rows dulu hanya melihat 500 perintah terbaru akun."""
+    b = env.bot(limits={"max_positions": 1})
+    assert go(env, b)["kind"] == "order_sent"
+    cid = env.submitted[0][1]
+    env.fill(cid, 5001)
+    env.position(5001, cid)
+    for i in range(520):                                    # perintah manual yang lebih baru
+        env.cmds.create(f"m{i:07d}", "demo1", "open", {"symbol": "XAUUSD", "side": "buy", "type": "market",
+                                                       "volume": 0.01, "sl": 1.0}, env.now + 1 + i)
+    assert len(env.runner.owned_positions(b)) == 1
+    assert env.runner.open_count(b) == 1
+    assert rejected(go(env, b), "positions")

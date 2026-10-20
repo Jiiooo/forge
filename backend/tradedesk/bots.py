@@ -303,7 +303,14 @@ class BotRunner:
         cids = set(self.store.command_ids(bot["id"]))
         if not cids:
             return []
-        return [r for r in self.cmds.list(bot["account_id"], 500) if r["client_id"] in cids]
+        rows: list[dict] = []
+        ids = sorted(cids)
+        for i in range(0, len(ids), 400):       # batas variabel SQLite; ambil berdasarkan client_id, bukan 500 terbaru akun
+            chunk = ids[i:i + 400]
+            rows += self.cmds._query(
+                f"SELECT * FROM commands WHERE account_id=? AND client_id IN ({','.join('?' * len(chunk))})",
+                (bot["account_id"], *chunk))
+        return rows
 
     def _owned_ids(self, bot: dict, rows: list[dict] | None = None) -> tuple[set[int], set[str]]:
         rows = self._owned_rows(bot) if rows is None else rows
