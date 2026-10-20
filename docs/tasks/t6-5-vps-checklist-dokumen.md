@@ -1,6 +1,6 @@
 # Tugas: T6-5 daftar periksa VPS, skrip restart server, dan pembaruan dokumen Tahap 6
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -37,3 +37,4 @@ Selesai (Sonnet). Kriteria tercapai:
 - Dokumen: `docs/autostart.md` bagian 6 "Restart server"; `docs/vps-checklist.md` (baru, RAM terukur: private bytes python ±53-398 MB x4, terminal64 80+69 MB, working set kecil karena idle); `TODOS.md` item VPS; `tradedesk-foundation.md:138`; `CLAUDE.md` (status + Menjalankan aplikasi).
 
 ## Review (diisi perancang)
+Opus, 2026-10-20: **DITERIMA** (d540fc7). Server pengguna tetap hidup (health `healthy: 2` dicek ulang). `-NoTask` tambahan masuk akal untuk uji aman. Belum teruji nyata: jalur `Start-ScheduledTask` + tunggu health di `restart-server.ps1` (dipakai saat restart server berikutnya).
