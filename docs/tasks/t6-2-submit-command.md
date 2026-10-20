@@ -1,0 +1,36 @@
+# Tugas: T6-2 ekstraksi `submit_command` (jalur order bersama untuk bot)
+
+Status: SIAP
+Perancang: Opus · Pelaksana: Sonnet
+
+## Tujuan
+Semua pengaman order di `POST /api/commands` (api.py `create_command`, ±baris 683–713) pindah ke satu fungsi `submit_command(...)` di dalam `create_app`. Fungsi ini disimpan di `st["submit_command"]` agar bot (T6-3) memakai jalur yang persis sama. **Perilaku HTTP tidak berubah sama sekali.** Acuan: docs/designs/tahap-6-plan.md A2, Q1, T6-2, tes CRITICAL regresi di Section 3.
+
+## Lingkup
+- File yang boleh diubah: `backend/tradedesk/api.py` (hanya `create_command` dan fungsi baru + kelas exception kecil bila perlu), `backend/tests/test_submit_command.py` (baru), bagian "Laporan" file ini.
+- File yang TIDAK boleh disentuh: `orders.py`, `supervisor.py`, `worker.py`, `mt5gw.py`, `backend/tests/test_trade_api.py` dan tes lama lain (**tidak boleh diubah satu baris pun**), frontend, skrip .ps1.
+- Kode order: jalankan `/careful` sebelum mengedit. Jangan menjalankan server terhadap DB pengguna atau mengirim order ke terminal nyata; semua uji lewat `fake_mt5`.
+
+## Langkah
+1. Baca `create_command` dan helper di sekitarnya (`account`, `trade_settings`, `clean_request`, `fresh_symbol_info`, `validate`, `on_sup_event`, `sup.trade_block_reason`, `sup.submit`).
+2. Buat `async def submit_command(account_id: str, client_id: str, kind: str, request: dict) -> tuple[dict, bool]` dengan urutan langkah **identik** dengan sekarang: cek akun → trade_settings → clean_request → idempoten/409 berdasarkan client_id → `trade_block_reason` → `fresh_symbol_info` → `validate` (+ max_lot) → `store.create` → bila created: `sup.submit` + `on_sup_event`. Hasil: `(row, created)`.
+3. Error bertipe, bukan HTTPException, di dalam fungsi: mis. `class CommandRejected(Exception)` dengan atribut `status` (403/404/409/422) dan pesan, atau pakai ulang `ValidationError`/`ConflictError` yang sudah ada. Handler HTTP memetakan ke `HTTPException` dengan **kode dan pesan sama** seperti sekarang (termasuk 404 akun tidak dikenal dari `account()` dan 422 dari `clean_request`).
+4. `create_command` menjadi pembungkus tipis: ambil field dari body (konversi `str(...)` seperti sekarang), panggil `submit_command`, kembalikan `{"command": row, "created": created}`.
+5. `st["submit_command"] = submit_command`.
+6. `test_submit_command.py` (fake_mt5, pola fixture dari test_trade_api.py): memanggil `st["submit_command"]` langsung (lewat app state / akses yang sudah dipakai tes lain; jangan menambah seam produksi baru selain `st`) untuk: sukses + perintah tersimpan dan diserahkan ke worker; akun non-demo → exception status 403, **0 perintah tersimpan**; akun tidak siap → 403; validasi gagal (lot > max_lot) → 422, 0 tersimpan; client_id sama isi sama → `created=False`; client_id sama isi beda → 409; akun tidak dikenal → 404.
+
+## Kriteria selesai
+- [ ] `backend/.venv/Scripts/python -m pytest -q` lulus; jumlah tes sebelum (403) dan sesudah dicatat
+- [ ] `git diff` menunjukkan **tidak ada perubahan** di `backend/tests/test_trade_api.py` maupun tes lama lain
+- [ ] `npm test` lulus (tanpa perubahan frontend, cukup konfirmasi)
+- [ ] Laporan memuat ringkasan diff `create_command` sebelum/sesudah
+- [ ] Commit hanya file di lingkup, pesan jelas, diakhiri baris Co-Authored-By sesuai pengingat sistem
+
+## Berhenti dan lapor bila
+- Ekstraksi butuh perubahan perilaku HTTP (kode status, pesan, urutan cek) atau perubahan tes lama
+- Rencana tidak cocok dengan kode
+- Butuh keputusan pengguna atau menyentuh order/akun di luar lingkup
+
+## Laporan (diisi pelaksana)
+
+## Review (diisi perancang)
