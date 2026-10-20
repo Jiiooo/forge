@@ -5,11 +5,12 @@ import { toolById } from './catalog'
 import type { Drawing } from './store'
 import type { DrawingsApi } from './useDrawings'
 import { TemplateMenu } from './TemplateMenu'
+import { DRAWING_ALERT_TOOLS } from '../alerts/alertLines'
 
 export const COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0', '#d1d4dc']
 
 /** Toolbar mengambang untuk gambar terpilih: warna, tebal, gaya garis, kunci, sembunyi, klon, hapus, ⚙. */
-export function FloatingProps({ drawings, children }: { drawings: DrawingsApi; children?: ReactNode }) {
+export function FloatingProps({ drawings, children, onAlert }: { drawings: DrawingsApi; children?: ReactNode; onAlert?: () => void }) {
   const [dialog, setDialog] = useState(false)
   const d = drawings.selected
   if (!d) return null
@@ -31,6 +32,9 @@ export function FloatingProps({ drawings, children }: { drawings: DrawingsApi; c
               onClick={() => set({ locked: !d.locked })}>🔒</button>
       <button aria-label="Sembunyikan" title="Sembunyikan" onClick={() => set({ visible: false })}>👁</button>
       <button aria-label="Klon" title="Klon" onClick={() => drawings.clone(d.id)}>⧉</button>
+      {onAlert && DRAWING_ALERT_TOOLS.has(d.tool) && (
+        <button aria-label="Tambah alert pada gambar" title="Tambah alert pada gambar" onClick={onAlert}>⏰</button>
+      )}
       <button aria-label="Pengaturan" title="Pengaturan" onClick={() => setDialog(true)}>⚙</button>
       <button className="danger" aria-label="Hapus gambar" title="Hapus (Delete)" onClick={() => drawings.remove(d.id)}>🗑</button>
       {children}

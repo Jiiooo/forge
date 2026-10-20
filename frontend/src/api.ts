@@ -59,8 +59,13 @@ export interface SymbolSpec {
 
 // ---- Tahap 4: alert harga + Web Push ----
 export type AlertCond = 'cross' | 'up' | 'down'
+export type AlertKind = 'price' | 'drawing' | 'indicator'
+export type AlertRef =
+  | { drawing_id: string; tool: string; tf: Tf; points: { t: number; p: number }[]; line: 'main' | 'upper' | 'lower' }
+  | { ind: 'rsi' | 'sma' | 'ema'; n: number; tf: Tf; value?: number }
 export interface AlertRow {
   id: string; account_id: string; symbol: string; cond: AlertCond; price: number; ref_side: number; message: string
+  kind?: AlertKind; ref?: AlertRef | null
   status: 'active' | 'fired' | 'cancelled'; version: number; created_at: number; updated_at: number
   fired_at: number | null; fired_price: number | null
 }
@@ -186,9 +191,10 @@ export const api = {
   // ---- alert + push (Tahap 4) ----
   alerts: {
     list: (id: string) => req<{ alerts: AlertRow[]; monitored: boolean }>('GET', `/alerts?account_id=${q(id)}`),
-    create: (b: { id: string; account_id: string; symbol: string; cond: AlertCond; price: number; message: string }) =>
+    create: (b: { id: string; account_id: string; symbol: string; cond: AlertCond; message: string; price?: number | null
+                  kind?: AlertKind; ref?: Record<string, unknown> }) =>
       req<{ alert: AlertRow; created: boolean }>('POST', '/alerts', b, true),
-    update: (id: string, b: { version: number; price?: number; cond?: AlertCond; message?: string; reactivate?: boolean }) =>
+    update: (id: string, b: { version: number; price?: number; cond?: AlertCond; message?: string; reactivate?: boolean; ref?: Record<string, unknown> }) =>
       req<{ alert: AlertRow }>('PUT', `/alerts/${q(id)}`, b, true),
     remove: (accountId: string, id: string) =>
       req<{ deleted: boolean }>('DELETE', `/alerts/${q(id)}?account_id=${q(accountId)}`, undefined, true),

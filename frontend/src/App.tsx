@@ -24,6 +24,7 @@ import { useDrawings } from './drawing/useDrawings'
 import { DEFAULT_DRAWING, type DrawingPrefs } from './store'
 import { useTrading } from './trading/useTrading'
 import { AlertDialog } from './alerts/AlertDialog'
+import { DrawingAlertDialog } from './alerts/DrawingAlertDialog'
 import { AlertLines } from './alerts/AlertChartLines'
 import { AlertsTab, NotifyPanel } from './alerts/AlertsTab'
 import { useAlerts } from './alerts/useAlerts'
@@ -48,7 +49,7 @@ export default function App() {
   return <Main onLogout={() => { live.stop(); setAuth('out') }} />
 }
 
-type Dialog = 'symbol' | 'indicators' | 'symbolmap' | 'alert' | null
+type Dialog = 'symbol' | 'indicators' | 'symbolmap' | 'alert' | 'drawingalert' | null
 
 function Main({ onLogout }: { onLogout: () => void }) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
@@ -178,7 +179,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
             <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
             {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} ✕</div>}
             {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
-            <FloatingProps drawings={drawings}>
+            <FloatingProps drawings={drawings} onAlert={replaying ? undefined : () => setDialog('drawingalert')}>
               {drawings.selected && POSITION_TOOLS.has(drawings.selected.tool) && (
                 <PositionOrder drawing={drawings.selected} accountId={accountId} symbol={per.symbol} label={display(per.symbol)}
                                tradeMode={tradeMode} ready={ready && !replay.source} commands={trading.commands} settings={tradeSettings}
@@ -219,6 +220,10 @@ function Main({ onLogout }: { onLogout: () => void }) {
       {dialog === 'alert' && (
         <AlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} digits={digits(per.symbol)}
                      onClose={() => setDialog(null)} onCreated={alerts.reload} />
+      )}
+      {dialog === 'drawingalert' && drawings.selected && (
+        <DrawingAlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} drawing={drawings.selected}
+                            tf={per.tf} onClose={() => setDialog(null)} onCreated={alerts.reload} />
       )}
       {dialog === 'symbol' && <SymbolSearch rows={rows} onPick={(symbol) => setPer({ symbol })} onClose={() => setDialog(null)} />}
       {dialog === 'indicators' && (

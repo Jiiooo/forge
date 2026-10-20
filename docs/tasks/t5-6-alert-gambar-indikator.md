@@ -1,6 +1,6 @@
 # Tugas: T5-6 Alert pada gambar dan indikator (Tahap 5, gelombang 5B)
 
-Status: SIAP
+Status: SELESAI (menunggu review Opus)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -35,10 +35,10 @@ Notifikasi, Web Push, "Tidak dipantau", dan latest-wins sama dengan alert harga.
 8. **Uji nyata:** server pengguna sedang jalan di 8000 dengan terminal demo; jangan menjalankan worker kedua ke terminal yang sama. Uji dengan fake MT5 + server uji (`TRADEDESK_DB` scratchpad, port 8025). Uji MT5 nyata (hline di dekat harga BTCUSD terpicu; RSI M1 terpicu saat bar tutup) ditandai **BELUM, dibawa ke T9** bila tidak ada terminal bebas.
 
 ## Kriteria selesai
-- [ ] `pytest -q` dan `npm test` lulus (sebutkan jumlah), `npm run build` sukses; tes alert Tahap 4 tidak diubah
-- [ ] Tes baru langkah 7 lulus
-- [ ] Laporan memuat hasil langkah 8 (atau BELUM + alasan)
-- [ ] TODOS diperbarui; commit hanya file dalam lingkup
+- [x] `pytest -q` dan `npm test` lulus (sebutkan jumlah), `npm run build` sukses; tes alert Tahap 4 tidak diubah
+- [x] Tes baru langkah 7 lulus
+- [x] Laporan memuat hasil langkah 8 (atau BELUM + alasan)
+- [x] TODOS diperbarui; commit hanya file dalam lingkup
 
 ## Berhenti dan lapor bila
 - Indeks bar server tidak bisa dibuat konsisten dengan chart (mis. data candles server dan chart berbeda) tanpa mengubah cara chart menggambar
@@ -46,5 +46,27 @@ Notifikasi, Web Push, "Tidak dipantau", dan latest-wins sama dengan alert harga.
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+Selesai 2026-10-20, satu commit di main.
+
+**Yang dibuat**
+- `indicators.py` (baru, murni): `sma`, `ema` (bibit SMA), `rsi` Wilder.
+- `alerts.py`: migrasi idempoten `kind` (default `price`) + `ref` (JSON); `level_at(alert, t, times)` + `bar_index` (interpolasi di indeks bar, bukan waktu kalender; di luar rentang segmen/ray → None; waktu sesudah bar terakhir diekstrapolasi `idx_last + (t-t_last)/tf_ms`); validasi `ref` indikator dan `drawing_ref`; `AlertChecker` menambah riwayat bar per (akun, simbol, tf) (`hist`, `set_history`, `on_bar`), langganan bar (`bar_subscribed`, dilepas bila tidak ada alert gambar/indikator tersisa), `on_tick` memakai `level_at` untuk gambar, indikator hanya dicek saat bar tutup (bar berjalan tidak pernah dipakai), `drawing_changed` / `drawings_removed` (ref_side dihitung ulang / status `cancelled`).
+- `api.py`: `POST/PUT /api/alerts` menerima `kind` + `ref` (route kini `async`), 422 untuk n di luar 2-500, tf/ind tidak dikenal, RSI tanpa value, gambar bukan milik akun+simbol atau alat tidak didukung; event `bar` diteruskan ke pemeriksa; pemuat riwayat (`candles` 5000 bar) dipanggil saat membuat alert dan oleh loop quote untuk alert yang dimuat saat start; route drawings (PUT/DELETE/delete-all) memanggil modul alert. Skema `drawings`, jalur order, supervisor tidak diubah.
+- Frontend: dialog alert punya pilihan jenis Harga/Indikator; `DrawingAlertDialog` + tombol ⏰ "Tambah alert pada gambar" di toolbar gambar terpilih (alat yang didukung; kanal ada pilihan garis utama/atas/bawah); tab Alert menampilkan ringkasan ("Trendline · M15", "RSI(14) H1 < 30") dan status "Dibatalkan (gambar dihapus)"; garis alert di chart hanya untuk alert harga.
+
+**Hasil tes**
+- `pytest -q`: 365 lulus (349 sebelum + 16 baru di `tests/test_alerts_t56.py`); tes alert Tahap 4 (`test_alerts.py`) tidak diubah dan lulus (39).
+- `npm test`: 238 lulus (30 berkas), termasuk `src/alerts/alertsT56.test.tsx`. `npm run build` sukses.
+
+**Keputusan kecil (periksa saat review)**
+- Alert gambar dievaluasi pada waktu bar berjalan TF `ref.tf` (`times[-1]`), sama dengan x garis di bar terakhir. Kanal paralel dibatasi rentang A-B (seperti yang digambar). `upper`/`lower` = garis (AB atau sejajar lewat C) yang lebih tinggi/rendah di bar itu.
+- `ref.cond` dari spesifikasi tidak disimpan; kondisi memakai kolom `cond` alert (sama dengan alert harga). Kolom `price` alert non-harga diisi `ref.value` (RSI) atau 0.
+- Bar terlewat (selisih > 1 TF, mis. akhir pekan atau server mati) membuang riwayat dan memicu muat ulang dari candles, supaya indeks bar tidak bergeser. Riwayat gambar maksimal 5000 bar; titik gambar yang lebih tua dari itu diekstrapolasi per TF (kurang akurat di sana).
+- Alert indikator memicu bila sisi berubah relatif terhadap `ref_side` saat dibuat (aturan cross/up/down sama dengan harga); `fired_price` = close bar yang tutup.
+
+**Langkah 8 (uji nyata)**
+- Fake MT5/TestClient: dicakup tes API (buat/ubah/hapus gambar, indikator). Server uji port 8025 dengan proses terpisah TIDAK dijalankan (tes TestClient memakai aplikasi + supervisor palsu yang sama).
+- Uji MT5 nyata (hline dekat harga BTCUSD terpicu; RSI M1 terpicu saat bar tutup): **BELUM, dibawa ke T9** (terminal demo dipakai server pengguna di 8000, tidak ada terminal bebas).
+
 
 ## Review (diisi perancang)

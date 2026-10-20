@@ -19,8 +19,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, ID_RE as ALERT_ID_RE,
-                     ref_side_for, validate_cond, validate_message, validate_price)
+from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, HIST_LIMIT, ID_RE as ALERT_ID_RE,
+                     KINDS as ALERT_KINDS, drawing_ref, ref_side_for, validate_cond, validate_message, validate_price,
+                     validate_ref_indicator)
 from .backup import BackupState, due as backup_due, run_once as backup_once, INTERVAL_S as BACKUP_INTERVAL_S
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
@@ -150,6 +151,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if alerts is not None:
             if t == "tick":
                 alerts.on_tick(evt["account_id"], evt["symbol"], evt["bid"])
+            elif t == "bar":
+                alerts.on_bar(evt)
             elif t == "health":
                 alerts.on_health(evt)
         hub.broadcast(evt)
@@ -206,6 +209,25 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             first = False
             await asyncio.sleep(BACKUP_INTERVAL_S)
 
+    history_loading: set[tuple[str, str, str]] = set()
+
+    async def ensure_history(key: tuple[str, str, str]) -> None:
+        """Muat riwayat bar (waktu + close) untuk alert gambar/indikator bila belum ada; gagal → 503."""
+        if key in st["alerts"].hist:
+            return
+        reply = await st["sup"].candles(key[0], key[1], key[2], HIST_LIMIT, None)
+        if not reply.ok or not reply.data.get("bars"):
+            raise HTTPException(503, reply.error or "Belum ada data bar", headers={"Retry-After": "2"})
+        st["alerts"].set_history(key, [{"t": b["t"], "c": b["c"]} for b in reply.data["bars"]])
+
+    async def _load_history(key: tuple[str, str, str]) -> None:
+        try:
+            await ensure_history(key)
+        except Exception:
+            pass                    # dicoba lagi pada putaran berikutnya
+        finally:
+            history_loading.discard(key)
+
     async def _quote_loop() -> None:
         n = 0
         while True:
@@ -213,6 +235,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             n += 1
             now_ms = int(time.time() * 1000)
             st["alerts"].check_monitoring()
+            for hkey in st["alerts"].missing_history():     # T5-6: riwayat bar alert gambar/indikator
+                if hkey not in history_loading:
+                    history_loading.add(hkey)
+                    asyncio.create_task(_load_history(hkey))
             for c in list(hub.clients):
                 c.flush_quotes(now_ms)
                 if n % TRADE_FLUSH_EVERY == 0:
@@ -619,6 +645,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         except DrawingConflict as e:
             raise HTTPException(409, str(e))
         on_sup_event({"type": "drawings_changed", "account_id": acc_id, "symbol_key": key})
+        for acc in st["alerts"].drawing_changed(row):          # T5-6: alert gambar mengikuti titik terbaru
+            on_sup_event(st["alerts"].changed_event(acc))
         return row
 
     @api.delete("/drawings/{drawing_id}", dependencies=[Depends(require_csrf)])
@@ -627,6 +655,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         row = st["drawings"].delete(drawing_id, account_id)
         if row is not None:
             on_sup_event({"type": "drawings_changed", "account_id": account_id, "symbol_key": row["symbol_key"]})
+            for acc in st["alerts"].drawings_removed([drawing_id]):
+                on_sup_event(st["alerts"].changed_event(acc))
         return {"deleted": row is not None}
 
     @api.post("/drawings/delete-all", dependencies=[Depends(require_csrf)])
@@ -634,8 +664,11 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         acc_id = str(body.get("account_id", ""))
         account(acc_id)
         key = drawing_key(acc_id, body.get("symbol"))
+        ids = [d["id"] for d in st["drawings"].list(acc_id, key)]
         n = st["drawings"].delete_all(acc_id, key)
         on_sup_event({"type": "drawings_changed", "account_id": acc_id, "symbol_key": key})
+        for acc in st["alerts"].drawings_removed(ids):
+            on_sup_event(st["alerts"].changed_event(acc))
         return {"deleted": n}
 
     # ---------- template gaya gambar (Tahap 5, T5-4) ----------
@@ -675,20 +708,52 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         account(account_id)
         return {"alerts": st["alert_store"].list(account_id), "monitored": st["alerts"].monitored(account_id)}
 
+    async def build_alert_ref(kind: str, acc_id: str, symbol: str, ref_in: Any, cond: str,
+                              price_in: Any) -> tuple[float, dict | None]:
+        """Validasi + susun `ref` (T5-6) dan muat riwayat bar yang dibutuhkan. Kembalikan (kolom price, ref)."""
+        if kind == "price":
+            return validate_price(price_in), None
+        if not isinstance(ref_in, dict):
+            raise AlertError("ref wajib objek")
+        if kind == "indicator":
+            ref = validate_ref_indicator(ref_in, cond)
+        else:
+            did = ref_in.get("drawing_id")
+            drawing = st["drawings"].get(did) if isinstance(did, str) else None
+            if drawing is None or drawing["account_id"] != acc_id or drawing["symbol_key"] != drawing_key(acc_id, symbol):
+                raise AlertError("Gambar tidak ditemukan untuk akun + simbol ini")
+            ref = drawing_ref(drawing, ref_in.get("tf"), ref_in.get("line"))
+        await ensure_history((acc_id, symbol, ref["tf"]))
+        return float(ref.get("value", 0.0)), ref
+
     @api.post("/alerts", dependencies=[Depends(require_csrf)])
-    def create_alert(body: dict = Body(...)) -> dict:
+    async def create_alert(body: dict = Body(...)) -> dict:
         acc_id, aid, symbol = str(body.get("account_id", "")), body.get("id"), body.get("symbol")
         account(acc_id)
         if not isinstance(aid, str) or not ALERT_ID_RE.match(aid):
             raise HTTPException(422, "id alert tidak valid")
         if not isinstance(symbol, str) or not 0 < len(symbol) <= 32:
             raise HTTPException(422, "symbol wajib diisi")
+        kind = body.get("kind", "price")
+        if kind not in ALERT_KINDS:
+            raise HTTPException(422, f"kind harus salah satu dari {', '.join(ALERT_KINDS)}")
         try:
-            cond, price = validate_cond(body.get("cond")), validate_price(body.get("price"))
+            cond = validate_cond(body.get("cond"))
             message = validate_message(body.get("message", ""))
             existing = st["alert_store"].get(aid)
-            ref = ref_side_for(last_bid(acc_id, symbol), price) if existing is None else 1
-            row, created = st["alert_store"].create(aid, acc_id, symbol, cond, price, ref, message)
+            if existing is not None:
+                price, ref, side = existing["price"], existing["ref"], 1
+                if kind == "price":
+                    price = validate_price(body.get("price"))
+            else:
+                price, ref = await build_alert_ref(kind, acc_id, symbol, body.get("ref"), cond, body.get("price"))
+                if kind == "price":
+                    side = ref_side_for(last_bid(acc_id, symbol), price)
+                else:
+                    if kind == "drawing":
+                        last_bid(acc_id, symbol)
+                    side = st["alerts"].ref_side_for_new(kind, ref, price, acc_id, symbol)
+            row, created = st["alert_store"].create(aid, acc_id, symbol, cond, price, side, message, kind, ref)
         except AlertError as e:
             raise HTTPException(422, str(e))
         except AlertConflict as e:
@@ -698,7 +763,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         return {"alert": row, "created": created}
 
     @api.put("/alerts/{alert_id}", dependencies=[Depends(require_csrf)])
-    def put_alert(alert_id: str, body: dict = Body(...)) -> dict:
+    async def put_alert(alert_id: str, body: dict = Body(...)) -> dict:
         version = body.get("version")
         if not isinstance(version, int) or isinstance(version, bool):
             raise HTTPException(422, "version harus bilangan bulat")
@@ -708,17 +773,40 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         row = st["alert_store"].get(alert_id)
         if row is None:
             raise HTTPException(404, "Alert tidak ditemukan")
+        kind = row["kind"]
         try:
+            if row["status"] == "cancelled" and reactivate:
+                raise AlertError("Alert dibatalkan karena gambarnya dihapus; buat alert baru")
             changes: dict = {}
+            cond = row["cond"]
             if "price" in body:
+                if kind != "price":
+                    raise AlertError("Harga hanya untuk alert harga")
                 changes["price"] = validate_price(body["price"])
             if "cond" in body:
-                changes["cond"] = validate_cond(body["cond"])
+                changes["cond"] = cond = validate_cond(body["cond"])
             if "message" in body:
                 changes["message"] = validate_message(body["message"])
+            ref_now = row["ref"]
+            if "ref" in body:
+                if kind == "price":
+                    raise AlertError("ref hanya untuk alert gambar/indikator")
+                if kind == "drawing" and (not isinstance(body["ref"], dict)
+                                          or body["ref"].get("drawing_id") != row["ref"]["drawing_id"]):
+                    raise AlertError("Gambar alert tidak bisa diganti")
+                _, ref_now = await build_alert_ref(kind, row["account_id"], row["symbol"], body["ref"], cond, None)
+                changes["ref"] = ref_now
+                if kind == "indicator" and "value" in ref_now:
+                    changes["price"] = ref_now["value"]
             ref = None
-            if "price" in changes or "cond" in changes or reactivate:   # hanya ubah pesan: ref_side tetap
-                ref = ref_side_for(last_bid(row["account_id"], row["symbol"]), changes.get("price", row["price"]))
+            if "price" in changes or "cond" in changes or "ref" in changes or reactivate:   # hanya ubah pesan: ref_side tetap
+                if kind == "price":
+                    ref = ref_side_for(last_bid(row["account_id"], row["symbol"]), changes.get("price", row["price"]))
+                else:
+                    if kind == "drawing":
+                        last_bid(row["account_id"], row["symbol"])
+                    await ensure_history((row["account_id"], row["symbol"], ref_now["tf"]))
+                    ref = st["alerts"].ref_side_for_new(kind, ref_now, 0.0, row["account_id"], row["symbol"])
             new = st["alert_store"].update(alert_id, version, changes, ref, reactivate)
         except AlertError as e:
             raise HTTPException(422, str(e))

@@ -43,22 +43,6 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P1 sebelum Tahap 5
 **Depends on:** Tahap 2 selesai
 
-### Alert pada gambar dan indikator
-
-**What:** Alert saat harga menembus gambar (trendline, kanal, hline dari alat gambar) atau saat indikator (RSI, MA) melewati nilai tertentu, dicek di server.
-
-**Why:** Fitur yang sering dipakai di TradingView. Ditunda lewat keputusan D6 eng review Tahap 4 agar Tahap 4 cukup dengan alert level harga.
-
-**Pros:** Memakai gambar yang sudah disimpan di server (titik waktu UTC + harga), jadi garis bisa dihitung per waktu.
-
-**Cons:** Butuh perhitungan garis miring per bar dan indikator dari candle di server, plus tesnya.
-
-**Context:** Pemeriksa alert Tahap 4 (`backend/tradedesk/alerts.py`) menerima tick; tambahkan jenis kondisi baru yang membaca `drawings` atau candle. Lihat docs/designs/tahap-4-plan.md, R-TODO D6.
-
-**Effort:** M
-**Priority:** P2
-**Depends on:** Tahap 4 selesai
-
 ### Replay intrabar dari data M1
 
 **What:** Replay dan simulasi SL/TP memakai bar M1 di dalam tiap candle untuk urutan harga yang lebih realistis.
@@ -88,6 +72,10 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Depends on:** Tahap 5 selesai
 
 ## Completed
+
+### Alert pada gambar dan indikator (Tahap 5, T5-6)
+
+**What:** Alert dicek di server untuk gambar (hline, hray, trendline, ray, kanal paralel; interpolasi di indeks bar TF gambar) dan indikator (RSI/SMA/EMA, dicek saat bar tutup). Kolom `kind` + `ref` di tabel `alerts`, modul `indicators.py`, `POST/PUT /api/alerts` menerima `kind` + `ref`, alert ikut gambar saat diubah/dihapus (cancelled). Selesai 2026-10-20; uji nyata MT5 belum (dibawa ke T9); lihat docs/tasks/t5-6-alert-gambar-indikator.md.
 
 ### Volume profile dengan data tick (Tahap 5, T5-5)
 
