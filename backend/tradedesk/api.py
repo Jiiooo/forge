@@ -47,6 +47,7 @@ TRADE_EVENTS = ("account", "positions", "orders", "command", "drawings_changed",
 TRADE_FLUSH_EVERY = 2            # flush event trading tiap 2 × 250 ms (≤ 2/dtk per kunci)
 SYMBOL_INFO_CACHE_S = 60
 MAX_HISTORY_MS = 90 * 86_400_000
+MAX_PROFILE_MS = 7 * 86_400_000
 TRADE_DEFAULTS = {"max_lot": 1.0, "deviation": 10, "one_click": False}
 REQUEST_FIELDS = {   # field request yang boleh dikirim browser per jenis perintah
     "open": {"symbol", "side", "type", "volume", "price", "sl", "tp"},
@@ -564,6 +565,22 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if to_ms <= from_ms or to_ms - from_ms > MAX_HISTORY_MS:
             raise HTTPException(422, "Rentang riwayat harus 1 milidetik sampai 90 hari")
         reply = await st["sup"].history(account_id, from_ms, to_ms)
+        if not reply.ok:
+            raise HTTPException(503, reply.error)
+        return reply.data
+
+    @api.get("/volume-profile")
+    async def volume_profile(account_id: str, symbol: str = Query(..., min_length=1, max_length=32),
+                             from_ms: int = Query(..., alias="from", ge=0), to_ms: int = Query(..., alias="to", ge=0),
+                             bins: int = Query(70)) -> dict:
+        account(account_id)
+        if to_ms <= from_ms or to_ms - from_ms > MAX_PROFILE_MS:
+            raise HTTPException(422, "Rentang volume profile harus lebih dari 0 dan paling lama 7 hari")
+        if not 24 <= bins <= 200:
+            raise HTTPException(422, "Jumlah ember harus 24 sampai 200")
+        if not st["sup"].accounts[account_id].health().offset_known:
+            raise HTTPException(503, "Jam server belum diketahui", headers={"Retry-After": "2"})
+        reply = await st["sup"].tick_profile(account_id, symbol, from_ms, to_ms, bins)
         if not reply.ok:
             raise HTTPException(503, reply.error)
         return reply.data

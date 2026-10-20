@@ -39,6 +39,10 @@ class FakeMT5:
         self.hist_orders: list = []
         self.deals: list = []
         self.history_calls: list = []
+        # T5-5: tick (time_msc jam server, bid, last, volume_real); argumen copy_ticks_range dicatat
+        self.ticks: list = []
+        self.tick_calls: list = []
+        self.ticks_none = False
 
     # ---- Gateway ----
     def initialize(self, path: str, portable: bool, timeout: int) -> bool:
@@ -138,6 +142,14 @@ class FakeMT5:
     def history_deals_get(self, from_server_s: int, to_server_s: int):
         self.history_calls.append(("deals", from_server_s, to_server_s))
         return [d for d in self.deals if from_server_s * 1000 <= d.time_msc <= to_server_s * 1000]
+
+    def copy_ticks_range(self, symbol: str, from_server_s: int, to_server_s: int):
+        self.tick_calls.append((symbol, from_server_s, to_server_s))
+        if self.ticks_none:
+            self.error = (-2, "ticks unavailable")
+            return None
+        rows = [t for t in self.ticks if from_server_s * 1000 <= t.time_msc <= to_server_s * 1000]
+        return [t.last if t.last > 0 else t.bid for t in rows], [t.volume_real for t in rows]
 
     # ---- Tahap 2: spesifikasi simbol dan order_send ----
     filling_mode = 2   # bitmask simbol: 2 = IOC saja (seperti banyak simbol Exness)

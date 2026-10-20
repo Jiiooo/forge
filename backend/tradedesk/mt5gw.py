@@ -25,6 +25,7 @@ class Gateway(Protocol):
     def positions_get(self) -> list[Any] | None: ...
     def orders_get(self) -> list[Any] | None: ...
     def history_orders_get(self, from_server_s: int, to_server_s: int) -> list[Any] | None: ...
+    def copy_ticks_range(self, symbol: str, from_server_s: int, to_server_s: int) -> tuple[list[float], list[float]] | None: ...
     def history_deals_get(self, from_server_s: int, to_server_s: int) -> list[Any] | None: ...
     def symbol_info(self, symbol: str) -> Any | None: ...
     def order_send(self, request: dict) -> Any | None: ...
@@ -94,6 +95,23 @@ class RealGateway:
 
     def orders_get(self):
         return self._list(self._mt5.orders_get())
+
+    def copy_ticks_range(self, symbol: str, from_server_s: int, to_server_s: int):
+        """(harga, volume_real) per tick; harga = last bila > 0, selain itu bid. Tick mentah tidak keluar dari sini."""
+        import datetime as dt
+        utc = dt.timezone.utc  # epoch detik jam-server dipetakan apa adanya (seperti copy_rates_from)
+        arr = self._mt5.copy_ticks_range(symbol, dt.datetime.fromtimestamp(from_server_s, utc),
+                                         dt.datetime.fromtimestamp(to_server_s, utc), self._mt5.COPY_TICKS_ALL)
+        if arr is None:
+            return None
+        if len(arr) == 0:
+            return [], []
+        try:
+            import numpy as np
+            last, bid = arr["last"], arr["bid"]
+            return np.where(last > 0, last, bid).tolist(), arr["volume_real"].tolist()
+        except ImportError:  # numpy ikut terpasang bersama MetaTrader5; cadangan Python murni
+            return ([float(r["last"]) or float(r["bid"]) for r in arr], [float(r["volume_real"]) for r in arr])
 
     def history_orders_get(self, from_server_s: int, to_server_s: int):
         return self._list(self._mt5.history_orders_get(int(from_server_s), int(to_server_s)))

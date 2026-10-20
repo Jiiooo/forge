@@ -15,7 +15,7 @@ from typing import Callable
 from . import orders
 from .mt5gw import ACCOUNT_TRADE_MODE, Gateway
 from .protocol import (
-    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo,
+    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo, GetTickProfile,
     GetSymbols,
     Heartbeat, OffsetUpdate, Orders, Positions, Reconcile, Reply, Shutdown, State, Subscribe, Tick, TIMEFRAMES,
     Unsubscribe,
@@ -30,6 +30,47 @@ INIT_TIMEOUT_MS = 60_000
 SNAPSHOT_S = 0.5            # akun/posisi/order dibaca tiap 500 ms, dikirim hanya bila berubah
 BUSY_GRACE_S = 30           # D5: supervisor tidak me-restart selama order_send berjalan (maks 30 dtk)
 DEFAULT_DEVIATION = 10
+TICK_BUSY_S = 20            # T5-5: anggaran copy_ticks_range + agregasi; supervisor tidak me-restart selama itu
+MAX_TICKS = 3_000_000
+
+
+def poc_value_area(vol: list[float], *, median: float, pmin: float, width: float, pct: float = 0.70) -> tuple[int, int, int]:
+    """POC = ember terbesar (seri: terdekat median harga). Value area: dari POC, perluas ke tetangga yang lebih besar."""
+    top = max(vol)
+    cands = [i for i, v in enumerate(vol) if v == top]
+    poc = min(cands, key=lambda i: abs(pmin + (i + 0.5) * width - median))
+    total = sum(vol)
+    lo = hi = poc
+    acc = vol[poc]
+    while acc < pct * total and (lo > 0 or hi < len(vol) - 1):
+        below = vol[lo - 1] if lo > 0 else -1.0
+        above = vol[hi + 1] if hi < len(vol) - 1 else -1.0
+        if above >= below:
+            hi += 1
+            acc += vol[hi]
+        else:
+            lo -= 1
+            acc += vol[lo]
+    return poc, lo, hi
+
+
+def aggregate_profile(prices: list[float], vols: list[float], bins: int) -> dict:
+    """Ember sama lebar antara harga min dan max; volume_real bila ada yang > 0, selain itu hitung tick."""
+    n = len(prices)
+    if n == 0:
+        return {"bins": [], "poc_index": None, "va_lo_index": None, "va_hi_index": None, "ticks": 0,
+                "volume_kind": "tick_count", "price_min": None, "price_max": None}
+    real = any(v > 0 for v in vols)
+    pmin, pmax = min(prices), max(prices)
+    width = (pmax - pmin) / bins
+    acc = [0.0] * bins
+    for i, p in enumerate(prices):
+        idx = 0 if width == 0 else min(bins - 1, int((p - pmin) / width))
+        acc[idx] += vols[i] if real else 1
+    rows = [{"lo": pmin + i * width, "hi": pmin + (i + 1) * width, "vol": acc[i]} for i in range(bins)]
+    poc, lo, hi = poc_value_area(acc, median=sorted(prices)[n // 2], pmin=pmin, width=width)
+    return {"bins": rows, "poc_index": poc, "va_lo_index": lo, "va_hi_index": hi, "ticks": n,
+            "volume_kind": "real" if real else "tick_count", "price_min": pmin, "price_max": pmax}
 
 
 class WorkerCore:
@@ -152,6 +193,8 @@ class WorkerCore:
             self.emit(self.symbol_info(cmd))
         elif isinstance(cmd, GetHistory):
             self.emit(self.history(cmd))
+        elif isinstance(cmd, GetTickProfile):
+            self.emit(self.tick_profile(cmd))
         elif isinstance(cmd, CalcRisk):
             self.emit(self.calc_risk(cmd))
         elif isinstance(cmd, ExecuteCommand):
@@ -257,6 +300,31 @@ class WorkerCore:
              "time_ms": self.to_utc_ms(int(d.time_msc)), "comment": str(getattr(d, "comment", "")),
              "magic": int(getattr(d, "magic", 0))}
             for d in rows]})
+
+    def tick_profile(self, cmd: GetTickProfile) -> Reply:
+        """Volume profile: rentang UTC -> jam server, tick diagregasi di sini (bukan dikirim lewat pipe)."""
+        if not self.offset_known:
+            return Reply(cmd.req_id, False, error="jam server belum diketahui")
+        off = self.offset_s or 0
+        self.busy_until = self.now() + TICK_BUSY_S
+        self.emit(self.heartbeat())  # kabari supervisor sebelum panggilan yang bisa lama
+        try:
+            self.gw.symbol_select(cmd.symbol, True)
+            res = self.gw.copy_ticks_range(cmd.symbol, cmd.from_ms // 1000 + off, cmd.to_ms // 1000 + off)
+            if res is None:
+                code, msg = self.gw.last_error()
+                return Reply(cmd.req_id, False, error=f"copy_ticks_range gagal ({code}): {msg}")
+            prices, vols = res
+            if len(prices) > MAX_TICKS:
+                return Reply(cmd.req_id, False, error="Rentang terlalu besar, persempit")
+            data = aggregate_profile(prices, vols, cmd.bins)
+            data.update(from_ms=cmd.from_ms, to_ms=cmd.to_ms)
+            return Reply(cmd.req_id, True, data)
+        except Exception as e:
+            return Reply(cmd.req_id, False, error=f"Volume profile gagal: {e}")
+        finally:
+            self.busy_until = None
+            self.emit(self.heartbeat())
 
     def calc_risk(self, cmd: CalcRisk) -> Reply:
         """Rugi $ di SL untuk lot tertentu, atau lot terbesar (kelipatan step) untuk % risiko dari balance."""

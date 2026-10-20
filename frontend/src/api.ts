@@ -164,6 +164,9 @@ export const api = {
   candles: (id: string, symbol: string, tf: Tf, limit = 1000, to?: number) =>
     req<{ offset_known: boolean; bars: Bar[] }>('GET',
       `/candles?account_id=${q(id)}&symbol=${q(symbol)}&tf=${tf}&limit=${limit}` + (to !== undefined ? `&to=${to}` : '')),
+  volumeProfile: (id: string, symbol: string, from: number, to: number, bins = 70) =>
+    req<import('./drawing/tickProfile').ProfileData>('GET',
+      `/volume-profile?account_id=${q(id)}&symbol=${q(symbol)}&from=${from}&to=${to}&bins=${bins}`),
   // ---- trading ----
   symbolInfo: (id: string, symbol: string) => req<SymbolSpec>('GET', `/symbol-info?account_id=${q(id)}&symbol=${q(symbol)}`),
   calc: (body: { account_id: string; symbol: string; side: Side; price: number; sl: number; volume?: number; risk_pct?: number }) =>

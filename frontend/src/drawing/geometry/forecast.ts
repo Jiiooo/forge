@@ -106,6 +106,35 @@ export function volumeProfile(bars: Pick<BarPx, 'o' | 'h' | 'l' | 'c' | 'v'>[], 
   return { lo, step, up, down, poc: tot.indexOf(Math.max(...tot)) }
 }
 
+/** Volume profile tick (T5-5): histogram dari server; value area lebih terang, garis POC, label bila volume = jumlah tick. */
+export function tickProfile(P: Px[], ctx: Ctx): Figure[] {
+  if (P.length < 2) return []
+  const x0 = Math.min(P[0].x, P[1].x), x1 = Math.max(P[0].x, P[1].x)
+  const yTop = Math.min(P[0].y, P[1].y)
+  const pr = ctx.profile
+  const frame = [{ x: x0, y: P[0].y }, { x: x1, y: P[0].y }]
+  if (!pr || pr.status === 'loading') return [line(frame, ctx.color, { dashed: true }), label(x0 + 4, yTop - 2, 'Memuat…', ctx.color)]
+  if (pr.status === 'error') return [line(frame, DOWN, { dashed: true }), label(x0 + 4, yTop - 2, 'Gagal memuat profil', DOWN)]
+  const d = pr.data
+  if (!d.bins.length) return [line(frame, ctx.color, { dashed: true }), label(x0 + 4, yTop - 2, 'Tidak ada tick', ctx.color)]
+  const mx = Math.max(...d.bins.map((b) => b.vol)) || 1, W = (x1 - x0) * 0.5
+  const figs: Figure[] = []
+  d.bins.forEach((b, k) => {
+    if (b.vol <= 0) return
+    const ya = ctx.priceToY(b.hi) + 0.5, yb = ctx.priceToY(b.lo) - 0.5, w = (b.vol / mx) * W
+    const inVA = d.va_lo_index !== null && d.va_hi_index !== null && k >= d.va_lo_index && k <= d.va_hi_index
+    const box = [{ x: x0, y: ya }, { x: x0 + w, y: ya }, { x: x0 + w, y: yb }, { x: x0, y: yb }]
+    figs.push(fillPolygon(box, alpha(ctx.color, inVA ? 0.55 : 0.22)))
+  })
+  if (d.poc_index !== null) {
+    const b = d.bins[d.poc_index]
+    const py = ctx.priceToY((b.lo + b.hi) / 2)
+    figs.push(line([{ x: x0, y: py }, { x: x1, y: py }], DOWN), label(x1 + 4, py, 'POC', DOWN, { baseline: 'middle' }))
+  }
+  if (d.volume_kind === 'tick_count') figs.push(label(x0 + 4, yTop - 2, 'tick count', ctx.color))
+  return figs
+}
+
 /** Fixed range volume profile: histogram dari tepi kiri rentang, lebar maks setengah rentang, garis POC merah. */
 export function volProfile(P: Px[], ctx: Ctx): Figure[] {
   if (P.length < 2) return []

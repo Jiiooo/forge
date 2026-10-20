@@ -93,6 +93,16 @@ class GetHistory:
 
 
 @dataclass(frozen=True)
+class GetTickProfile:
+    """Volume profile dari tick nyata; agregasi di worker, hanya ember yang dikirim lewat pipe."""
+    req_id: str
+    symbol: str
+    from_ms: int  # UTC ms
+    to_ms: int
+    bins: int = 70
+
+
+@dataclass(frozen=True)
 class CalcRisk:
     """Risiko $ untuk lot tertentu, atau lot dari % risiko (order_calc_profit di akun itu sendiri)."""
     req_id: str

@@ -1,6 +1,6 @@
 # Tugas: T5-5 Volume profile dari data tick (Tahap 5, gelombang 5B)
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -39,5 +39,12 @@ Alat "Volume profile rentang tetap": pengguna memilih rentang waktu di chart, se
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+
+- Backend: `GetTickProfile` (protocol), `Gateway.copy_ticks_range` (numpy bila ada, harga = last>0 else bid, hanya list harga/volume keluar dari gateway), `WorkerCore.tick_profile` (busy_until 20 dtk diumumkan + dilepas di `finally` + heartbeat, tolak > 3 juta tick, agregasi `aggregate_profile` + `poc_value_area` murni di worker), `Supervisor.tick_profile`, `GET /api/volume-profile` (422 rentang/bins, 503 jam server belum diketahui; bawaan bins 70).
+- Frontend: alat `tickprofile` ("Volume profile (rentang, tick)") di VOLUME-BASED (alat `volprofile` lama berbasis bar dibiarkan). `tickProfile.ts` = cache memori + fetch (tidak disimpan di DB), `tickProfile()` di geometry/forecast.ts menggambar histogram, VA lebih terang, garis POC, label "tick count"; memuat/error/kosong punya label; error API masuk `setMessage` useDrawings (kotak `chart-error` yang sudah ada, dipakai sebagai toast).
+- Tes: pytest 348 lulus (13 baru di tests/test_volume_profile.py); Vitest 228 lulus (3 baru di tickProfile.test.ts); `npm run build` sukses.
+- Ukur agregasi Python murni: 3 juta tick = 2,2 dtk (jauh di bawah anggaran 20 dtk). Waktu `copy_ticks_range` nyata belum diukur.
+- Uji nyata langkah 8 (1 hari BTCUSD, jumlah tick + durasi): BELUM. Tidak ada terminal bebas (server pengguna di 8000 memakai terminal demo), jadi tidak ada worker kedua dijalankan. Dibawa ke T9. Syarat berhenti "copy_ticks_range memblokir lebih lama dari busy_until" belum teruji pada data nyata.
+- Catatan: `Gateway.copy_ticks_range` mengirim datetime UTC-naif-dari-epoch (jam server dipetakan apa adanya, sama seperti `copy_rates_from`); perlu dikonfirmasi pada terminal nyata di T9.
 
 ## Review (diisi perancang)

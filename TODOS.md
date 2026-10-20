@@ -43,18 +43,6 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P1 sebelum Tahap 5
 **Depends on:** Tahap 2 selesai
 
-### Volume profile dengan data tick (Tahap 5)
-
-**What:** Histogram volume per level harga untuk rentang yang dipilih.
-
-**Why:** Ada di mockup. Ditunda lewat keputusan D2 eng review Tahap 3 karena versi dari bar hanya perkiraan dan bisa menyesatkan.
-
-**Context:** Worker sudah membaca tick (`symbol_info_tick`); butuh `copy_ticks_range` dan agregasi per harga di backend.
-
-**Effort:** M
-**Priority:** P3
-**Depends on:** Tahap 3 selesai
-
 ### Alert pada gambar dan indikator
 
 **What:** Alert saat harga menembus gambar (trendline, kanal, hline dari alat gambar) atau saat indikator (RSI, MA) melewati nilai tertentu, dicek di server.
@@ -100,6 +88,10 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Depends on:** Tahap 5 selesai
 
 ## Completed
+
+### Volume profile dengan data tick (Tahap 5, T5-5)
+
+**What:** Alat "Volume profile (rentang, tick)": `GET /api/volume-profile` -> worker `copy_ticks_range` (busy_until, agregasi di worker, batas 7 hari / 3 juta tick) -> overlay histogram + POC + value area 70%. Selesai 2026-10-20; uji nyata MT5 belum (dibawa ke T9); lihat docs/tasks/t5-5-volume-profile.md.
 
 ### Template gambar (Tahap 5, T5-4)
 

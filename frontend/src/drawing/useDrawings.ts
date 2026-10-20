@@ -10,6 +10,7 @@ import { toolById, type CursorMode } from './catalog'
 import { DEFAULT_STYLE, overlayName, registerDrawingOverlays, setDrawingCount, toolOfOverlay, type DrawExtend, type DrawStyle } from './overlays'
 import { DrawingStore, visibleOn, type Drawing, type Point } from './store'
 import { refreshTemplates, styleForNew } from './templates'
+import { setProfileSource } from './tickProfile'
 
 export const GROUP = 'td-draw'
 const MAX_POINTS = 200
@@ -156,6 +157,10 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
     setVer((n) => n + 1)
   }, [])
   useEffect(() => { rendered.current = new Map() }, [chart])
+  useEffect(() => {   // T5-5: volume profile tick mengambil data untuk akun + simbol aktif; error tampil sebagai pesan
+    setProfileSource({ accountId, symbol, onError: setMessage })
+    return () => setProfileSource(null)
+  }, [accountId, symbol])
   // cache template bawaan harus sudah ada sebelum gambar pertama dibuat
   useEffect(() => {
     const load = () => { refreshTemplates().catch(() => undefined) }

@@ -16,7 +16,7 @@ from typing import Any, Callable, Protocol
 
 from .orders import CommandStore
 from .protocol import (
-    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo,
+    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo, GetTickProfile,
     GetSymbols,
     Heartbeat, HealthView, OffsetUpdate, Orders, Positions, Reconcile, Reply, Shutdown, State, Subscribe, Tick,
     Unsubscribe,
@@ -301,6 +301,9 @@ class Supervisor:
 
     async def history(self, account_id: str, from_ms: int, to_ms: int) -> Reply:
         return await self.request(account_id, lambda rid: GetHistory(rid, from_ms, to_ms))
+
+    async def tick_profile(self, account_id: str, symbol: str, from_ms: int, to_ms: int, bins: int) -> Reply:
+        return await self.request(account_id, lambda rid: GetTickProfile(rid, symbol, from_ms, to_ms, bins))
 
     async def calc_risk(self, account_id: str, **kw: Any) -> Reply:
         return await self.request(account_id, lambda rid: CalcRisk(rid, **kw))

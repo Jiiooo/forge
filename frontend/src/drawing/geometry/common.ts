@@ -1,6 +1,7 @@
 // Tipe dan helper bersama untuk geometri alat gambar (murni: tanpa kanvas, bisa dites di jsdom).
 // Setiap alat: (pts piksel, nilai titik, konteks) → figure KLineChart (line/polygon/rect/text/...).
 import type { OverlayFigure } from 'klinecharts'
+import type { ProfileState } from '../tickProfile'
 
 export type Figure = OverlayFigure
 export interface Px { x: number; y: number }
@@ -20,6 +21,7 @@ export interface Ctx {
   extra?: string                   // label tambahan tidak tersimpan (Long/Short: risiko & lot)
   bars?: (t0: number, t1: number) => { t: number; x: number; o: number; h: number; l: number; c: number; v: number }[]
                                    // bar (x piksel + OHLCV) di antara dua waktu: bars pattern, AVWAP, volume profile
+  profile?: ProfileState | null    // volume profile tick (T5-5): status muat/data/error dari cache
   barSpace?: number                // lebar satu bar dalam piksel
 }
 
@@ -81,7 +83,7 @@ export function alpha(hex: string, a: number): string {
 /** Batas jumlah gambar per simbol; di atasnya label harga/persen pada garis & fib tidak digambar (mitigasi kinerja spike 3a). */
 export const DENSE_AT = 150
 /** Alat yang labelnya adalah isi utamanya: labelnya tetap digambar saat padat. */
-const LABEL_TOOLS = new Set(['forecast', 'volprofile', 'avwap', 'text', 'note', 'pricelabel', 'anchoredtext', 'pricenote', 'callout', 'comment', 'signpost', 'table', 'pricerange', 'daterange', 'dprange', 'infoline', 'icon',
+const LABEL_TOOLS = new Set(['forecast', 'volprofile', 'tickprofile', 'avwap', 'text', 'note', 'pricelabel', 'anchoredtext', 'pricenote', 'callout', 'comment', 'signpost', 'table', 'pricerange', 'daterange', 'dprange', 'infoline', 'icon',
   'xabcd', 'cypher', 'headshoulders', 'abcd', 'trianglepat', 'threedrives', 'elliott5', 'elliottabc', 'elliotttri', 'elliottwxy', 'elliottwxyxz'])
 export function thinLabels(tool: string, figures: Figure[], count: number): Figure[] {
   if (count <= DENSE_AT || LABEL_TOOLS.has(tool)) return figures

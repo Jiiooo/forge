@@ -4,7 +4,8 @@ import { TOOLS } from './catalog'
 import { DEFAULT_COLOR, thinLabels, type Ctx, type Figure, type Px } from './geometry/common'
 import { disjoint, flattop, parallel, regression } from './geometry/channels'
 import { fibArcs, fibChannel, fibCircles, fibExtension, fibFan, fibRetracement, fibSpiral, fibTimeZone, fibWedge } from './geometry/fib'
-import { avwap, barsPattern, forecast, ghostFeed, volProfile } from './geometry/forecast'
+import { avwap, barsPattern, forecast, ghostFeed, tickProfile, volProfile } from './geometry/forecast'
+import { getProfile } from './tickProfile'
 import { gannBox, gannFan, gannSquare } from './geometry/gann'
 import { cyclic, icon, pattern, PATTERNS, sine, timeCycles } from './geometry/patterns'
 import { crossline, extended, hline, hray, infoline, ray, trendangle, trendline, vline } from './geometry/lines'
@@ -73,6 +74,7 @@ const DRAW: Record<string, Draw> = {
   ghostfeed: (P, _v, c) => ghostFeed(P, c),
   avwap: (P, _v, c) => avwap(P, c),
   volprofile: (P, _v, c) => volProfile(P, c),
+  tickprofile: (P, _v, c) => tickProfile(P, c),
   highlighter: (P, _v, c) => highlighter(P, c),
   arrow: (P, _v, c) => arrow(P, c),
   arrowup: (P, _v, c) => arrowMark(P, c, 'up'),
@@ -162,6 +164,9 @@ export function registerDrawingOverlays() {
           periodMs: periodMs(p.chart.getPeriod()),
           series: t.id === 'regression' ? (t0, t1) => closesBetween(p.chart, t0, t1) : undefined,
           bars: DATA_TOOLS.has(t.id) ? (t0, t1) => barsBetween(p.chart, t0, t1) : undefined,
+          profile: t.id === 'tickprofile' && p.overlay.points.length >= 2 && p.overlay.points.every((x) => x.timestamp)
+            ? getProfile(p.overlay.points[0].timestamp!, p.overlay.points[1].timestamp!, () => { p.chart.overrideOverlay({ id: p.overlay.id }) })
+            : undefined,
           barSpace: p.chart.getBarSpace().bar,
           extra: p.overlay.extendData?.extra,
         }
