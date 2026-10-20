@@ -95,6 +95,23 @@ HP Android (Chrome) lewat `https://pc.tailnet.ts.net`; server pengguna dijalanka
 
 Temuan HP lain: panel replay menutup ±separuh chart di 375 px (T2); DNS HP sempat NXDOMAIN untuk `.ts.net` sampai pengaturan DNS HP/Chrome diperbaiki (dokumentasikan di panduan HP).
 
+### Hasil uji nyata Tahap 5 (T9a, PC, 2026-10-20)
+Dikerjakan langsung oleh Opus (app menolak memulai sesi baru dari pesan sesi lain). Server pengguna dihentikan selama uji, lalu dijalankan lagi (HTTPS 200). Server uji 127.0.0.1:8026, DB + password uji di scratchpad, `accounts.json` pengguna (exness-demo-1 dan -2, keduanya `trade_mode: demo`, HEALTHY, 0 restart).
+
+| # | Uji | Hasil | Bukti |
+|---|---|---|---|
+| 1 | Tes otomatis | LULUS (kode sama dengan acffea4) | pytest 365, Vitest 238, build OK; tidak ada perubahan kode sejak itu |
+| 2 | Volume profile MT5 nyata | **LULUS** | BTCUSD 1 hari: 119.572 tick, 0,7 dtk; 3 hari: 315.774 tick, 0,5 dtk; `volume_kind: tick_count`; 8 hari → 422; state tetap HEALTHY, restarts 0 |
+| 3 | Alert gambar | **LULUS** | hline (bid+4) `fired` 81429.04; ray miring M15 `fired` 81421.33 (keduanya dari server); ubah gambar → ref_side -1 → 1; hapus gambar → `cancelled` |
+| 4 | Alert indikator | **GAGAL (perlu telusur)** | SMA(2) M1 dibuat 15:46:43, `fired` 15:47:56,1 (detik 56 dari menit, **bukan saat bar tutup** menurut jam PC). Dugaan: (a) jam broker lebih cepat ±4 dtk dari jam PC sehingga bar baru tiba di detik 56, atau (b) evaluasi lewat jalur `set_history`/muat ulang di tengah bar. RSI(14) M1 @49.82 tidak terpicu dalam ±11 menit (wajar bila RSI tidak menyeberang; tidak membuktikan apa pun). Jumlah muat ulang riwayat tidak bisa dihitung dari log (log server tanpa cap waktu/pesan muat ulang) → BELUM DIUKUR |
+| 5 | Template gambar | **LULUS (API)** | simpan, 409 nama kembar, 403 tanpa `X-TradeDesk`, bawaan tunggal per alat; "gambar baru memakai bawaan" hanya teruji Vitest + uji T5-4 |
+| 6 | Backup | **LULUS** | backup otomatis saat start (`tradedesk-20261020-084354.db`), `/api/backup/status` ok; restore ditolak saat server hidup; setelah server mati restore berhasil + `pre-restore-*`, isi = backup |
+| 7 | PWA PC | BELUM DIUJI di sini | browser pane tidak mendukung SW; SW/manifest/cache sudah diuji di Chrome PC saat T5-2; layar offline belum dilihat |
+| 8 | Layout 375 px dengan data nyata | **LULUS (tab Alert)** | emulasi 375×812: kartu Alert dengan ringkasan "Garis horizontal · M15", "Ray · M15", "RSI(14) M1 × 49.82", "SMA(2) M1 · harga crossing", status Terpicu/Dibatalkan/Aktif, tombol ↻/✕ terjangkau. Bilah replay dan menu template di 375 px: BELUM DILIHAT |
+| 9 | Tanpa order | **LULUS** | posisi/order kedua akun `[]`; 0 `POST /api/commands` di log uji |
+
+Tindak lanjut: tugas perbaikan/penelusuran alert indikator (#4) setelah T5-8.
+
 ### Keputusan pengguna 2026-10-20: G2 dan T7 dilewati
 Kutipan pengguna: "untuk test akun demo di broker MT5 kedua selain exness sepertinya tidak usah di test, lanjut ke tahap selanjutnya saja".
 - Gerbang G2 dan tugas T7 (uji peta simbol lintas-broker) **dilewati atas pilihan pengguna**, bukan lulus. Pemetaan simbol lintas-broker tetap **belum teruji**; dicatat di TODOS sebagai sisa risiko.

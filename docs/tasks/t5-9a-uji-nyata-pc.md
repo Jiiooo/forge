@@ -1,6 +1,6 @@
 # Tugas: T5-9a Uji nyata Tahap 5 di PC (bagian yang tidak butuh G2)
 
-Status: SIAP
+Status: SELESAI (dengan 1 temuan)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -42,5 +42,6 @@ Bersihkan semua alert, gambar, template uji di DB uji (DB uji boleh dibiarkan di
 - Server pengguna tidak bisa dijalankan lagi
 
 ## Laporan (diisi pelaksana)
+Dikerjakan Opus langsung, 2026-10-20. Hasil lengkap: docs/designs/tahap-5-plan.md, "Hasil uji nyata Tahap 5 (T9a, PC)". Ringkas: 2, 3, 5, 6, 8 (tab Alert), 9 LULUS; **4 GAGAL**: SMA M1 terpicu di detik 56 (bukan saat bar tutup menurut jam PC); 7 dan sebagian 8 BELUM. Server pengguna jalan lagi, HTTPS 200.
 
 ## Review (diisi perancang)
