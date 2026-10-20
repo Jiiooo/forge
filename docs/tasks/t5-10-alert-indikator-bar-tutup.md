@@ -1,0 +1,38 @@
+# Tugas: T5-10 Telusuri alert indikator yang terpicu di tengah bar (temuan T9a #4)
+
+Status: SIAP
+Perancang: Opus · Pelaksana: Sonnet
+
+## Masalah (terukur, 2026-10-20)
+Uji nyata T9a: alert `SMA(2) M1 · harga crossing` di BTCUSD exness-demo-1 dibuat pukul 15:46:43 (jam PC). Alert terpicu dengan `fired_at` 1792486076117 = 15:47:56,1, yaitu detik ke-56 dalam menit. Aturan T5-6 menyatakan alert indikator hanya dicek saat bar **tutup**, yaitu saat bar berikutnya tiba sekitar detik 0. Bukti ada di docs/designs/tahap-5-plan.md, "Hasil uji nyata Tahap 5 (T9a, PC)".
+
+Dugaan, belum dibuktikan:
+- (a) jam server broker lebih cepat ±4 dtk dari jam PC, sehingga bar M1 baru memang tiba di detik 56 jam PC; atau
+- (b) evaluasi lewat `AlertChecker.set_history` (alerts.py:471-480) saat riwayat dimuat ulang di tengah bar, misalnya sesudah `on_bar` mendeteksi `gap` dan membuang `hist` (:494-502), atau lewat jalur `missing_history` di loop quote; atau
+- (c) penyebab lain.
+
+## Lingkup
+- Boleh diubah: `backend/tradedesk/alerts.py`, `backend/tradedesk/api.py` (hanya jalur muat riwayat alert), tes `backend/tests/test_alerts_t56.py` (tambah, jangan mengubah tes lama), logging diagnostik di `alerts.py` (`log.info` saat muat ulang riwayat dan saat evaluasi bar tutup, berisi key + waktu bar), dan bagian "Laporan" file ini.
+- TIDAK boleh: kode order/akun, `tests/test_alerts.py` Tahap 4, DB/password pengguna, `tailscale serve`.
+
+## Langkah
+1. **Reproduksi di tes:** tulis tes yang memodelkan tiap dugaan. Contoh untuk (b): alert dibuat, bar tiba normal, lalu `set_history` dipanggil ulang di tengah bar dengan riwayat yang sama dan close bar berjalan berbeda. Pastikan **tidak** ada pemicu di luar kedatangan bar baru. Bila tes gagal, itulah penyebabnya.
+2. **Ukur (a):** tambah ke balasan `GET /api/symbol-info` (atau log debug) waktu tick terakhir dari broker (`time_msc`, sudah UTC sesudah offset) bersama jam server. Di uji nyata, bandingkan keduanya beberapa kali dan catat selisihnya.
+3. **Perbaikan sesuai penyebab:**
+   - (b) evaluasi indikator hanya boleh terjadi di `on_bar` saat `t > cur_t`. `set_history` cukup mengisi riwayat dan **mencatat waktu bar tutup terakhir yang sudah dievaluasi**, tanpa memicu, kecuali ada bar tutup baru yang belum pernah dievaluasi sejak alert dibuat. Ini tetap mencegah celah saat server mati, tanpa repaint.
+   - (a) bukan bug. Tampilkan `fired_at` berdasarkan waktu buka bar berikutnya (waktu broker, UTC ms) sebagai `bar_close_t`, dan catat di dokumen bahwa jam PC dan broker bisa selisih beberapa detik.
+4. **Logging:** satu baris log per muat ulang riwayat (key, jumlah bar, alasan: start/buat alert/gap). Pakai ini untuk menjawab risiko review T5-6 tentang muat ulang 5000 candles yang sering di M1.
+5. **Uji nyata kecil** (sesudah koordinasi dengan pengguna lewat Opus): server pengguna perlu dihentikan sebentar seperti di T5-9a. Jangan jalankan uji nyata tanpa pesan dari Opus bahwa pengguna sudah setuju. Bila belum ada, tulis BELUM.
+
+## Kriteria selesai
+- [ ] Penyebab ditunjukkan dengan tes yang gagal sebelum perbaikan dan lulus sesudahnya, atau dibuktikan (a) dengan angka selisih jam
+- [ ] `pytest -q` lulus (sebutkan jumlah); `tests/test_alerts.py` tidak diubah
+- [ ] Laporan diisi; commit hanya file dalam lingkup
+
+## Berhenti dan lapor bila
+- Penyebab tidak bisa direproduksi di tes dan uji nyata belum diizinkan
+- Perbaikan butuh mengubah cara chart/worker mengirim Bar
+
+## Laporan (diisi pelaksana)
+
+## Review (diisi perancang)

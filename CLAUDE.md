@@ -9,7 +9,8 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 
 ## Status saat ini
 - Tahap 0, 1a, 1b selesai. **Tahap 2 (trading manual) selesai dan lulus uji nyata di 2 akun demo** (2026-10-17). Rencana, review, dan hasil uji ada di [docs/designs/tahap-2-plan.md](docs/designs/tahap-2-plan.md). Uji nyata ulang: `scripts/tahap2_check.py`.
-- **Tahap 3 dan 4 selesai di PC** (Tahap 4: replay + replay trading + alert server + Web Push, uji nyata T6 2026-10-19). Rencana, review, dan hasil uji ada di [docs/designs/tahap-4-plan.md](docs/designs/tahap-4-plan.md). Uji HP (bench Tahap 3, HTTPS Tailscale + Web Push Tahap 4) masih tugas pengguna, lihat TODOS.
+- **Tahap 3 dan 4 selesai di PC** (Tahap 4: replay + replay trading + alert server + Web Push, uji nyata T6 2026-10-19). Rencana, review, dan hasil uji ada di [docs/designs/tahap-4-plan.md](docs/designs/tahap-4-plan.md).
+- **Tahap 5 selesai di PC (2026-10-20)**: HTTPS-only lewat Tailscale, PWA, backup harian, template gambar, volume profile tick, alert gambar/indikator, risk cockpit multi-akun (uji nyata 2 akun demo Exness). Gerbang G1 (uji HP fisik) lulus. G2/T7 (broker kedua) **dilewati atas pilihan pengguna**, jadi peta simbol lintas-broker belum teruji (sisa risiko di TODOS). Rencana, review, dan hasil uji ada di [docs/designs/tahap-5-plan.md](docs/designs/tahap-5-plan.md). Masih terbuka: temuan alert indikator yang terpicu di tengah bar (T9a #4, tugas `docs/tasks/t5-10-alert-indikator-bar-tutup.md`) dan uji HP fitur baru (PWA install, cockpit, template) sebagai tugas pengguna.
 - Setiap tahap berikutnya: **wajib `/plan-eng-review` sendiri sebelum dibangun**. Jangan eksekusi tahap berikutnya sebelum pengguna menyetujui.
 - Uji di luar database pengguna: jalankan server dengan `TRADEDESK_DB=<file lain>` dan password uji sendiri. Jangan pernah menimpa password aplikasi pengguna.
 
@@ -71,10 +72,10 @@ un-tailscale.ps1` (Tailscale PC `jiiooo-1`). Server bind `127.0.0.1`; `tailscale
 - Tiap tahap selesai dengan uji coba dan demo ke pengguna sebelum lanjut.
 - Komunikasi dengan pengguna dalam **Bahasa Indonesia**.
 
-## gstack (terpasang 2026-10-16, v1.91.101.0)
+## gstack (terpasang 2026-10-16, kini v1.91.143.0)
 - Lokasi: `~/.claude/skills/gstack`. Di Windows memakai file copy, jadi jalankan ulang `./setup` setelah `git pull` atau pakai `/gstack-upgrade`.
 - Bun ada di `C:/Users/HP/AppData/Local/Microsoft/WinGet/Links`; tambahkan ke PATH di Git Bash bila perlu.
-- Pengaturan: review Codex **dimatikan**, telemetry anonim, saran proaktif aktif. `/cso` butuh VS 2022 Build Tools C++.
+- Pengaturan: review Codex **dimatikan**, telemetry anonim, saran proaktif aktif. `/cso` memakai workload C++ VS 2022 (sudah terpasang 2026-10-19).
 - Alur per tahap: `/plan-eng-review` → implementasi → `/review` → `/qa` → `/ship`. Tambahkan `/plan-design-review` untuk tahap UI, dan `/careful` atau `/guard` saat menyentuh kode order/akun.
 
 ## Alur dua model (Opus merancang, Sonnet mengerjakan)
