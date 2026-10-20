@@ -195,6 +195,25 @@ def test_bar_gap_drops_history_for_reload(rig):
     assert key not in rig.checker.hist and rig.checker.missing_history() == [key]
 
 
+def test_history_reload_mid_bar_does_not_fire(rig):
+    """T5-10 (b): muat ulang riwayat di tengah bar tidak boleh memicu alert indikator."""
+    key = seed_ind(rig, [10, 10, 10, 9], 8)
+    add_ind(rig, "alert0001", {"ind": "sma", "n": 2, "tf": "M1"})
+    rig.checker.on_bar({"account_id": "ex1", "symbol": "XAUUSD", "tf": "M1", "t": 5 * 60_000, "c": 9.4})
+    assert rig.fired_ids() == []
+    # riwayat dimuat ulang saat bar 5 masih berjalan; close akhir bar 4 di broker ternyata 11 (beda dari yang terlihat)
+    rig.checker.set_history(key, bars([10, 10, 10, 9, 11, 9.4]))
+    assert rig.fired_ids() == []
+
+
+def test_history_reload_after_missed_closed_bar_still_evaluates(rig):
+    """Bar tutup baru yang belum pernah dievaluasi (server mati) tetap dievaluasi saat riwayat dimuat."""
+    key = seed_ind(rig, [10, 10, 10, 9], 9)
+    add_ind(rig, "alert0001", {"ind": "sma", "n": 2, "tf": "M1"})
+    rig.checker.set_history(key, bars([10, 10, 10, 9, 12, 12, 12]))      # bar 4..5 tutup selagi mati
+    assert rig.fired_ids() == ["alert0001"]
+
+
 # ---------- API ----------
 def ibody(**over):
     return body(**{"kind": "indicator", "price": None, "ref": {"ind": "sma", "n": 2, "tf": "M1"}, **over})

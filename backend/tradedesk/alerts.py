@@ -357,6 +357,7 @@ class AlertChecker:
         self.subscribed: set[tuple[str, str]] = set()
         # T5-6: riwayat bar per (akun, simbol, tf) untuk alert gambar (indeks bar) dan indikator (close bar tutup)
         self.hist: dict[tuple[str, str, str], dict] = {}
+        self.evaluated_t: dict[tuple[str, str, str], int] = {}     # T5-10: waktu bar berjalan saat evaluasi terakhir
         self.bar_subscribed: set[tuple[str, str, str]] = set()
         self.state: dict[str, str] = {}            # akun -> state terakhir dari event health
         self.bad_since: dict[str, float] = {}      # akun ber-alert aktif yang tidak HEALTHY sejak kapan
@@ -405,6 +406,7 @@ class AlertChecker:
                 self._unsubscribe(*bkey)
                 self.bar_subscribed.discard(bkey)
                 self.hist.pop(bkey, None)
+                self.evaluated_t.pop(bkey, None)
 
     def has_active(self, account_id: str) -> bool:
         return any(k[0] == account_id for k in self.cache)
@@ -468,15 +470,25 @@ class AlertChecker:
         with self.lock:
             return [k for k in sorted(self.bar_subscribed) if k not in self.hist]
 
-    def set_history(self, key: tuple[str, str, str], bars: list[dict]) -> None:
-        """Pasang riwayat bar (urut naik; bar terakhir = bar berjalan, tidak dipakai indikator)."""
+    def set_history(self, key: tuple[str, str, str], bars: list[dict], reason: str = "muat") -> None:
+        """Pasang riwayat bar (urut naik; bar terakhir = bar berjalan, tidak dipakai indikator).
+
+        T5-10: evaluasi hanya bila ada bar tutup baru yang belum pernah dievaluasi (`evaluated_t`);
+        muat ulang di tengah bar yang sama hanya mengisi riwayat, tanpa memicu."""
         if not bars:
             return
         bars = bars[-HIST_LIMIT:]
         with self.lock:
             self.hist[key] = {"times": [b["t"] for b in bars], "closes": [b["c"] for b in bars[:-1]],
                               "cur_t": bars[-1]["t"], "cur_c": bars[-1]["c"]}
-            fired = self._eval_indicators(key)
+            prev = self.evaluated_t.get(key)
+            log.info("Riwayat alert dimuat %s/%s/%s: %d bar, bar berjalan %s, alasan=%s",
+                     key[0], key[1], key[2], len(bars), bars[-1]["t"], reason)
+            if prev is None or bars[-1]["t"] > prev:
+                fired = self._eval_indicators(key)      # pertama kali (start server) / ada bar tutup baru
+                self.evaluated_t[key] = bars[-1]["t"]
+            else:
+                fired = []
         self._publish(key[0], fired)
 
     def on_bar(self, evt: dict) -> None:
@@ -497,7 +509,9 @@ class AlertChecker:
             h["cur_t"], h["cur_c"] = t, evt["c"]
             for lst in (h["times"], h["closes"]):
                 del lst[:-HIST_LIMIT]
+            log.info("Bar tutup dievaluasi %s/%s/%s: bar baru %s", key[0], key[1], key[2], t)
             fired = self._eval_indicators(key)
+            self.evaluated_t[key] = t
             if gap:
                 self.hist.pop(key, None)
         self._publish(key[0], fired)

@@ -34,5 +34,10 @@ Dugaan, belum dibuktikan:
 - Perbaikan butuh mengubah cara chart/worker mengirim Bar
 
 ## Laporan (diisi pelaksana)
+- **Penyebab (b) terbukti di tes:** `test_history_reload_mid_bar_does_not_fire` gagal sebelum perbaikan. `set_history` selalu memanggil `_eval_indicators`, jadi muat ulang riwayat di tengah bar (mis. setelah gap atau jalur `missing_history`) memakai close bar tutup terakhir versi broker yang bisa beda dari yang terlihat lewat `on_bar`, lalu memicu alert di tengah bar (detik 56). Dugaan (a) belum diukur: butuh uji nyata, **BELUM** (tidak ada pesan Opus bahwa pengguna setuju). Selisih jam tidak dijelaskan oleh tes ini, jadi bisa jadi penyebab tambahan.
+- **Perbaikan** (`alerts.py`): `evaluated_t[key]` mencatat waktu bar berjalan saat evaluasi terakhir. `set_history` hanya mengevaluasi bila belum pernah dievaluasi (start server) atau ada bar tutup baru (`bars[-1].t > evaluated_t`); muat ulang di bar yang sama hanya mengisi riwayat. `on_bar` mengisi `evaluated_t`; dilepas bersama langganan.
+- **Logging:** `log.info` per muat ulang riwayat (key, jumlah bar, bar berjalan, alasan) dan per evaluasi bar tutup. Param `reason` ada tapi api.py belum mengisinya (default "muat"). Langkah 2 (`time_msc` di symbol-info) dan penamaan `bar_close_t` tidak dikerjakan; menunggu uji nyata.
+- Tes tambahan di `test_alerts_t56.py`: mid-bar tidak memicu; bar tutup terlewat (server mati) tetap dievaluasi. `pytest -q` penuh: 390 lulus; `test_alerts.py` tidak diubah.
+- Catatan: saya sempat menjalankan `git stash` keliru, langsung `stash pop`; tidak ada perubahan hilang.
 
 ## Review (diisi perancang)
