@@ -31,7 +31,7 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Priority:** P2
 **Depends on:** Tahap 1a selesai (spike multi-terminal + uji 48 jam)
 
-### Uji pemetaan simbol lintas-broker sebelum Tahap 5
+### Sisa risiko: pemetaan simbol lintas-broker belum teruji
 
 **What:** Buka akun demo di broker MT5 kedua (bukan Exness) dan pasang terminal portable. Lalu uji usulan dan konfirmasi peta simbol (mis. EURUSDm ↔ EURUSD) dengan dua broker nyata.
 
@@ -40,8 +40,10 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Context:** Keputusan D3 di eng review Tahap 2 (docs/designs/tahap-2-plan.md, R1) memindahkan syarat ini dari "sebelum Tahap 2" ke "sebelum Tahap 5". Lihat juga docs/designs/tradedesk-foundation.md, Success Criteria.
 
 **Effort:** S (human: ~1 jam / CC: ~15 menit)
-**Priority:** P1 sebelum Tahap 5
+**Priority:** P2 (sisa risiko, bukan blocker; G2/T7 dilewati atas pilihan pengguna 2026-10-20)
 **Depends on:** Tahap 2 selesai
+
+**Status:** dilewati di Tahap 5 atas pilihan pengguna (docs/designs/tahap-5-plan.md, "Keputusan pengguna 2026-10-20"). Uji sebelum memakai cockpit dengan broker selain Exness.
 
 ### Replay intrabar dari data M1
 

@@ -95,6 +95,13 @@ HP Android (Chrome) lewat `https://pc.tailnet.ts.net`; server pengguna dijalanka
 
 Temuan HP lain: panel replay menutup ±separuh chart di 375 px (T2); DNS HP sempat NXDOMAIN untuk `.ts.net` sampai pengaturan DNS HP/Chrome diperbaiki (dokumentasikan di panduan HP).
 
+### Keputusan pengguna 2026-10-20: G2 dan T7 dilewati
+Kutipan pengguna: "untuk test akun demo di broker MT5 kedua selain exness sepertinya tidak usah di test, lanjut ke tahap selanjutnya saja".
+- Gerbang G2 dan tugas T7 (uji peta simbol lintas-broker) **dilewati atas pilihan pengguna**, bukan lulus. Pemetaan simbol lintas-broker tetap **belum teruji**; dicatat di TODOS sebagai sisa risiko.
+- T8 (cockpit) dibangun dan diuji dengan 2 akun demo Exness yang ada (nama simbol sama, jadi jalur peta lintas-broker tidak terlatih nyata; hanya lewat tes otomatis).
+- Kriteria "Selesai bila" bagian cockpit menjadi: satu ide dikirim ke 2 akun demo Exness dengan konfirmasi per akun.
+- Uji HP (bagian T9) tetap tugas pengguna.
+
 ---
 
 # Eng Review — Tahap 5 (/plan-eng-review, 2026-10-19)
