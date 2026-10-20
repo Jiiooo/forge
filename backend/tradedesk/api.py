@@ -132,6 +132,14 @@ class Hub:
 COCKPIT_ACCOUNT_TIMEOUT_S = 8.0   # T5-8: satu akun lambat tidak menahan akun lain di preview
 
 
+class CommandRejected(Exception):
+    """Perintah ditolak oleh pengaman submit_command; status meniru kode HTTP (403/404/409/422/503)."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
 def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], Any] | None = None,
                now: Callable[[], float] = time.time,
                notify: Callable[[str, dict], Any] | None = None) -> FastAPI:
@@ -186,6 +194,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                               notify=notify or pusher.notify)
         st["alerts"] = app.state.alerts = alerts
         app.state.sup = sup
+        app.state.submit_command = st["submit_command"]
         sup.start()
         quote_task = asyncio.create_task(_quote_loop())
         backup_task = asyncio.create_task(_backup_loop())
@@ -680,21 +689,25 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                                    {"max_lot": float(max_lot), "deviation": deviation, "one_click": one_click})
         return trade_settings(account_id)
 
-    @api.post("/commands", dependencies=[Depends(require_csrf)])
-    async def create_command(body: dict = Body(...)) -> dict:
+    async def submit_command(account_id: str, client_id: str, kind: str, request: Any) -> tuple[dict, bool]:
+        """Jalur order bersama (panel manual dan bot): semua pengaman ada di sini. Gagal → CommandRejected."""
+        try:
+            return await _submit_command(account_id, client_id, kind, request)
+        except HTTPException as e:
+            raise CommandRejected(e.status_code, str(e.detail)) from e
+
+    async def _submit_command(acc_id: str, cid: str, kind: str, raw_request: Any) -> tuple[dict, bool]:
         store: CommandStore = st["store"]
         sup: Supervisor = st["sup"]
-        acc_id, cid, kind = str(body.get("account_id", "")), str(body.get("client_id", "")), str(body.get("kind", ""))
         account(acc_id)
         ts = trade_settings(acc_id)
-        req = clean_request(kind, body.get("request"), ts["deviation"])
+        req = clean_request(kind, raw_request, ts["deviation"])
         existing = store.get(cid)
         if existing is not None:
             # D6: kirim ulang (isi sama) → perintah lama; isi berbeda → 409, tidak ada yang dikirim
-            if existing["account_id"] != acc_id or existing["kind"] != kind or \
-                    canonical_request(existing["request"]) != canonical_request(req):
+            if existing["account_id"] != acc_id or existing["kind"] != kind or                     canonical_request(existing["request"]) != canonical_request(req):
                 raise HTTPException(409, "client_id sudah dipakai untuk order lain")
-            return {"command": existing, "created": False}
+            return existing, False
         block = sup.trade_block_reason(acc_id)
         if block:
             raise HTTPException(403, block)
@@ -710,6 +723,17 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if created:
             sup.submit(acc_id, cid)
             on_sup_event({"type": "command", "account_id": acc_id, "client_id": cid, "status": row["status"]})
+        return row, created
+
+    st["submit_command"] = submit_command
+
+    @api.post("/commands", dependencies=[Depends(require_csrf)])
+    async def create_command(body: dict = Body(...)) -> dict:
+        try:
+            row, created = await submit_command(str(body.get("account_id", "")), str(body.get("client_id", "")),
+                                                str(body.get("kind", "")), body.get("request"))
+        except CommandRejected as e:
+            raise HTTPException(e.status, e.message)
         return {"command": row, "created": created}
 
     @api.get("/commands")

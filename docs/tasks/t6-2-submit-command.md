@@ -32,5 +32,10 @@ Semua pengaman order di `POST /api/commands` (api.py `create_command`, ±baris 6
 - Butuh keputusan pengguna atau menyentuh order/akun di luar lingkup
 
 ## Laporan (diisi pelaksana)
+- Hasil: pytest 403 → 410 lulus (+7 tes baru di `test_submit_command.py`); `npm test` 246 lulus (frontend tak diubah). Tes lama tidak diubah (`git diff` hanya `api.py`).
+- Diff `create_command`: SEBELUM = seluruh logika (account → trade_settings → clean_request → idempoten/409 → trade_block_reason → fresh_symbol_info → validate+store.create → sup.submit + on_sup_event) inline di handler. SESUDAH = logika itu dipindah apa adanya (urutan identik) ke `_submit_command`; `submit_command(account_id, client_id, kind, request) -> (row, created)` membungkusnya dan menerjemahkan `HTTPException` helper (404/422/403/409/503) menjadi `CommandRejected(status, message)`. Handler HTTP kini hanya `str(...)` field body, memanggil `submit_command`, memetakan `CommandRejected` kembali ke `HTTPException(status, message)` (kode dan pesan sama), lalu mengembalikan `{"command", "created"}`.
+- `st["submit_command"]` terpasang; juga `app.state.submit_command` (pola sama dengan `app.state.alerts/sup`) karena `st` lokal dalam `create_app` dan tidak terjangkau tes.
+- Catatan: `client_id` harus 8 karakter [a-z0-9] (validasi store, tak berubah). Tes memanggil lewat `client.portal.call` agar jalan di event loop app.
+- Tak ada perubahan perilaku HTTP, tak ada keputusan pengguna tertunda.
 
 ## Review (diisi perancang)
