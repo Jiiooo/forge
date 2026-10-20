@@ -73,3 +73,12 @@ WARNING: Autologon BELUM aktif (AutoAdminLogon != 1). ... Lihat docsutostart.md
 ## Review (diisi perancang)
 Opus, 2026-10-20: **DITERIMA.** Diff ad085cc sesuai lingkup (9 file, tanpa sentuhan order/akun/frontend). Diulang sendiri: pytest 403 lulus; `install-autostart.ps1 -DryRun` di PS 5.1 mencetak path yang benar (karakter aneh di Laporan hanya salah tempel `\t`/`\b`/`\r`). `/api/health` di router `public`, loopback saja, header proxy ditolak, hanya jumlah HEALTHY. Watchdog memilih proses berdasarkan port + cmdline dan memanggil `Start-ScheduledTask` karena `run-tailscale.ps1` keluar 0 (tepat).
 Belum teruji nyata, menunggu pengguna: pemasangan task + powercfg (admin), Autologon, G2 restart penuh (ukur boot → HEALTHY dan HTTPS 200, catat RAM), dan konfirmasi `https://<magicdns>/api/health` = 404 dari HP.
+
+### Pemeriksaan G2 (Opus, 2026-10-20 17:37) — BELUM LULUS, belum terpasang
+Pengguna melaporkan sudah memasang Autologon, menjalankan install-autostart.ps1, dan restart. Yang terlihat di PC:
+- Boot terakhir `LastBootUpTime` = 2026-10-20 08:39:43, sebelum T6-1 dibuat (17:13). Restart sesudah pemasangan tidak tercatat.
+- `Get-ScheduledTask` tidak menemukan task "TradeDesk*" sama sekali.
+- `Winlogon\AutoAdminLogon` kosong (Autologon belum aktif).
+- Server yang jalan dibuat 16:45 (manual, kode sebelum ad085cc): `/api/health` lokal 404, tidak ada `logs/server-*.log`.
+- Yang lulus: `https://<magicdns>/` 200, dan `https://<magicdns>/api/health` 404 (tidak bocor lewat tailscale serve, walau server ini memakai kode lama, jadi belum membuktikan penolakan header).
+Kesimpulan: G2 belum dijalankan. Kemungkinan skrip dijalankan tanpa admin atau dengan -DryRun. Ulangi sesuai docs/autostart.md.
