@@ -1,6 +1,6 @@
 # Tugas: T6-4c restart tidak menjeda bot karena posisi penuh
 
-Status: DRAFT (menunggu persetujuan pengguna)
+Status: SIAP (disetujui pengguna 2026-10-20)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
