@@ -135,7 +135,7 @@ Tabel ini **menggantikan** penomoran di halaman Rencana mockup dan di CLAUDE.md;
 | 3 | Alat gambar | Spike KLineChart dulu, lalu batch alat sesuai Rencana |
 | 4 | Replay & alert | Replay + replay trading simulasi, alert di backend + notifikasi |
 | 5 | HP, keamanan, VPS, multi-akun lanjutan | PWA, backup, risk cockpit (VPS dipindah ke Tahap 6, keputusan D2 2026-10-19) (perbandingan risiko per akun; kirim order ke banyak akun hanya untuk demo sampai teruji, konfirmasi per akun) |
-| 6 | EA & bot (ditunda) | Dikerjakan setelah tahap 0–5 stabil |
+| 6 | VPS, EA & bot | VPS + autostart (D2 Tahap 5), lalu EA & bot setelah tahap 0–5 stabil |
 
 ### Uji beban Tahap 1a
 - Spike boleh dibangun kapan saja, tetapi **uji 48 jam dijalankan pada hari pasar buka** (Senin–Jumat, minimal 40 jam saat pasar forex buka). Simbol: `XAUUSD` dan `EURUSD` di setiap akun. `BTCUSD` dipakai sebagai cek tambahan di akhir pekan saja.

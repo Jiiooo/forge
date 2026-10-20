@@ -27,5 +27,13 @@ Menutup tugas kode/dokumen terakhir Tahap 6 (docs/designs/tahap-6-plan.md 6C, T6
 - Butuh keputusan pengguna
 
 ## Laporan (diisi pelaksana)
+Selesai (Sonnet). Kriteria tercapai:
+- `backend/restart-server.ps1` (`-Port`, `-DryRun`, `-NoTask`). Saya menambah `-NoTask` (tidak ada di rencana) karena task `TradeDesk` milik pengguna ADA, sehingga uji port 8031 akan menyentuh task itu tanpa saklar ini.
+- `-DryRun -Port 8000`: hanya mencetak `akan taskkill /PID 18192 /T /F : ...-m tradedesk.api` + `akan Start-ScheduledTask TradeDesk`; tidak ada yang dimatikan.
+- Uji nyata: server uji di port 8031 (DB, log, backup, accounts.json `[]` di scratchpad, tanpa MT5). `restart-server.ps1 -Port 8031 -NoTask` -> "menghentikan server PID 2976", port 8031 tidak lagi LISTEN, exit 0.
+- Server pengguna: `/api/health` sebelum `{"ok":true,"healthy":2}` dan sesudah sama; LISTEN port 8000 tetap PID 16356, PID 18192 (launcher) masih hidup.
+- Tidak diuji: jalur `Start-ScheduledTask` + tunggu health 90 dtk (butuh menyentuh task pengguna); dijalankan mentah-mentah hanya lewat dry-run.
+- pytest: 514 lulus. `npm test` dijalankan (lihat ringkasan di terminal; tanpa perubahan kode Python/TS).
+- Dokumen: `docs/autostart.md` bagian 6 "Restart server"; `docs/vps-checklist.md` (baru, RAM terukur: private bytes python ±53-398 MB x4, terminal64 80+69 MB, working set kecil karena idle); `TODOS.md` item VPS; `tradedesk-foundation.md:138`; `CLAUDE.md` (status + Menjalankan aplikasi).
 
 ## Review (diisi perancang)

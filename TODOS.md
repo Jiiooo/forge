@@ -67,6 +67,8 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 
 **Why:** Ditunda dari Tahap 5 lewat keputusan D2 (2026-10-19). Tanpa VPS, alert server dan data berhenti saat PC mati/tidur.
 
+**Status (2026-10-20):** bagian autostart selesai di Tahap 6 (6A, docs/autostart.md). Sewa/pindah VPS tetap P2 dan ditunda atas pilihan pengguna; acuan langkah: docs/vps-checklist.md.
+
 **Context:** Mockup fase 5d; docs/designs/tahap-5-plan.md (D2, D7). Jalankan `/cso` sebelum pindah.
 
 **Effort:** M
