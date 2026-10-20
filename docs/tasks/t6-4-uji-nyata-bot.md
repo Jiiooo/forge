@@ -42,3 +42,8 @@ Uji dijalankan Opus lewat browser pane atas permintaan pengguna. Pengguna sendir
 | 3a | Jalur LULUS, broker menolak | 18:57 order_sent BUY 0,01, risiko $2,55 → perintah `ki9n7ph1` REJECTED retcode 10004 requote (deviation akun 10 point vs spread 168). Tanpa retry (sesuai rancangan) |
 | 3b | **LULUS** | order_sent SELL 0,01, risiko $2,89, SL 4122,53 / TP 4113,36 → `x26f1j52` **FILLED** 10009, order 5286919815 |
 Temuan → T6-4a: SL/TP tidak dibulatkan ke digits; tidak ada UI untuk deviation/max_lot. Deviation demo-2 diubah 10 → 200 atas pilihan pengguna (lewat API, `max_lot` 1 dan `one_click` false tetap).
+| 3c | LULUS (rem) | posisi SELL tertutup sendiri, realisasi hari ini +$6,16; sinyal BUY berikutnya ditolak `lot_min` (risiko 0,5% ±$5 < risiko 0,01 lot dengan SL 1,5×ATR). **Temuan:** ukuran order memakai `params.risk_pct` strategi (0,5), bukan `limits.risk_pct`, dan params tidak bisa diubah dari UI; menaikkan batas risiko ke 1% tidak mengubah ukuran |
+| 4 | SEBAGIAN | saklar mati dinyalakan dari PC (event `kill_on`); belum ada sinyal selama saklar aktif, jadi penolakan kode `kill` dengan intent nyata BELUM terlihat (teruji di `test_rem1_kill_switch`). Dari HP: BELUM |
+| 5a | **LULUS** | restart 19:27:25 dengan saklar aktif → server `healthy: 2` 19:27:31 → `resume_blocked` "Saklar mati global aktif", bot PAUSED, 0 order |
+| 5b | **LULUS** | saklar off + Mulai → restart 19:28:46 → `healthy: 2` 19:28:51 → `resumed_after_restart`, bot RUNNING |
+Server kini memuat d526da2 (T6-4a). pytest 510 lulus, build ulang frontend 19:2x.

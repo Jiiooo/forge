@@ -1,6 +1,6 @@
 # Tugas: T6-4a perbaikan temuan uji nyata bot (SL/TP dibulatkan, setelan deviation di UI)
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -31,3 +31,4 @@ Dua temuan uji nyata T6-4 (2026-10-20, docs/tasks/t6-4-uji-nyata-bot.md "Hasil")
 - Catatan: server validasi `max_lot` > 0 (bukan >= 0); form mengikuti server.
 
 ## Review (diisi perancang)
+Opus, 2026-10-20: **DITERIMA** (d526da2). SL/TP dibulatkan ke digits sebelum cek sisi + risiko; `plan` membawa SL/TP terbulatkan ke request; form setelan di tab Akun. Diulang: lihat hasil pytest di T6-4.
