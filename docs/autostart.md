@@ -53,7 +53,6 @@ powershell -ExecutionPolicy Bypass -File backend\install-autostart.ps1 -Uninstal
 ## 6. Restart server
 Jangan pakai **End/Run** di Task Scheduler: End hanya menghentikan peluncur, proses python tetap hidup dan memegang port. Pakai:
 ```
-powershell -ExecutionPolicy Bypass -File backend
-estart-server.ps1 [-Port 8000] [-DryRun] [-NoTask]
+powershell -ExecutionPolicy Bypass -File backend\restart-server.ps1 [-Port 8000] [-DryRun] [-NoTask]
 ```
 Skrip mencari proses yang LISTEN di port dan bercommand line `-m tradedesk.api` (pola sama dengan watchdog), mematikan pohonnya (`taskkill /T /F`, worker MT5 ikut mati), lalu `Start-ScheduledTask TradeDesk` dan menunggu `/api/health` sampai 90 dtk. Bila task tidak ada atau `-NoTask`, skrip mencetak cara menjalankan manual. `-DryRun` hanya mencetak target. Posisi terbuka tidak tersentuh, tetapi bot RUNNING menjadi PAUSED setelah restart (tekan Mulai).
