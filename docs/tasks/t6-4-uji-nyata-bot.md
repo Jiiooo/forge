@@ -47,3 +47,5 @@ Temuan → T6-4a: SL/TP tidak dibulatkan ke digits; tidak ada UI untuk deviation
 | 5a | **LULUS** | restart 19:27:25 dengan saklar aktif → server `healthy: 2` 19:27:31 → `resume_blocked` "Saklar mati global aktif", bot PAUSED, 0 order |
 | 5b | **LULUS** | saklar off + Mulai → restart 19:28:46 → `healthy: 2` 19:28:51 → `resumed_after_restart`, bot RUNNING |
 Server kini memuat d526da2 (T6-4a). pytest 510 lulus, build ulang frontend 19:2x.
+| 3d | **LULUS** | sebelum restart 20:08: order_sent SELL 0,01 risiko $5,02 → `fgxfcjne` **FILLED** 10009, order 5287398135; request membawa SL 4121.926 / TP 4106.134 (dibulatkan, T6-4a) dan deviation 200 |
+| 5c | **GAGAL (rancangan)** | restart 20:08:32 (memuat T6-4b e1b0b5e) dengan 1 posisi terbuka dan batas posisi 1 → `resume_blocked` "Posisi terbuka sudah mencapai batas", bot PAUSED. Posisi penuh adalah keadaan normal, bukan alasan menjeda → T6-4c. Opus menekan Mulai lagi 20:09 (RUNNING, params kini tanpa risk_pct) |
