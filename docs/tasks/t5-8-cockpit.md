@@ -70,3 +70,6 @@ Commit kode: 15d546a. Dikerjakan Sonnet, 2026-10-20.
 
 
 ## Review (diisi perancang)
+**Diterima (Opus `/review` kode order, 2026-10-20) setelah 2 perbaikan.** Diperiksa: `POST /api/commands`, `orders.py`, `validate`, `trade_block_reason`, dan worker tidak berubah. Preview hanya membaca (tes: `/api/commands` tetap kosong). Akun non-demo/tidak siap diblokir lewat `trade_block_reason` yang sama dengan jalur order. Hanya peta `confirmed` dipakai. Lot dibulatkan ke bawah dan dibatasi `volume_max`/`max_lot`, dan risiko $ dihitung ulang untuk lot akhir. Pengiriman memakai satu `client_id` per akun tanpa retry, dengan tombol terkunci. Uji nyata 2 akun demo: FILLED lalu ditutup, posisi kosong.
+Perbaikan dari review (9e0ced7): (1) tidak ada akun yang tercentang otomatis setelah "Hitung"; (2) preview yang lebih tua dari 60 dtk mengunci tombol kirim/konfirmasi. Vitest cockpit 8 lulus.
+Catatan diterima: margin BTCUSD Exness = 0 (dari broker); total risiko lintas akun dijumlah tanpa konversi mata uang (kedua akun USD); open-risk dimuat ulang tiap 15 dtk. **Belum:** uji visual tab Cockpit di browser dan di HP → uji HP pengguna.
