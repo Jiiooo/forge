@@ -110,6 +110,22 @@ export type TradeEvent =
   | { type: 'orders'; account_id: string; items: PendingOrder[] }
   | { type: 'command'; account_id: string; command: Command }
 
+
+// ---- bot strategi demo-only (Tahap 6, T6-3) ----
+export type BotState = 'STOPPED' | 'RUNNING' | 'PAUSED' | 'PAUSED_UNCERTAIN' | 'HALTED_DAILY_LOSS' | 'BLOCKED_REAL'
+export interface BotLimits { lot_max: number; risk_pct: number; daily_loss_pct: number; max_positions: number }
+export interface BotRow {
+  id: string; strategy: string; account_id: string; symbol: string; tf: string
+  params: Record<string, number>; limits: BotLimits; state: BotState; state_reason: string; updated_at: number
+  resuming: boolean; open_count: number
+  pnl_today: { realized: number; floating: number; total: number; day: number } | null
+}
+export interface BotListing {
+  bots: BotRow[]; killed: boolean
+  defaults: { limits: BotLimits; strategies: Record<string, Record<string, number>> }
+}
+export interface BotEvent { id: number; t: number; kind: string; detail: Record<string, unknown> }
+
 /** client_id 8 karakter [a-z0-9]: dibuat sekali per order, dipakai ulang bila POST diulang (idempotensi). */
 export function newClientId(): string {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789'
@@ -205,6 +221,22 @@ export const api = {
     req<{ offset_known: boolean; deals: Deal[] }>('GET', `/history?account_id=${q(id)}&from=${from}&to=${to}`),
   tradeSettings: (id: string) => req<TradeSettings>('GET', `/trade-settings/${q(id)}`),
   putTradeSettings: (id: string, v: Partial<TradeSettings>) => req<TradeSettings>('PUT', `/trade-settings/${q(id)}`, v, true),
+  // ---- bot (Tahap 6) ----
+  bots: {
+    list: () => req<BotListing>('GET', '/bots'),
+    create: (b: { strategy: string; account_id: string; symbol: string; tf: string; params?: Record<string, number>; limits?: Partial<BotLimits> }) =>
+      req<{ bot: BotRow }>('POST', '/bots', b, true),
+    update: (id: string, b: { params?: Record<string, number>; limits?: Partial<BotLimits> }) =>
+      req<{ bot: BotRow }>('PUT', `/bots/${q(id)}`, b, true),
+    remove: (id: string) => req<{ deleted: boolean }>('DELETE', `/bots/${q(id)}`, undefined, true),
+    start: (id: string) => req<{ bot: BotRow }>('POST', `/bots/${q(id)}/start`, {}, true),
+    pause: (id: string) => req<{ bot: BotRow }>('POST', `/bots/${q(id)}/pause`, {}, true),
+    events: (id: string, limit = 50) => req<{ events: BotEvent[] }>('GET', `/bots/${q(id)}/events?limit=${limit}`),
+    kill: () => req<{ killed: boolean }>('GET', '/bots/kill'),
+    setKill: (killed: boolean) => req<{ killed: boolean }>('PUT', '/bots/kill', { killed }, true),
+    closePositions: (id: string) =>
+      req<{ sent: { client_id: string; ticket: number }[]; failed: { ticket: number; error: string }[] }>('POST', `/bots/${q(id)}/close-positions`, {}, true),
+  },
   // ---- alert + push (Tahap 4) ----
   alerts: {
     list: (id: string) => req<{ alerts: AlertRow[]; monitored: boolean }>('GET', `/alerts?account_id=${q(id)}`),

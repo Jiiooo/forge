@@ -31,6 +31,8 @@ import { useAlerts } from './alerts/useAlerts'
 import type { AlertLine } from './alerts/alertLines'
 import { ApiError } from './api'
 import { JournalTab } from './replay/JournalTab'
+import { BotsTab } from './bots/BotsTab'
+import { KillSwitch } from './bots/KillSwitch'
 import { ReplayBar } from './replay/ReplayBar'
 import { ReplayLines } from './replay/ReplayLines'
 import { useReplay } from './replay/useReplay'
@@ -59,6 +61,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [watch, setWatch] = useState<string[]>([])
   const [dialog, setDialog] = useState<Dialog>(null)
   const [view, setView] = useState<MobileView>('chart')
+  const [sideTab, setSideTab] = useState<'watch' | 'bot'>('watch')
   const [error, setError] = useState('')
   const [tradeSettings, setTradeSettings] = useState<TradeSettings | null>(null)
   const [chart, setChart] = useState<Chart | null>(null)
@@ -151,6 +154,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div className={`app view-${view}`}>
+      <div className="topwrap">
       <Topbar
         accounts={accounts} health={health} accountId={accountId}
         onAccount={(id) => updatePrefs((p) => ({ ...p, account: id }))}
@@ -161,6 +165,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
         onOpenIndicators={() => setDialog('indicators')} onOpenSymbolMap={() => setDialog('symbolmap')}
         onLogout={() => api.logout().finally(onLogout)}
       />
+      <KillSwitch />
+      </div>
       {error && <div className="banner" onClick={() => setError('')}>{error} ✕</div>}
       <div className="body">
         <DrawingToolbar chart={chart} drawings={drawings} prefs={dprefs} onPrefs={setDrawingPrefs}
@@ -207,9 +213,15 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      replayJournal={<JournalTab accountId={accountId} refreshKey={replay.savedCount} display={display} />} />
         </main>
         <div className="side">
+          <div className="side-tabs" role="tablist" aria-label="Panel samping">
+            <button role="tab" aria-selected={sideTab === 'watch'} className={sideTab === 'watch' ? 'on' : ''} onClick={() => setSideTab('watch')}>Watchlist</button>
+            <button role="tab" aria-selected={sideTab === 'bot'} className={sideTab === 'bot' ? 'on' : ''} onClick={() => setSideTab('bot')}>Bot</button>
+          </div>
+          {sideTab === 'bot' ? <BotsTab accountId={accountId} symbol={per.symbol} tf={per.tf} /> : (
           <Watchlist accountId={accountId} symbols={watch} display={display} digits={digits}
                      available={rows.map((r) => r.name)} active={per.symbol}
                      onSelect={(symbol) => { setPer({ symbol }); setView('chart') }} onChange={changeWatch} />
+          )}
           <OrderPanel accountId={accountId} symbol={per.symbol} label={display(per.symbol)} tradeMode={tradeMode}
                       ready={ready} commands={trading.commands} settings={tradeSettings} onSettings={changeTradeSettings}
                       lockedReason={replaying ? 'Chart sedang replay' : undefined} />

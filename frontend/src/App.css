@@ -364,3 +364,28 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 .cockpit-actions { display: flex; justify-content: flex-end; }
 .cockpit-confirm { display: flex; flex-direction: column; gap: 10px; }
 .cockpit-crow { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+/* bot (Tahap 6, T6-3) */
+.topwrap { display: flex; flex: none; align-items: center; background: var(--panel); border-bottom: 4px solid var(--bg); }
+.topwrap .topbar { flex: 1; min-width: 0; border-bottom: 0; }
+.killsw { display: flex; align-items: center; gap: 6px; padding: 0 8px; flex: none; }
+.killsw-st { font-size: 11px; font-weight: 700; white-space: nowrap; }
+.killsw-st.on { color: var(--up); } .killsw-st.off { color: var(--down); }
+.killsw-btn { background: var(--down); color: #fff; font-weight: 700; border-radius: 4px; height: 32px; padding: 0 10px; white-space: nowrap; }
+.killsw-btn.resume { background: var(--panel2); color: var(--text); }
+.killsw-btn:disabled { opacity: .5; }
+.side-tabs { display: flex; gap: 2px; flex: none; }
+.side-tabs button { flex: 1; padding: 6px; background: var(--panel); border-radius: 4px; font-weight: 600; }
+.side-tabs button.on { color: var(--accent); background: var(--panel2); }
+.bots-tab { flex: 1; min-height: 0; overflow-y: auto; background: var(--panel); border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 8px; }
+.bot-card { border: 1px solid var(--border); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.bot-state { font-weight: 700; }
+.bot-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.bot-actions button, .bot-new button { padding: 4px 8px; border-radius: 4px; background: var(--panel2); }
+.bot-actions button.danger { color: var(--down); }
+.bot-limits { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.bot-limits label { display: flex; flex-direction: column; font-size: 11px; gap: 2px; }
+.bot-limits .primary, .bot-limits .error { grid-column: 1 / -1; }
+.bot-events { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.bot-new { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
+@media (max-width: 767px) { .killsw-st { display: none; } .killsw-btn { padding: 0 8px; font-size: 12px; } }

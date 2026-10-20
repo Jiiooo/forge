@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import re
 import time
 from contextlib import asynccontextmanager
@@ -22,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, HIST_LIMIT, ID_RE as ALERT_ID_RE,
                      KINDS as ALERT_KINDS, drawing_ref, ref_side_for, validate_cond, validate_message, validate_price,
                      validate_ref_indicator)
+from .bots import BotError, BotRunner, BotStore
 from .backup import BackupState, due as backup_due, run_once as backup_once, INTERVAL_S as BACKUP_INTERVAL_S
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
@@ -167,6 +169,9 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                 alerts.on_bar(evt)
             elif t == "health":
                 alerts.on_health(evt)
+        bots = st.get("bots")
+        if bots is not None and t in ("bar", "command"):
+            bots.on_event(evt)
         hub.broadcast(evt)
 
     @asynccontextmanager
@@ -195,17 +200,31 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         st["alerts"] = app.state.alerts = alerts
         app.state.sup = sup
         app.state.submit_command = st["submit_command"]
+        bot_store = BotStore(settings.db_path)
+
+        def offset_of(account_id: str) -> int | None:
+            rows = registry.list(only={account_id})
+            return rows[0].offset_s if rows else None
+        bots = BotRunner(bot_store, sup=sup, cmd_store=store, registry=registry, snapshots=snapshots,
+                         submit=st["submit_command"], offset_s=offset_of,
+                         max_lot=lambda acc_id: float(trade_settings(acc_id)["max_lot"]), notify=notify or pusher.notify)
+        st["bots"] = app.state.bots = bots
         sup.start()
+        bots.start()
         quote_task = asyncio.create_task(_quote_loop())
         backup_task = asyncio.create_task(_backup_loop())
+        bot_task = asyncio.create_task(_bot_loop())
         try:
             yield
         finally:
             quote_task.cancel()
             backup_task.cancel()
+            bot_task.cancel()
+            bots.close()
             await sup.stop()
             metrics.flush()
             store.close()
+            bot_store.close()
             drawings.close()
             templates.close()
             pusher.close()
@@ -222,6 +241,15 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                 await asyncio.to_thread(backup_once, settings, st["backup"], now())
             first = False
             await asyncio.sleep(BACKUP_INTERVAL_S)
+
+    async def _bot_loop() -> None:
+        """T6-3: syarat lanjut setelah restart, jeda/pulih otomatis, riwayat bar bot; tiap 1 dtk."""
+        while True:
+            await asyncio.sleep(1.0)
+            try:
+                await st["bots"].tick()
+            except Exception:
+                logging.getLogger("tradedesk.bots").exception("tick bot gagal")
 
     history_loading: set[tuple[str, str, str]] = set()
 
@@ -705,7 +733,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         existing = store.get(cid)
         if existing is not None:
             # D6: kirim ulang (isi sama) → perintah lama; isi berbeda → 409, tidak ada yang dikirim
-            if existing["account_id"] != acc_id or existing["kind"] != kind or                     canonical_request(existing["request"]) != canonical_request(req):
+            if existing["account_id"] != acc_id or existing["kind"] != kind or \
+                    canonical_request(existing["request"]) != canonical_request(req):
                 raise HTTPException(409, "client_id sudah dipakai untuk order lain")
             return existing, False
         block = sup.trade_block_reason(acc_id)
@@ -1011,6 +1040,63 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if row is not None:
             alerts_changed(account_id)
         return {"deleted": row is not None}
+
+    # ---------- bot strategi demo-only (Tahap 6, T6-3) ----------
+    def bot_call(fn: Callable[..., Any], *args: Any) -> Any:
+        try:
+            return fn(*args)
+        except BotError as e:
+            raise HTTPException(e.status, e.message)
+
+    @api.get("/bots")
+    def list_bots() -> dict:
+        return st["bots"].listing()
+
+    @api.post("/bots", dependencies=[Depends(require_csrf)])
+    def create_bot(body: dict = Body(...)) -> dict:
+        return {"bot": bot_call(st["bots"].create, body)}
+
+    @api.get("/bots/kill")
+    def get_bot_kill() -> dict:
+        return {"killed": st["bots"].killed()}
+
+    @api.put("/bots/kill", dependencies=[Depends(require_csrf)])
+    def put_bot_kill(body: dict = Body(...)) -> dict:
+        killed = body.get("killed")
+        if not isinstance(killed, bool):
+            raise HTTPException(422, "killed wajib true/false")
+        st["bots"].set_killed(killed)
+        return {"killed": killed}
+
+    @api.put("/bots/{bot_id}", dependencies=[Depends(require_csrf)])
+    def update_bot(bot_id: str, body: dict = Body(...)) -> dict:
+        return {"bot": bot_call(st["bots"].update, bot_id, body)}
+
+    @api.delete("/bots/{bot_id}", dependencies=[Depends(require_csrf)])
+    def delete_bot(bot_id: str) -> dict:
+        bot_call(st["bots"].delete, bot_id)
+        return {"deleted": True}
+
+    @api.post("/bots/{bot_id}/start", dependencies=[Depends(require_csrf)])
+    def start_bot(bot_id: str) -> dict:
+        return {"bot": bot_call(st["bots"].start_bot, bot_id)}
+
+    @api.post("/bots/{bot_id}/pause", dependencies=[Depends(require_csrf)])
+    def pause_bot(bot_id: str) -> dict:
+        return {"bot": bot_call(st["bots"].pause_bot, bot_id)}
+
+    @api.get("/bots/{bot_id}/events")
+    def bot_events(bot_id: str, limit: int = Query(50, ge=1, le=500)) -> dict:
+        if st["bots"].store.get(bot_id) is None:
+            raise HTTPException(404, "Bot tidak ditemukan")
+        return {"events": st["bots"].store.events(bot_id, limit)}
+
+    @api.post("/bots/{bot_id}/close-positions", dependencies=[Depends(require_csrf)])
+    async def bot_close_positions(bot_id: str) -> dict:
+        try:
+            return await st["bots"].close_positions(bot_id)
+        except BotError as e:
+            raise HTTPException(e.status, e.message)
 
     # ---------- sesi replay trading simulasi (Tahap 4) ----------
     @api.post("/replay-sessions", dependencies=[Depends(require_csrf)])
