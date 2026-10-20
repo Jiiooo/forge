@@ -70,3 +70,5 @@ Selesai 2026-10-20, satu commit di main.
 
 
 ## Review (diisi perancang)
+**Diterima (Opus, 2026-10-20).** Diff 68b1440 sesuai lingkup (tanpa skema drawings, jalur order, atau supervisor). Diperiksa ulang: `pytest -q` 365 lulus; `tests/test_alerts.py` (Tahap 4) tidak diubah dan lulus. Keputusan pelaksana diterima: kondisi memakai kolom `cond`; kanal dibatasi rentang A–B; bar terlewat memicu muat ulang riwayat agar indeks bar tidak bergeser.
+**Catatan risiko (untuk T9):** pada simbol sepi di M1, celah > 1 TF bisa sering terjadi dan memicu muat ulang 5000 candles berkali-kali. Ukur di uji nyata; bila berat, ganti aturan ke "celah > 1 TF hanya bila bar di antaranya memang ada di data broker". Uji MT5 nyata (hline BTCUSD, RSI M1 saat bar tutup) **BELUM** → T9.
