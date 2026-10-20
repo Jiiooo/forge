@@ -1,6 +1,6 @@
 # Tugas: T6-4b ukuran order bot dari batas risiko bot + ubah params di UI
 
-Status: SELESAI (menunggu review)
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -35,3 +35,4 @@ Temuan uji nyata T6-4 langkah 3c (docs/tasks/t6-4-uji-nyata-bot.md): `sma_cross`
 - Jumlah: pytest 510 → 513 (+4 baru, −1 kasus parametrize risk_pct:9); vitest 257 → 260; `npm run build` lulus. Server/DB pengguna tidak disentuh. Catatan: bot `wortlf` di server berjalan masih memakai kode lama sampai server di-restart.
 
 ## Review (diisi perancang)
+Opus, 2026-10-20: **DITERIMA** (e1b0b5e). Lot dari `limits.risk_pct`, intent hanya bisa memperkecil; rem 6 tetap; pesan lot_min informatif; params lama `risk_pct` diabaikan. Penyesuaian tes sma_cross disengaja dan sesuai rancangan.
