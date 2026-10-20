@@ -1,6 +1,6 @@
 # Tugas: T6-4c restart tidak menjeda bot karena posisi penuh
 
-Status: SIAP (disetujui pengguna 2026-10-20)
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -21,3 +21,4 @@ Temuan T6-4 langkah 5c: setelah restart, `_resume_brake` (bots.py ±696) menjeda
 - pytest penuh: 513 lulus + 1 tes baru (tes baru sempat gagal karena snapshot posisi kosong; diperbaiki dengan `env.position`), test_bots.py 55 lulus.
 
 ## Review (diisi perancang)
+Opus, 2026-10-20: **DITERIMA** (c17e1c8). Hanya cek posisi penuh di `_resume_brake` dihapus; rem 7 tetap; tes bot 89 lulus.
