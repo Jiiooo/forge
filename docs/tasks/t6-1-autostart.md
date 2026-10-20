@@ -97,3 +97,5 @@ Setelah pengguna melaporkan pemasangan ulang sebagai admin + restart: `LastBootU
 - RAM terpakai 7632 / 15714 MB tanpa server dan terminal (dasar untuk 6C).
 - Akibatnya: boot → HEALTHY dan boot → HTTPS 200 **BELUM DIUKUR**. Server hanya bisa naik setelah pengguna menyalakan Tailscale; task mencoba ulang tiap 1 menit (×999).
 Konsekuensi untuk Tahap 6: "pulih tanpa sentuhan" tidak berlaku selama Tailscale dan Autologon dinyalakan manual. Usulan (butuh keputusan): `run-tailscale.ps1` mode tunggu Tailscale, atau server lokal tetap jalan tanpa Tailscale.
+
+Tambahan (Opus, 18:0x): setelah pengguna menyalakan Tailscale manual, task autostart menaikkan server; `/api/health` lokal pertama kali menjawab 17:58:29 (`healthy: 0` saat itu). Waktu Tailscale dinyalakan tidak tercatat, jadi durasi ke HEALTHY tetap belum terukur.
