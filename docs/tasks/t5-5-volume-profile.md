@@ -50,3 +50,4 @@ Alat "Volume profile rentang tetap": pengguna memilih rentang waktu di chart, se
 - Batasan: selama pengambilan tick (sampai ~20 dtk), akun itu tidak mengirim tick/quote/snapshot karena worker satu thread; heartbeat diumumkan lewat busy_until sehingga worker tidak di-restart.
 
 ## Review (diisi perancang)
+**Diterima (Opus, 2026-10-20) setelah satu perbaikan.** Review awal b62fc74: `Supervisor.request` 10 dtk < `TICK_BUSY_S` 20 dtk → rentang besar gagal "Worker tidak menjawab". Diperbaiki di 45d17fc (`timeout_s` per permintaan, `tick_profile` = TICK_BUSY_S + 5, tes baru). Diperiksa ulang: `pytest -q` 349 lulus. Agregasi di worker, `busy_until` diumumkan + dilepas, batas 7 hari/3 juta tick/24–200 bin. Catatan diterima: selama pengambilan tick, akun itu tidak mengirim quote/tick (worker satu thread), dan pemeriksa alert akun itu tertunda sampai selesai. **Belum diuji dengan MT5 nyata** (durasi `copy_ticks_range` 1 hari BTCUSD) → T9.
