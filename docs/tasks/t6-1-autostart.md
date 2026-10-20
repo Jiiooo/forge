@@ -99,3 +99,6 @@ Setelah pengguna melaporkan pemasangan ulang sebagai admin + restart: `LastBootU
 Konsekuensi untuk Tahap 6: "pulih tanpa sentuhan" tidak berlaku selama Tailscale dan Autologon dinyalakan manual. Usulan (butuh keputusan): `run-tailscale.ps1` mode tunggu Tailscale, atau server lokal tetap jalan tanpa Tailscale.
 
 Tambahan (Opus, 18:0x): setelah pengguna menyalakan Tailscale manual, task autostart menaikkan server; `/api/health` lokal pertama kali menjawab 17:58:29 (`healthy: 0` saat itu). Waktu Tailscale dinyalakan tidak tercatat, jadi durasi ke HEALTHY tetap belum terukur.
+
+### Temuan saat T6-4 (Opus, 2026-10-20 18:38)
+"End" pada task TradeDesk hanya menghentikan powershell pembungkus; proses `python -m tradedesk.api` (anak) tetap hidup, jadi "Run" tidak memuat kode baru (proses tetap 17:58, `/api/bots` 404). Opus menghentikan pohon proses server dengan `taskkill /T` lalu `Start-ScheduledTask`; server baru siap 18:38:38 (`healthy: 2`, `/api/bots` 401 = route ada). Tindak lanjut: skrip `restart-server.ps1` (atau `-Restart` di install-autostart) yang menghentikan pohon proses server berdasarkan port lalu menjalankan task; dokumentasikan di docs/autostart.md.
