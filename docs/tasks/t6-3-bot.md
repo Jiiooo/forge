@@ -78,3 +78,8 @@ Keputusan implementasi / hal yang perlu dilihat reviewer:
 Perbaikan pasca-review (`_owned_rows`): baris perintah bot kini diambil berdasarkan `client_id` dari `bot_commands` (query IN per 400 id lewat `CommandStore._query`, orders.py tidak diubah), bukan 500 perintah terbaru akun. Tes regresi `test_bot_limits.py::test_posisi_bot_lama_tetap_terhitung_walau_ada_500_perintah_lain_yang_lebih_baru` (gagal sebelum, lulus sesudah). pytest penuh lulus.
 
 ## Review (diisi perancang)
+Opus, 2026-10-20: **DITERIMA** (8beaff8 + f6529da). Skill `/review` berhenti di Step 1 karena proyek commit langsung ke `main`, jadi review dilakukan manual atas commit, fokus kode order.
+- Diperiksa: `_brake` (bots.py:381-449) urutan rem 1..8 sesuai rencana; akun non-demo diblokir dua lapis (rem 2 + `trade_block_reason` di `submit_command`); cek ulang kill/state tepat sebelum submit; `client_id` dicatat di `bot_commands` sebelum submit; tidak ada retry; tidak ada pemanggilan MT5 langsung; file terlarang tidak berubah. pytest 507 lulus (diulang sendiri).
+- Temuan diperbaiki: [P2] `_owned_rows` hanya membaca 500 perintah terbaru akun → posisi bot lama hilang dari rem posisi/rugi harian. Diperbaiki f6529da (query per `client_id`) + tes regresi `test_posisi_bot_lama_tetap_terhitung_*`.
+- Catatan kecil (bukan blocker): `bots.py` memakai `CommandStore._query` (privat); kepemilikan posisi bergantung pada comment `td:` karena `position_ticket` tidak terisi (akun netting belum diuji); judul Web Push memakai kalimat penuh sampai `push.compose` punya cabang `bot`.
+- Belum teruji nyata: tampilan tab Bot dan tombol Matikan semua di browser/375 px, dan semua perilaku dengan MT5 demo nyata → T6-4.
