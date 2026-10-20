@@ -40,3 +40,7 @@ backend/metrics/
 backups/
 pre-restore-*/
 tradedesk-*.db
+
+# autostart (T6-1), lokal per mesin
+backend/autostart-power-backup.json
+backend/install-log.txt
