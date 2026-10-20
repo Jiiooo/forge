@@ -1,0 +1,50 @@
+# Tugas: T5-6 Alert pada gambar dan indikator (Tahap 5, gelombang 5B)
+
+Status: SIAP
+Perancang: Opus · Pelaksana: Sonnet
+
+## Tujuan
+Selain alert level harga (Tahap 4), pengguna bisa memasang alert yang dicek **di server**:
+- **gambar:** harga menembus garis dari alat gambar (garis horizontal, sinar horizontal, trendline, ray, kanal paralel);
+- **indikator:** RSI(n) atau MA(n, SMA/EMA) melewati nilai/harga, dicek saat **bar tutup** di TF yang dipilih.
+Notifikasi, Web Push, "Tidak dipantau", dan latest-wins sama dengan alert harga. Dasar: docs/designs/tahap-5-plan.md §5B.3, Section 2 Q1/Q2, Section 4 P2, TODOS "Alert pada gambar dan indikator".
+
+## Fakta kode saat ini (dicek Opus)
+- `alerts.py`: tabel `alerts` (price, `ref_side`, status, version), `side_of`/`ref_side_for` (:57-68), `AlertChecker.on_tick` memeriksa bid terhadap `row["price"]` (:262-297), langganan tick server lewat `sync_subscriptions` (:244), event `alert_fired`/`alerts_changed`, Web Push, `monitored`.
+- `drawings`: titik `[{t: UTC ms, p}]`, `tool`, kunci `symbol_key` per akun (drawings.py:32-106).
+- Event `Bar(account_id, symbol, tf, t, o, h, l, c, v)` hanya mengalir bila ada langganan (simbol, tf) (`Supervisor.subscribe`, tick-only memakai `tf=None`).
+- KLineChart menggambar garis di **ruang indeks bar**, bukan waktu kalender. Garis miring yang melewati akhir pekan punya kemiringan per bar, jadi server wajib menghitung dengan indeks bar agar alert cocok dengan yang dilihat pengguna.
+
+## Lingkup
+- Boleh diubah: `backend/tradedesk/alerts.py`, `backend/tradedesk/indicators.py` (baru, murni), `backend/tradedesk/api.py` (route alert), `backend/tradedesk/supervisor.py` (hanya bila perlu meneruskan `Bar` ke pemeriksa, tanpa menyentuh jalur order), tes `backend/tests/test_alerts*.py`, `test_indicators.py` (baru); frontend `src/alerts/*`, menu gambar (`src/drawing/FloatingProps.tsx` atau menu klik kanan) untuk "Tambah alert pada gambar", `src/api.ts`; `TODOS.md` (pindahkan item ke Completed); bagian "Laporan" file ini.
+- TIDAK boleh disentuh: kode order/akun, skema `drawings`, server pengguna di 8000 + `tailscale serve`, DB/password pengguna.
+
+## Langkah
+1. **Migrasi** idempoten: `ALTER TABLE alerts ADD COLUMN kind TEXT NOT NULL DEFAULT 'price'` dan `ADD COLUMN ref TEXT` (JSON). Alert lama tetap `price` dan **semua tes alert Tahap 4 tetap lulus tanpa diubah** (regresi CRITICAL).
+2. **Model `level_at`** (Q1): satu fungsi per jenis, `level_at(alert, t_ms) -> float | None`:
+   - `price`: konstan;
+   - `drawing`: `ref = {drawing_id, tool, tf, points, line: "main"|"upper"|"lower"}` (salinan titik saat alert dibuat/diperbarui). hline/sinar horizontal: harga titik; trendline/ray/kanal: interpolasi linear di **indeks bar** TF `ref.tf`. Indeks dari daftar waktu bar server (candles TF itu, di-cache per (akun, simbol, tf), diperbarui saat bar baru). Waktu sesudah bar terakhir: `idx_last + (t - t_last)/tf_ms`. Trendline (segmen) di luar rentang 2 titik → `None` (tidak memicu); ray → hanya ke kanan dari titik 1; kanal → garis atas/bawah sesuai `line`.
+   - Pemeriksa tetap memakai `ref_side` dan aturan cross/up/down yang sama dengan harga = `level_at(...)`.
+3. **Sinkron dengan gambar:** saat gambar diubah (`PUT /api/drawings`), alert aktif yang menunjuk `drawing_id` itu diperbarui titiknya dan `ref_side` dihitung ulang; saat gambar dihapus → alert `cancelled` + `alerts_changed`. Lakukan di route drawings lewat panggilan ke modul alert (tanpa mengubah skema drawings).
+4. **Indikator** (`indicators.py` murni): RSI Wilder(n), SMA(n), EMA(n) dari close. `ref = {ind: "rsi"|"sma"|"ema", n, tf, cond: "cross"|"up"|"down", value?: float}`; RSI dibandingkan dengan `value`; MA dibandingkan dengan **close** bar (harga melintasi MA). Dicek hanya saat bar `tf` itu **tutup**: bar dengan `t` baru tiba → bar sebelumnya tutup → hitung nilai indikator di bar tutup itu dan bandingkan sisi terhadap bar tutup sebelumnya. Saat start/buat alert, muat riwayat candles (≥ 3n + 50 bar) lewat supervisor; langganan bar server (akun, simbol, tf) seperti tick-only, dilepas saat tidak ada alert indikator aktif. Tanpa repaint: bar yang sedang berjalan tidak pernah dipakai.
+5. **API:** `POST/PUT /api/alerts` menerima `kind` + `ref` dengan validasi (n 2–500, tf yang dikenal, drawing milik akun + simbol yang sama dan alatnya didukung, value numerik). Batas 200 alert aktif per akun tetap berlaku untuk semua jenis.
+6. **Frontend:** dialog alert punya pilihan jenis (Harga / Indikator); di menu gambar terpilih (alat yang didukung) ada "Tambah alert pada gambar" (pilih garis untuk kanal, kondisi, pesan). Tab Alert menampilkan jenis + ringkasan ("Trendline · M15", "RSI(14) H1 < 30"). Garis alert gambar tidak digambar ulang (gambarnya sudah ada); alert indikator tanpa garis.
+7. **Tes:**
+   - pytest: semua tes alert lama lulus tanpa perubahan; `level_at` hline/trendline/ray/kanal; trendline melewati akhir pekan memakai indeks bar (contoh: kemiringan per bar sama dengan chart, bukan per jam kalender); segmen di luar rentang tidak memicu; gambar diubah → `ref_side` ulang; gambar dihapus → cancelled; RSI/SMA/EMA dibanding nilai yang dihitung manual; alert indikator hanya memicu saat bar tutup (bar berjalan yang melintas tidak memicu); langganan bar dilepas saat alert indikator terakhir hilang; validasi API (422) dan 403 tanpa `X-TradeDesk`;
+   - Vitest: pilihan jenis di dialog, item menu gambar, ringkasan di tab Alert.
+8. **Uji nyata:** server pengguna sedang jalan di 8000 dengan terminal demo; jangan menjalankan worker kedua ke terminal yang sama. Uji dengan fake MT5 + server uji (`TRADEDESK_DB` scratchpad, port 8025). Uji MT5 nyata (hline di dekat harga BTCUSD terpicu; RSI M1 terpicu saat bar tutup) ditandai **BELUM, dibawa ke T9** bila tidak ada terminal bebas.
+
+## Kriteria selesai
+- [ ] `pytest -q` dan `npm test` lulus (sebutkan jumlah), `npm run build` sukses; tes alert Tahap 4 tidak diubah
+- [ ] Tes baru langkah 7 lulus
+- [ ] Laporan memuat hasil langkah 8 (atau BELUM + alasan)
+- [ ] TODOS diperbarui; commit hanya file dalam lingkup
+
+## Berhenti dan lapor bila
+- Indeks bar server tidak bisa dibuat konsisten dengan chart (mis. data candles server dan chart berbeda) tanpa mengubah cara chart menggambar
+- Perlu mengubah skema `drawings`, jalur order, atau server/terminal pengguna
+- Rencana bertentangan dengan kode
+
+## Laporan (diisi pelaksana)
+
+## Review (diisi perancang)
