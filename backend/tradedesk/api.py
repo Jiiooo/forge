@@ -31,7 +31,8 @@ from .metrics import MetricsLogger
 from .orders import KINDS, CommandStore, ConflictError, ValidationError, canonical_request, validate
 from .replay_store import ReplayConflict, ReplayError, ReplayStore, validate as validate_replay
 from .push import PushError, PushStore, Pusher, validate_subscription
-from .protocol import AccountSpec, TIMEFRAMES
+from .logging_setup import setup_logging
+from .protocol import AccountSpec, State, TIMEFRAMES
 from .registry import Registry, load_accounts_file
 from .supervisor import Supervisor
 from .symbols import propose
@@ -297,6 +298,17 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         response.set_cookie(COOKIE, token, max_age=SESSION_S, httponly=True, samesite="strict", path="/",
                             secure=is_https(request))
         return {"ok": True}
+
+    # Health lokal untuk watchdog (T6-1): tanpa sesi, hanya klien loopback langsung. Lewat `tailscale serve` klien juga
+    # 127.0.0.1 tetapi membawa X-Forwarded-*/Tailscale-* -> ditolak (404), jadi tidak terbuka dari tailnet.
+    PROXY_HEADERS = ("x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "forwarded", "x-real-ip", "tailscale-user-login")
+
+    @public.get("/health")
+    def health(request: Request) -> dict:
+        host = request.client.host if request.client else ""
+        if host not in ("127.0.0.1", "::1") or any(h in request.headers for h in PROXY_HEADERS):
+            raise HTTPException(404, "Not Found")
+        return {"ok": True, "healthy": sum(1 for a in st["sup"].accounts.values() if a.state == State.HEALTHY)}
 
     def require_csrf(request: Request) -> None:
         """Route yang mengubah data wajib header khusus (memaksa preflight; tambahan atas SameSite=Strict).
@@ -1113,12 +1125,13 @@ def main() -> None:
     import uvicorn
 
     settings = Settings()
+    setup_logging(settings.log_path, settings.log_keep_days)
     reg = Registry(settings.db_path)
     try:
         settings.check_bind(has_password=Auth(reg).has_password())
     finally:
         reg.close()
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="info")
+    uvicorn.run(create_app(settings), host=settings.host, port=settings.port, log_level="info", log_config=None)
 
 
 if __name__ == "__main__":

@@ -35,11 +35,17 @@ class Settings:
     backup_dir: Path | None = field(default_factory=lambda: Path(v) if (v := os.environ.get("TRADEDESK_BACKUP_DIR")) else None)
     backup_keep: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_BACKUP_KEEP", "14"))))
     metrics_keep_months: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_METRICS_KEEP_MONTHS", "3"))))
+    log_dir: Path | None = field(default_factory=lambda: Path(v) if (v := os.environ.get("TRADEDESK_LOG_DIR")) else None)
+    log_keep_days: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_LOG_KEEP_DAYS", "14"))))
     poll_ms: int = field(default_factory=lambda: int(os.environ.get("TRADEDESK_POLL_MS", "200")))
 
     @property
     def backup_path(self) -> Path:
         return self.backup_dir or self.db_path.parent / "backups"
+
+    @property
+    def log_path(self) -> Path:
+        return self.log_dir or self.db_path.parent / "logs"
 
     @property
     def allowed_origins(self) -> tuple[str, ...]:

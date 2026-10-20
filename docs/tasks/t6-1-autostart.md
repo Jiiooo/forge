@@ -1,6 +1,6 @@
 # Tugas: T6-1 autostart di PC + health lokal + log file
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -43,5 +43,31 @@ Setelah pengguna menjalankan satu skrip (sebagai admin), TradeDesk (server + `ta
 - Butuh keputusan pengguna atau menyentuh order/akun di luar lingkup
 
 ## Laporan (diisi pelaksana)
+Selesai, commit di main. Tes backend: 390 -> **403 lulus** (+13: 10 test_health termasuk parametrize, 3 test_logging_setup). Frontend `npm test`: 246 lulus (tidak ada perubahan frontend).
+
+**Yang dibuat/diubah:** `tradedesk/logging_setup.py` (baru), `api.py` (route `/api/health`, `setup_logging` di `main`, `log_config=None` ke uvicorn agar log uvicorn masuk file), `config.py` (`TRADEDESK_LOG_DIR`, `TRADEDESK_LOG_KEEP_DAYS`), `backend/watchdog.ps1`, `backend/install-autostart.ps1`, `docs/autostart.md`, 2 file tes.
+
+**Keputusan/catatan untuk reviewer:**
+- `/api/health` di router `public` (tidak ada middleware login/origin selain gzip, jadi aman). Ditolak (404) bila klien bukan 127.0.0.1/::1, atau ada salah satu header: `X-Forwarded-For/Host/Proto`, `Forwarded`, `X-Real-IP`, `Tailscale-User-Login`. Saya TIDAK memverifikasi header nyata `tailscale serve` (tidak boleh mengubah serve milik pengguna); daftar ini dari pengetahuan umum (tailscale serve menambah X-Forwarded-* dan Tailscale-User-*). **Perlu dikonfirmasi saat G2**: dari HP, `https://<magicdns>/api/health` harus 404.
+- Watchdog hanya mematikan proses server yang **memegang port** (`Get-NetTCPConnection`) dan cmdline-nya `-m tradedesk.api`, naik ke induk launcher venv, `taskkill /T`. Alasan: server pengguna di 8000 dan server uji sama-sama cocok pola cmdline. Terverifikasi: untuk server uji port 8011 target = launcher PID 23600, bukan PID server 8000.
+- `run-tailscale.ps1` berakhir kode 0 saat python dimatikan, jadi "restart on failure" tidak terpicu; watchdog karena itu memanggil `Start-ScheduledTask TradeDesk` setelah membunuh (IgnoreNew mencegah ganda). Bila server mati sendiri dengan kode 0, watchdog juga menjalankan jalur yang sama setelah 3× gagal (±15 menit).
+- Cadangan daya tidak menimpa file yang sudah ada (pemasangan ulang aman). Parsing `powercfg` memakai dua nilai 0x terakhir (AC = kedua dari belakang), tak bergantung bahasa; belum teruji nyata karena powercfg dilarang.
+- Tidak teruji nyata (sengaja, dilarang): `Register-ScheduledTask`, `powercfg`, `-Uninstall` nyata, sintaks `$trigger.Repetition`/`.Delay` di PS 5.1 pada mesin pengguna. Bagian ini baru terbukti saat pengguna memasang dan G2.
+
+**Keluaran `install-autostart.ps1 -DryRun` (PS 5.1):**
+```
+[DryRun] pengguna task: JIIOOO\HP (logon interaktif, run only when user is logged on, bukan service)
+[DryRun] task TradeDesk          : at logon JIIOOO\HP | powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\Project Program	rading-appackendun-tailscale.ps1" | working dir D:\Project Program	rading-appackend | restart tiap 1 menit x999 | tanpa batas waktu | IgnoreNew
+[DryRun] task TradeDesk-watchdog : at logon (tunda 2 menit) + ulang tiap 5 menit | powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\Project Program	rading-appackend\watchdog.ps1" | working dir D:\Project Program	rading-appackend
+[DryRun] task TradeDesk-lock     : at logon, tunda 60 dtk | rundll32.exe user32.dll,LockWorkStation
+[DryRun] daya AC: standby-timeout-ac 0 dan hibernate-timeout-ac 0 (nilai lama dicatat ke ...utostart-power-backup.json; tidak ditimpa bila sudah ada)
+WARNING: Autologon BELUM aktif (AutoAdminLogon != 1). ... Lihat docsutostart.md (Sysinternals Autologon).
+[DryRun] selesai: tidak ada yang diubah.
+```
+`-Uninstall -DryRun`: mencetak hapus 3 task + peringatan backup daya tidak ada.
+
+**Keluaran `watchdog.ps1 -DryRun`:** server uji hidup (port 8011): `health OK (healthy=0)`. Server uji mati: `health GAGAL (1/1): Unable to connect to the remote server` / `tidak ada proses server yang memegang port 8011` / `[DryRun] akan Start-ScheduledTask TradeDesk dan mereset hitungan gagal`.
+
+**Bukti log:** server uji (TRADEDESK_DB di scratchpad, port 8011) menulis `logs/server-2026-10-20.log`, mis. `2026-10-20 17:13:46,400 INFO uvicorn.error: Started server process [20044]` dan `... INFO tradedesk.backup: backup ok: ...`. Server pengguna di 8000 tidak disentuh.
 
 ## Review (diisi perancang)
