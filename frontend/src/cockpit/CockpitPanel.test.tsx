@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { api, live, type CockpitRow, type Command } from '../api'
 import { CockpitPanel, OpenRiskBar } from './CockpitPanel'
 
@@ -33,10 +33,16 @@ async function calc() {
   await screen.findByText('a1 · Exness')
 }
 
+async function calcAndCheck(ids: string[]) {
+  await calc()
+  for (const id of ids) fireEvent.click(screen.getByLabelText(`Pilih ${id}`))
+}
+
 describe('CockpitPanel', () => {
   it('baris blocked tidak bisa dicentang dan menampilkan alasan', async () => {
     setup([row('a1'), row('r1', { blocked: 'akun REAL diblokir', lot: null })])
     await calc()
+    fireEvent.click(screen.getByLabelText('Pilih a1'))
     expect((screen.getByLabelText('Pilih r1') as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByLabelText('Pilih a1') as HTMLInputElement).disabled).toBe(false)
     expect(screen.getByText(/akun REAL diblokir/)).toBeTruthy()
@@ -45,7 +51,7 @@ describe('CockpitPanel', () => {
 
   it('konfirmasi satu baris per akun; kirim memanggil /commands sekali per akun dengan client_id berbeda', async () => {
     const { create } = setup([row('a1'), row('a2')])
-    await calc()
+    await calcAndCheck(['a1', 'a2'])
     fireEvent.click(screen.getByText('Kirim ke 2 akun'))
     expect(screen.getByTestId('confirm-a1')).toBeTruthy()
     expect(screen.getByTestId('confirm-a2')).toBeTruthy()
@@ -65,7 +71,7 @@ describe('CockpitPanel', () => {
       if (acc === 'a1') throw new TypeError('network')
       return { command: cmd(cid), created: true }
     })
-    await calc()
+    await calcAndCheck(['a1', 'a2'])
     fireEvent.click(screen.getByText('Kirim ke 2 akun'))
     fireEvent.click(screen.getByText('Konfirmasi semua yang dicentang'))
     await waitFor(() => expect(within(screen.getByTestId('confirm-a1')).getByText(/Gagal/)).toBeTruthy())
@@ -76,7 +82,7 @@ describe('CockpitPanel', () => {
   it('ditekan ulang pada baris yang gagal memakai client_id yang sama', async () => {
     const { create } = setup([row('a1')])
     create.mockImplementationOnce(async () => { throw new TypeError('network') })
-    await calc()
+    await calcAndCheck(['a1'])
     fireEvent.click(screen.getByText('Kirim ke 1 akun'))
     fireEvent.click(screen.getByLabelText('Konfirmasi a1'))
     await waitFor(() => expect(screen.getByText(/Gagal/)).toBeTruthy())
@@ -89,7 +95,7 @@ describe('CockpitPanel', () => {
     const { create } = setup([row('a1'), row('a2')])
     let release: (c: Command) => void = () => {}
     create.mockImplementationOnce(() => new Promise((res) => { release = (c) => res({ command: c, created: true }) }))
-    await calc()
+    await calcAndCheck(['a1', 'a2'])
     fireEvent.click(screen.getByText('Kirim ke 2 akun'))
     fireEvent.click(screen.getByLabelText('Konfirmasi a1'))
     await waitFor(() => expect((screen.getByLabelText('Konfirmasi a2') as HTMLButtonElement).disabled).toBe(true))
@@ -98,6 +104,36 @@ describe('CockpitPanel', () => {
     release(cmd('x'))
     await waitFor(() => expect((screen.getByLabelText('Konfirmasi a2') as HTMLButtonElement).disabled).toBe(false))
     expect(create).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CockpitPanel: centang dan preview basi', () => {
+  it('tidak ada akun tercentang setelah Hitung', async () => {
+    setup([row('a1'), row('a2')])
+    await calc()
+    expect((screen.getByLabelText('Pilih a1') as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByLabelText('Pilih a2') as HTMLInputElement).checked).toBe(false)
+    expect((screen.getByText('Kirim ke 0 akun') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('setelah 60 dtk tombol kirim dan konfirmasi terkunci dengan pesan hitung ulang', async () => {
+    setup([row('a1')])
+    let staleTimer: () => void = () => {}
+    const real = window.setTimeout.bind(window)
+    vi.spyOn(window, 'setTimeout').mockImplementation(((fn: () => void, ms?: number, ...a: unknown[]) => {
+      if (ms === 60_000) { staleTimer = fn; return 0 }
+      return real(fn, ms, ...a)
+    }) as typeof window.setTimeout)
+    await calc()
+    fireEvent.click(screen.getByLabelText('Pilih a1'))
+    fireEvent.click(screen.getByText('Kirim ke 1 akun'))
+    expect((screen.getByLabelText('Konfirmasi a1') as HTMLButtonElement).disabled).toBe(false)
+    act(() => { staleTimer() })  // timer 60 dtk milik preview ini dipicu langsung
+    expect(screen.getAllByText(/Hitung ulang: harga\/lot sudah lebih dari 60 detik/).length).toBeGreaterThan(0)
+    expect((screen.getByLabelText('Konfirmasi a1') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByText('Konfirmasi semua yang dicentang') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByText('Tutup'))
+    expect((screen.getByText('Kirim ke 1 akun') as HTMLButtonElement).disabled).toBe(true)
   })
 })
 

@@ -5,6 +5,9 @@ import {
 import { Modal } from '../components/Modal'
 import { money, parseNum } from '../trading/validate'
 
+const STALE_MS = 60_000
+const STALE_TEXT = 'Hitung ulang: harga/lot sudah lebih dari 60 detik'
+
 type Result = { state: 'sending' | 'ok' | 'fail' | 'unsure'; text: string }
 
 const num = (v: number | null | undefined, d = 2) => (v == null ? '—' : v.toFixed(d))
@@ -57,6 +60,7 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
   const [confirming, setConfirming] = useState(false)
   const [results, setResults] = useState<Record<string, Result>>({})
   const [sending, setSending] = useState(false)
+  const [stale, setStale] = useState(false)
   const cids = useRef<Record<string, string>>({})  // client_id per akun, tetap sama bila baris ditekan ulang
 
   useEffect(() => {
@@ -66,6 +70,14 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
       setCanonical((c) => c || names[0] || '')
     }, () => {})
   }, [accountId])
+
+  // harga/lot hasil Hitung dianggap basi setelah 60 dtk: wajib hitung ulang sebelum kirim
+  useEffect(() => {
+    setStale(false)
+    if (!rows) return
+    const t = window.setTimeout(() => setStale(true), STALE_MS)
+    return () => window.clearTimeout(t)
+  }, [rows])
 
   const calc = async () => {
     setError('')
@@ -85,7 +97,7 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
     try {
       const r = await api.cockpitPreview(body)
       setRows(r.accounts); setIdea(r.idea)
-      setChecked(new Set(r.accounts.filter((a) => !a.blocked).map((a) => a.account_id)))
+      setChecked(new Set())  // pengguna sendiri yang mencentang akun
       setResults({}); cids.current = {}
     } catch (e) {
       setError((e as Error).message)
@@ -182,9 +194,10 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
             </tbody>
           </table>
           <div className="cockpit-actions">
-            <button className="primary" disabled={selected.length === 0 || sending} onClick={() => setConfirming(true)}>
+            <button className="primary" disabled={selected.length === 0 || sending || stale} onClick={() => setConfirming(true)}>
               Kirim ke {selected.length} akun
             </button>
+            {stale && <span className="warn-t small" role="status">{STALE_TEXT}</span>}
           </div>
         </>
       )}
@@ -203,14 +216,15 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
                     </div>
                     {res && <div className={`small ${res.state === 'ok' ? 'up' : res.state === 'sending' ? 'muted' : 'down'}`} role="status">{res.text}</div>}
                   </div>
-                  <button className="primary" disabled={sending || done} onClick={() => sendOne(r)}
+                  <button className="primary" disabled={sending || done || stale} onClick={() => sendOne(r)}
                           aria-label={`Konfirmasi ${r.account_id}`}>{done ? 'Selesai' : 'Konfirmasi'}</button>
                 </div>
               )
             })}
+            {stale && <p className="warn-t small" role="status">{STALE_TEXT}</p>}
             <div className="confirm-actions">
               <button className="ghost" disabled={sending} onClick={() => setConfirming(false)}>Tutup</button>
-              <button className="primary" disabled={sending || selected.length === 0} onClick={sendAll}>
+              <button className="primary" disabled={sending || stale || selected.length === 0} onClick={sendAll}>
                 {sending ? 'Mengirim…' : 'Konfirmasi semua yang dicentang'}
               </button>
             </div>
