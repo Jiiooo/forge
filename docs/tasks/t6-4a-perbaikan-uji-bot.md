@@ -24,5 +24,10 @@ Dua temuan uji nyata T6-4 (2026-10-20, docs/tasks/t6-4-uji-nyata-bot.md "Hasil")
 - Butuh keputusan pengguna
 
 ## Laporan (diisi pelaksana)
+- bots.py: `_brake` membulatkan SL dan TP ke digits (dari `digits`, atau diturunkan dari `point`; tanpa keduanya tidak dibulatkan) SEBELUM cek sisi SL dan hitung risiko. Pembulatan ke terdekat; SL yang setelah dibulatkan di sisi salah (atau <= 0) ditolak `bad_sl`. `handle_intent` mengirim `plan["sl"]`/`plan["tp"]` yang sudah dibulatkan.
+- Tes baru (test_bot_limits.py, +3): request submit memakai nilai dibulatkan; calc_risk menerima SL dibulatkan; SL jadi sisi salah setelah pembulatan → bad_sl.
+- Frontend: `trading/TradeSettingsForm.tsx` (batas lot >0–100, deviation bulat 0–1000, Simpan, galat server ditampilkan) dipasang di tab Akun (App.tsx) + 3 Vitest.
+- Hasil: pytest 510 lulus (sebelumnya 507); Vitest 257 lulus (sebelumnya 254); `npm run build` lulus.
+- Catatan: server validasi `max_lot` > 0 (bukan >= 0); form mengikuti server.
 
 ## Review (diisi perancang)

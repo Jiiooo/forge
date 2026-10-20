@@ -10,6 +10,7 @@ import { SymbolMap } from './components/SymbolMap'
 import { SymbolSearch } from './components/SymbolSearch'
 import { Topbar } from './components/Topbar'
 import { Watchlist } from './components/Watchlist'
+import { TradeSettingsForm } from './trading/TradeSettingsForm'
 import { OrderPanel } from './trading/OrderPanel'
 import { TradeTabs } from './trading/TradeTabs'
 import type { Chart } from 'klinecharts'
@@ -150,7 +151,12 @@ function Main({ onLogout }: { onLogout: () => void }) {
       return e instanceof ApiError && e.status === 409 ? 'Alert sudah diubah di perangkat lain — dimuat ulang' : (e as Error).message
     }
   }
-  const statusPanel = <StatusPanel accounts={accounts} health={health} onRetry={(id) => api.retry(id).catch(() => {})} />
+  const statusPanel = (
+    <>
+      <StatusPanel accounts={accounts} health={health} onRetry={(id) => api.retry(id).catch(() => {})} />
+      {accountId && <TradeSettingsForm accountId={accountId} />}
+    </>
+  )
 
   return (
     <div className={`app view-${view}`}>

@@ -102,6 +102,17 @@ def _is_num(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
+def _symbol_digits(info: dict) -> int | None:
+    """Digits simbol: dari `digits`, kalau tidak ada diturunkan dari `point`; None bila tidak diketahui."""
+    d = info.get("digits")
+    if _is_num(d) and 0 <= d <= 10:
+        return int(d)
+    p = info.get("point")
+    if _is_num(p) and 0 < p <= 1:
+        return max(0, round(-math.log10(p)))
+    return None
+
+
 def validate_limits(raw: Any, max_lot_account: float, base: dict | None = None) -> dict:
     """Batas rem: bawaan D3 + batas keras. Di luar batas keras → BotError 422."""
     if raw is None:
@@ -410,7 +421,12 @@ class BotRunner:
         sl = intent.sl                                                              # 4. SL wajib
         if not _is_num(sl) or sl <= 0:
             raise Rejected("no_sl", "Intent tanpa SL")
-        if (intent.side == "buy" and sl >= bid) or (intent.side == "sell" and sl <= ask):
+        digits = _symbol_digits(info)
+        sl = round(float(sl), digits) if digits is not None else float(sl)         # dibulatkan SEBELUM cek sisi dan risiko
+        tp = intent.tp
+        if tp is not None and digits is not None and _is_num(tp):
+            tp = round(float(tp), digits)
+        if sl <= 0 or (intent.side == "buy" and sl >= bid) or (intent.side == "sell" and sl <= ask):
             raise Rejected("bad_sl", "SL di sisi yang salah")
         step, vmin, vmax = float(info["volume_step"]), float(info["volume_min"]), float(info["volume_max"])
         if intent.lot is not None:                                                  # 5. lot
@@ -453,7 +469,7 @@ class BotRunner:
         if self.daily_loss_hit(bot):
             self.halt(bot)
             raise Rejected("daily_loss", "Batas rugi harian tercapai")
-        return {"lot": lot, "entry": entry, "risk_money": risk_money}
+        return {"lot": lot, "entry": entry, "risk_money": risk_money, "sl": sl, "tp": tp}
 
     async def handle_intent(self, bot_id: str, intent: Intent) -> None:
         lock = self.locks.setdefault(bot_id, asyncio.Lock())
@@ -475,9 +491,9 @@ class BotRunner:
                 return
             cid = new_client_id()
             self.store.add_command(cid, bot_id)                                     # dicatat SEBELUM submit
-            req = {"symbol": bot["symbol"], "side": intent.side, "type": "market", "volume": plan["lot"], "sl": float(intent.sl)}
-            if intent.tp is not None:
-                req["tp"] = float(intent.tp)
+            req = {"symbol": bot["symbol"], "side": intent.side, "type": "market", "volume": plan["lot"], "sl": plan["sl"]}
+            if plan["tp"] is not None:
+                req["tp"] = float(plan["tp"])
             try:
                 await self.submit(bot["account_id"], cid, "open", req)
             except Exception as e:      # CommandRejected (status/message) atau galat lain: tanpa retry

@@ -209,3 +209,31 @@ def test_posisi_bot_lama_tetap_terhitung_walau_ada_500_perintah_lain_yang_lebih_
     assert len(env.runner.owned_positions(b)) == 1
     assert env.runner.open_count(b) == 1
     assert rejected(go(env, b), "positions")
+
+
+# ---------- T6-4a: SL/TP dibulatkan ke digits ----------
+def test_sl_tp_banyak_desimal_dibulatkan_ke_digits_di_request_submit(env):
+    b = env.bot()
+    ev = go(env, b, Intent("buy", sl=99.0123456, tp=103.0987654, lot=0.05))
+    assert ev["kind"] == "order_sent"
+    req = env.submitted[-1][3]
+    assert req["sl"] == 99.01 and req["tp"] == 103.1
+
+
+def test_sl_dibulatkan_dipakai_untuk_cek_risiko(env, monkeypatch):
+    b = env.bot()
+    seen = []
+    orig = env.sup.calc_risk
+
+    async def spy(*a, **kw):
+        seen.append(kw.get("sl"))
+        return await orig(*a, **kw)
+    monkeypatch.setattr(env.sup, "calc_risk", spy)
+    assert go(env, b, Intent("buy", sl=99.0049999, lot=0.05))["kind"] == "order_sent"
+    assert seen and all(s == 99.0 for s in seen)
+
+
+def test_sl_setelah_dibulatkan_di_sisi_salah_ditolak_bad_sl(env):
+    b = env.bot()
+    # bid 100.0: 99.996 lolos mentah, tetapi dibulatkan ke 100.0 → tidak di bawah bid
+    assert rejected(go(env, b, Intent("buy", sl=99.996, lot=0.05)), "bad_sl") and env.submitted == []
