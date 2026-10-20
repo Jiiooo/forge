@@ -162,7 +162,8 @@ class BotStore:
 
     @staticmethod
     def _bot(r: tuple) -> dict:
-        return {"id": r[0], "strategy": r[1], "account_id": r[2], "symbol": r[3], "tf": r[4], "params": json.loads(r[5]),
+        params = {k: v for k, v in json.loads(r[5]).items() if k != "risk_pct"}   # bot lama: kunci usang diabaikan
+        return {"id": r[0], "strategy": r[1], "account_id": r[2], "symbol": r[3], "tf": r[4], "params": params,
                 "limits": json.loads(r[6]), "state": r[7], "state_reason": r[8], "halted_day": r[9], "updated_at": r[10]}
 
     COLS = "id, strategy, account_id, symbol, tf, params, limits, state, state_reason, halted_day, updated_at"
@@ -431,17 +432,27 @@ class BotRunner:
         step, vmin, vmax = float(info["volume_step"]), float(info["volume_min"]), float(info["volume_max"])
         if intent.lot is not None:                                                  # 5. lot
             lot = float(intent.lot)
-        elif intent.risk_pct is not None:
+        else:                                       # ukuran = batas risiko bot; intent boleh lebih kecil, tidak lebih besar
+            size_pct = float(lim["risk_pct"])
+            if intent.risk_pct is not None:
+                size_pct = min(size_pct, float(intent.risk_pct))
             r = await self.sup.calc_risk(acc_id, symbol=bot["symbol"], side=intent.side, price=float(entry), sl=float(sl),
-                                         volume=None, risk_pct=float(intent.risk_pct))
+                                         volume=None, risk_pct=size_pct)
             if not r.ok:
                 raise Rejected("calc", f"Hitung lot gagal: {r.error}")
             lot = float(r.data["volume"])
-        else:
-            raise Rejected("no_size", "Intent tanpa lot atau risiko")
         lot = floor_step(min(lot, vmax), step)
         if lot < vmin - EPS:
-            raise Rejected("lot_min", f"Lot {lot:g} di bawah minimum {vmin:g}")
+            text = f"Lot {lot:g} di bawah minimum {vmin:g}"
+            rm = await self.sup.calc_risk(acc_id, symbol=bot["symbol"], side=intent.side, price=float(entry), sl=float(sl),
+                                          volume=vmin, risk_pct=None)
+            eq0 = self.equity(acc_id)
+            if rm.ok and rm.data.get("risk_money") is not None:
+                need = float(rm.data["risk_money"])
+                text += f"; lot minimum butuh risiko ${need:.2f}"
+                if eq0 and eq0 > 0:
+                    text += f" ({need / eq0 * 100:.2f}% equity), batas risiko bot {lim['risk_pct']:g}%"
+            raise Rejected("lot_min", text)
         lot_cap = min(float(lim["lot_max"]), float(self.max_lot(acc_id)))
         if lot > lot_cap + EPS:
             raise Rejected("lot", f"Lot {lot:g} melebihi batas {lot_cap:g}")

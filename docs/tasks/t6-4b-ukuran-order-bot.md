@@ -1,6 +1,6 @@
 # Tugas: T6-4b ukuran order bot dari batas risiko bot + ubah params di UI
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -27,5 +27,11 @@ Temuan uji nyata T6-4 langkah 3c (docs/tasks/t6-4-uji-nyata-bot.md): `sma_cross`
 - Butuh perubahan di luar lingkup atau keputusan pengguna
 
 ## Laporan (diisi pelaksana)
+- Ukuran order kini dari `limits.risk_pct` (bots.py `_brake` langkah 5); intent dengan `risk_pct` memakai `min(intent, limits)`. Intent tanpa lot/risk_pct tidak lagi ditolak `no_size`, tapi dihitung dari batas bot.
+- `sma_cross`: param `risk_pct` dihapus (bawaan + validasi); kunci `risk_pct` lama diabaikan di `validate` dan dibuang saat memuat (`BotStore._bot`), jadi tersimpan bersih pada simpan params berikutnya. Intent tanpa risk_pct/lot.
+- Pesan `lot_min` kini memuat risiko $ untuk lot minimum, % equity, dan batas risiko bot.
+- UI: tombol "Parameter" per bot (form fast/slow/atr/sl_atr/tp_atr, galat server tampil) + bawaan parameter di teks "Bot baru". `api.ts` dan `api.py` tidak diubah.
+- Tes lama disesuaikan (disengaja, param risk_pct dihapus): `tests/test_sma_cross.py` (P tanpa risk_pct; intent `risk_pct is None`; `{"risk_pct": 9}` dihapus dari daftar param tak valid). Tes baru: 4 di `test_bot_limits.py`, 3 vitest di `BotsTab.test.tsx`.
+- Jumlah: pytest 510 → 513 (+4 baru, −1 kasus parametrize risk_pct:9); vitest 257 → 260; `npm run build` lulus. Server/DB pengguna tidak disentuh. Catatan: bot `wortlf` di server berjalan masih memakai kode lama sampai server di-restart.
 
 ## Review (diisi perancang)

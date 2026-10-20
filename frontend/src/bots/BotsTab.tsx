@@ -51,8 +51,36 @@ function LimitsForm({ bot, onDone }: { bot: BotRow; onDone: () => void }) {
   )
 }
 
+const PARAM_LABEL: Record<string, string> = { fast: 'SMA cepat', slow: 'SMA lambat', atr: 'Periode ATR', sl_atr: 'SL (× ATR)', tp_atr: 'TP (× ATR, 0 = tanpa)' }
+
+function ParamsForm({ bot, onDone }: { bot: BotRow; onDone: () => void }) {
+  const keys = Object.keys(bot.params).filter((k) => k !== 'risk_pct')
+  const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(keys.map((k) => [k, String(bot.params[k])])))
+  const [err, setErr] = useState('')
+  const save = async () => {
+    setErr('')
+    try {
+      await api.bots.update(bot.id, { params: Object.fromEntries(keys.map((k) => [k, Number(v[k])])) })
+      onDone()
+    } catch (e) { setErr((e as Error).message) }
+  }
+  return (
+    <div className="bot-limits">
+      <div className="small muted">Ukuran order mengikuti "Risiko/order %" di Batas.</div>
+      {keys.map((k) => (
+        <label key={k}>{PARAM_LABEL[k] ?? k}
+          <input inputMode="decimal" aria-label={`${PARAM_LABEL[k] ?? k} bot ${bot.id}`} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+        </label>
+      ))}
+      {err && <p className="error" role="alert">{err}</p>}
+      <button className="primary" onClick={save}>Simpan parameter</button>
+    </div>
+  )
+}
+
 function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; onError: (m: string) => void }) {
   const [editing, setEditing] = useState(false)
+  const [editingParams, setEditingParams] = useState(false)
   const [events, setEvents] = useState<BotEvent[] | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -83,11 +111,13 @@ function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; on
         {canStart && <button disabled={busy} onClick={() => act(() => api.bots.start(bot.id))}>Mulai</button>}
         {canPause && <button disabled={busy} onClick={() => act(() => api.bots.pause(bot.id))}>Jeda</button>}
         <button onClick={() => setEditing((x) => !x)}>Batas</button>
+        <button onClick={() => setEditingParams((x) => !x)}>Parameter</button>
         <button onClick={() => { if (events === null) loadEvents(); else setEvents(null) }}>Kejadian</button>
         {bot.open_count > 0 && <button className="danger" onClick={() => setConfirmClose(true)}>Tutup posisi bot</button>}
         <button className="danger" disabled={busy} onClick={() => act(() => api.bots.remove(bot.id))}>Hapus</button>
       </div>
       {editing && <LimitsForm bot={bot} onDone={() => { setEditing(false); reload() }} />}
+      {editingParams && <ParamsForm bot={bot} onDone={() => { setEditingParams(false); reload() }} />}
       {events !== null && (
         <ul className="bot-events small">
           {events.length === 0 && <li className="muted">Belum ada kejadian</li>}
@@ -123,10 +153,12 @@ function NewBot({ listing, accountId, symbol, tf, onCreated, onError }: {
     } catch (e) { onError((e as Error).message) }
   }
   const d = listing.defaults.limits
+  const dp = Object.entries(listing.defaults.strategies[strategy] ?? {}).map(([k, x]) => `${PARAM_LABEL[k] ?? k} ${x}`).join(', ')
   return (
     <div className="bot-new">
       <div className="small muted">
         Bot baru untuk {symbol} {tf} di akun ini. Bawaan: lot ≤ {d.lot_max}, risiko {d.risk_pct}%/order, rugi harian {d.daily_loss_pct}%, ≤ {d.max_positions} posisi. Akun demo saja.
+        {dp && <> Parameter bawaan: {dp}.</>}
       </div>
       <select value={strategy} onChange={(e) => setStrategy(e.target.value)} aria-label="Strategi">
         {names.map((n) => <option key={n} value={n}>{n}</option>)}

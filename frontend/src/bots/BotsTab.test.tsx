@@ -122,4 +122,36 @@ describe('KillSwitch (Matikan semua bot)', () => {
     await waitFor(() => expect(h.api.bots.setKill).toHaveBeenLastCalledWith(false))
     expect((await screen.findByRole('status')).textContent).toBe('Bot menyala')
   })
+
+  describe('form Parameter', () => {
+    it('tampil dengan nilai aktual dan disimpan lewat update', async () => {
+      h.api.bots.list.mockResolvedValue(listing([bot({ params: { fast: 9, slow: 21, atr: 14, sl_atr: 1.5, tp_atr: 3 } })]))
+      h.api.bots.update.mockResolvedValue({ bot: bot() })
+      render(<BotsTab accountId="a1" symbol="XAUUSD" tf="M5" />)
+      fireEvent.click(await screen.findByText('Parameter'))
+      const fast = screen.getByLabelText('SMA cepat bot abc123') as HTMLInputElement
+      expect(fast.value).toBe('9')
+      expect(screen.queryByLabelText(/risk_pct/)).toBeNull()
+      fireEvent.change(fast, { target: { value: '5' } })
+      fireEvent.click(screen.getByText('Simpan parameter'))
+      await waitFor(() => expect(h.api.bots.update).toHaveBeenCalledWith('abc123', {
+        params: { fast: 5, slow: 21, atr: 14, sl_atr: 1.5, tp_atr: 3 },
+      }))
+    })
+
+    it('galat validasi server ditampilkan', async () => {
+      h.api.bots.list.mockResolvedValue(listing([bot()]))
+      h.api.bots.update.mockRejectedValue(new Error('fast harus lebih kecil dari slow'))
+      render(<BotsTab accountId="a1" symbol="XAUUSD" tf="M5" />)
+      fireEvent.click(await screen.findByText('Parameter'))
+      fireEvent.click(screen.getByText('Simpan parameter'))
+      expect((await screen.findByRole('alert')).textContent).toContain('fast harus lebih kecil dari slow')
+    })
+
+    it('parameter bawaan terlihat saat membuat bot', async () => {
+      h.api.bots.list.mockResolvedValue(listing([]))
+      render(<BotsTab accountId="a1" symbol="XAUUSD" tf="M5" />)
+      expect((await screen.findByText(/Parameter bawaan/)).textContent).toContain('SMA cepat 9')
+    })
+  })
 })

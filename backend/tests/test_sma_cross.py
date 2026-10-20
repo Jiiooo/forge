@@ -7,7 +7,7 @@ from tradedesk.strategies import Context, StrategyError, make, names
 from tradedesk.strategies.sma_cross import atr
 
 CTX = Context("demo1", "XAUUSD", "M5")
-P = {"fast": 2, "slow": 4, "atr": 3, "sl_atr": 1.0, "tp_atr": 2.0, "risk_pct": 0.5}
+P = {"fast": 2, "slow": 4, "atr": 3, "sl_atr": 1.0, "tp_atr": 2.0}
 
 
 def bars(closes, spread=1.0):
@@ -23,7 +23,7 @@ def test_silang_naik_buy_dengan_sl_tp_atr():
     b = bars([10, 10, 10, 10, 10, 14])           # cepat naik melewati lambat di bar terakhir
     [i] = s.on_bar(CTX, b)
     a = atr(b, 3)
-    assert i.side == "buy" and i.risk_pct == 0.5
+    assert i.side == "buy" and i.risk_pct is None and i.lot is None
     assert i.sl == pytest.approx(14 - 1.0 * a) and i.tp == pytest.approx(14 + 2.0 * a)
 
 
@@ -64,7 +64,7 @@ def test_tp_nol_berarti_tanpa_tp():
     assert i.tp is None
 
 
-@pytest.mark.parametrize("bad", [{"fast": 5, "slow": 5}, {"fast": 1}, {"sl_atr": 0}, {"x": 1}, {"fast": "9"}, {"risk_pct": 9}])
+@pytest.mark.parametrize("bad", [{"fast": 5, "slow": 5}, {"fast": 1}, {"sl_atr": 0}, {"x": 1}, {"fast": "9"}])
 def test_parameter_tidak_valid(bad):
     with pytest.raises(StrategyError):
         make("sma_cross", {**P, **bad})

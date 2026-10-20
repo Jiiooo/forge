@@ -35,17 +35,18 @@ def atr(bars: list[dict], n: int) -> float | None:
 @register
 class SmaCross(Strategy):
     name = "sma_cross"
-    defaults = {"fast": 9, "slow": 21, "atr": 14, "sl_atr": 1.5, "tp_atr": 3.0, "risk_pct": 0.5}
+    defaults = {"fast": 9, "slow": 21, "atr": 14, "sl_atr": 1.5, "tp_atr": 3.0}
 
     @classmethod
     def validate(cls, params: dict) -> dict:
+        params = {k: v for k, v in params.items() if k != "risk_pct"}   # bot lama (< T6-4b): ukuran order kini dari batas bot
         p = {k: params[k] for k in cls.defaults if k in params}
         unknown = set(params) - set(cls.defaults)
         if unknown:
             raise StrategyError(f"Parameter tidak dikenal: {sorted(unknown)}")
         out = {"fast": _num(p, "fast", 2, 500, True), "slow": _num(p, "slow", 3, 1000, True),
                "atr": _num(p, "atr", 2, 200, True), "sl_atr": _num(p, "sl_atr", 0.1, 20),
-               "tp_atr": _num(p, "tp_atr", 0, 40), "risk_pct": _num(p, "risk_pct", 0.01, 5)}
+               "tp_atr": _num(p, "tp_atr", 0, 40)}
         if out["fast"] >= out["slow"]:
             raise StrategyError("fast harus lebih kecil dari slow")
         return out
@@ -75,4 +76,4 @@ class SmaCross(Strategy):
         c = closes[-1]
         sign = 1 if side == "buy" else -1
         tp = c + sign * p["tp_atr"] * a if p["tp_atr"] > 0 else None
-        return [Intent(side=side, sl=c - sign * p["sl_atr"] * a, tp=tp, risk_pct=p["risk_pct"])]
+        return [Intent(side=side, sl=c - sign * p["sl_atr"] * a, tp=tp)]      # ukuran order: limits.risk_pct bot (BotRunner)

@@ -237,3 +237,57 @@ def test_sl_setelah_dibulatkan_di_sisi_salah_ditolak_bad_sl(env):
     b = env.bot()
     # bid 100.0: 99.996 lolos mentah, tetapi dibulatkan ke 100.0 → tidak di bawah bid
     assert rejected(go(env, b, Intent("buy", sl=99.996, lot=0.05)), "bad_sl") and env.submitted == []
+
+
+# ---------- T6-4b: ukuran order dari batas risiko bot ----------
+def test_t64b_intent_tanpa_risk_pct_memakai_limits_risk_pct(env):
+    b = env.bot(limits={"lot_max": 1.0, "risk_pct": 0.5})
+    calls = []
+    orig = env.sup.calc_risk
+
+    async def spy(acc, **kw):
+        calls.append(kw)
+        return await orig(acc, **kw)
+    env.sup.calc_risk = spy
+    ev = go(env, b, Intent("buy", sl=99.0))
+    assert ev["kind"] == "order_sent" and calls[0]["risk_pct"] == 0.5 and calls[0]["volume"] is None
+    assert ev["detail"]["lot"] == 0.45          # 0,5% × $10k / (1,1 × 100)
+
+
+def test_t64b_intent_risk_pct_lebih_besar_dibatasi_limits(env):
+    b = env.bot(limits={"lot_max": 1.0, "risk_pct": 0.5})
+    calls = []
+    orig = env.sup.calc_risk
+
+    async def spy(acc, **kw):
+        calls.append(kw)
+        return await orig(acc, **kw)
+    env.sup.calc_risk = spy
+    assert go(env, b, Intent("buy", sl=99.0, risk_pct=3.0))["kind"] == "order_sent"
+    assert calls[0]["risk_pct"] == 0.5
+    go(env, b, Intent("buy", sl=99.0, risk_pct=0.1))
+    assert [c["risk_pct"] for c in calls if c["risk_pct"] is not None] == [0.5, 0.1]
+
+
+def test_t64b_lot_min_pesan_memuat_risiko_minimum(env):
+    b = env.bot(limits={"lot_max": 1.0, "risk_pct": 0.01})      # 0,01% × $10k = $1 → lot 0,009 < 0,01
+    env.sup.info = {**env.sup.info, "volume_min": 0.01}
+    ev = go(env, b, Intent("buy", sl=99.0))
+    assert rejected(ev, "lot_min") and "$1.10" in ev["detail"]["text"] and "0.01%" in ev["detail"]["text"]
+    assert env.submitted == []
+
+
+def test_t64b_bot_lama_dengan_params_risk_pct_tetap_jalan(env):
+    b = env.store.create("sma_cross", "demo1", "XAUUSD", "M5", {"fast": 5, "slow": 21, "atr": 14, "sl_atr": 1.5, "tp_atr": 3.0,
+                                                               "risk_pct": 0.5},
+                         {"lot_max": 1.0, "risk_pct": 1.0, "daily_loss_pct": 3.0, "max_positions": 3})
+    env.store.set_state(b["id"], RUNNING, "")
+    cur = env.store.get(b["id"])
+    assert "risk_pct" not in cur["params"] and cur["params"]["fast"] == 5
+    assert go(env, cur, Intent("buy", sl=99.0))["kind"] == "order_sent"
+    out = env.runner.update(b["id"], {"params": {"fast": 6}})
+    assert "risk_pct" not in out["params"] and out["params"]["fast"] == 6
+    import sqlite3, json
+    raw = json.loads(sqlite3.connect(str(env.store.conn.execute("PRAGMA database_list").fetchone()[2])).execute(
+        "SELECT params FROM bots WHERE id=?", (b["id"],)).fetchone()[0])
+    assert "risk_pct" not in raw
