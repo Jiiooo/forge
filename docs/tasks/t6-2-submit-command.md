@@ -1,6 +1,6 @@
 # Tugas: T6-2 ekstraksi `submit_command` (jalur order bersama untuk bot)
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -39,3 +39,7 @@ Semua pengaman order di `POST /api/commands` (api.py `create_command`, ±baris 6
 - Tak ada perubahan perilaku HTTP, tak ada keputusan pengguna tertunda.
 
 ## Review (diisi perancang)
+Opus, 2026-10-20: **DITERIMA.** Diff e2b7b84 dibaca baris per baris: urutan pengaman identik, handler HTTP hanya membungkus, tes lama tidak berubah, pytest 410 lulus (diulang sendiri). `HTTPException` dari helper diterjemahkan ke `CommandRejected` dengan kode + pesan sama.
+Catatan:
+1. (kosmetik, perbaiki di T6-3) baris kondisi 409 kehilangan `\` lanjutan baris dan menjadi satu baris dengan spasi panjang; sah secara Python, tapi kembalikan ke dua baris.
+2. **Penting untuk T6-3:** `client_id` wajib 8 karakter `[a-z0-9]` (validasi CommandStore). Rencana 6B.2 `bot-<id>-<uuid8>` tidak bisa dipakai. T6-3 memakai `client_id` acak 8 karakter biasa dan mencatat kepemilikan di tabel `bot_commands(client_id PK, bot_id)`; posisi bot dikenali lewat tabel itu.

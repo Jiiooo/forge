@@ -44,7 +44,7 @@ Status uji HP sebelumnya, apa adanya: bench Tahap 3 dan Web Push Tahap 4 **LULUS
 
 ### 6B — Bot strategi Python (demo saja)
 1. **Proses:** bot berjalan di dalam proses supervisor/API (asyncio), bukan proses baru. Bot **tidak pernah** memanggil MT5 langsung; ia membuat perintah lewat fungsi bersama `submit_command(...)` hasil ekstraksi dari `create_command` (api.py:671) sehingga validasi, `max_lot`, `trade_block_reason`, idempotensi, dan rekonsiliasi persis sama dengan order manual.
-2. **Identitas order bot:** `client_id = "bot-<bot_id>-<uuid8>"` (muat di comment `td:` batas 31 karakter, dicek tes), magic tetap `TRADEDESK_MAGIC`. Posisi bot dikenali dari perintah di `CommandStore` dengan prefiks itu, bukan dari comment broker saja.
+2. **Identitas order bot (dikoreksi setelah T6-2):** `client_id` biasa 8 karakter `[a-z0-9]` (aturan CommandStore), kepemilikan dicatat di tabel `bot_commands(client_id, bot_id)`; magic tetap `TRADEDESK_MAGIC`. Posisi bot dikenali lewat tabel itu, bukan dari comment broker.
 3. **Antarmuka strategi:** `class Strategy: on_bar(ctx, bars) -> list[Intent]`; `Intent` = sisi, entry market, SL (wajib), TP (opsional), risiko % atau lot. Data bar dari jalur `on_bar` yang sama dengan alert indikator (bar tutup menurut jam broker). Satu strategi contoh disertakan (D4): SMA cross (cepat/lambat, SL/TP kelipatan ATR(14)), murni dan bisa diuji dengan deret bar sintetis.
 4. **Rem (dicek di server sebelum setiap intent, urutan tetap):**
    1. saklar mati global `bot:kill` (registry setting) → tolak semua;
