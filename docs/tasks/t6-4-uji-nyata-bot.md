@@ -32,3 +32,13 @@ Membuktikan dengan MT5 demo nyata bahwa bot contoh SMA cross mengirim order lewa
 - [ ] Temuan bug → tugas perbaikan terpisah
 
 ## Hasil (diisi Opus)
+Uji dijalankan Opus lewat browser pane atas permintaan pengguna. Pengguna sendiri memberi password aplikasi di chat untuk server lokal dan akan menggantinya.
+
+| # | Hasil | Bukti |
+|---|---|---|
+| 0 | LULUS dengan temuan | "End" task tidak menghentikan proses python (lihat t6-1 temuan 18:38); Opus `taskkill /T` + Start-ScheduledTask; server baru 18:38:38, `healthy: 2`, `/api/bots` ada |
+| 1 | LULUS | tab Bot + tombol saklar di topbar terlihat (PC, 1024 px). Kondisi awal: saklar mati **aktif** ("Bot MATI") |
+| 2 | LULUS dengan catatan | bot `wortlf` sma_cross XAUUSD M1 di **exness-demo-2** (bukan demo-1, mengikuti akun yang terbuka), params bawaan 9/21 (UI tidak menyediakan ubah params). Batas: lot 0,01; risiko 0,5%; rugi harian 1%; posisi 1 (risiko 0,1% tidak cukup untuk SL ATR XAUUSD dengan equity 999,81). Daftar bot di UI baru muncul ±5 dtk setelah "Buat bot" (polling) |
+| 3a | Jalur LULUS, broker menolak | 18:57 order_sent BUY 0,01, risiko $2,55 → perintah `ki9n7ph1` REJECTED retcode 10004 requote (deviation akun 10 point vs spread 168). Tanpa retry (sesuai rancangan) |
+| 3b | **LULUS** | order_sent SELL 0,01, risiko $2,89, SL 4122,53 / TP 4113,36 → `x26f1j52` **FILLED** 10009, order 5286919815 |
+Temuan → T6-4a: SL/TP tidak dibulatkan ke digits; tidak ada UI untuk deviation/max_lot. Deviation demo-2 diubah 10 → 200 atas pilihan pengguna (lewat API, `max_lot` 1 dan `one_click` false tetap).
