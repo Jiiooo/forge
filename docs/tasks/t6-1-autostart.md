@@ -88,3 +88,12 @@ Setelah pengguna melaporkan pemasangan ulang sebagai admin + restart: `LastBootU
 
 ### Pemasangan nyata (pengguna, 2026-10-20 ±17:45)
 `install-autostart.ps1` sebagai admin: task TradeDesk, TradeDesk-watchdog, TradeDesk-lock terpasang (Ready, user HP, LogonType Interactive; dicek Opus dengan Get-ScheduledTask). Daya AC lama sudah 0/0, dicatat ke autostart-power-backup.json. Autologon **belum aktif** (AutoAdminLogon kosong). Restart G2 belum dilakukan. File lokal autostart-power-backup.json dan install-log.txt dimasukkan ke .gitignore.
+
+### Hasil G2 (restart nyata, 2026-10-20 17:45) — SEBAGIAN
+- Boot 17:45:56. Autologon tetap **belum aktif** (AutoAdminLogon kosong); pengguna login manual.
+- Task TradeDesk jalan 17:46:11 (15 dtk setelah boot) → **gagal kode 1**: Tailscale belum jalan ("Tailscale is starting"), dan `run-tailscale.ps1` berhenti bila Tailscale tidak ada. Penyebab: pengguna mematikan Tailscale saat startup dan memilih menyalakannya manual (keputusan pengguna 2026-10-20: "lewatin saja biar saya saja yang aktifkan manual").
+- Task TradeDesk-lock jalan 17:47:11, hasil 0 (layar terkunci).
+- Watchdog belum pernah jalan saat dicek 17:47 (tunda 2 menit).
+- RAM terpakai 7632 / 15714 MB tanpa server dan terminal (dasar untuk 6C).
+- Akibatnya: boot → HEALTHY dan boot → HTTPS 200 **BELUM DIUKUR**. Server hanya bisa naik setelah pengguna menyalakan Tailscale; task mencoba ulang tiap 1 menit (×999).
+Konsekuensi untuk Tahap 6: "pulih tanpa sentuhan" tidak berlaku selama Tailscale dan Autologon dinyalakan manual. Usulan (butuh keputusan): `run-tailscale.ps1` mode tunggu Tailscale, atau server lokal tetap jalan tanpa Tailscale.
