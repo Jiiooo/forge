@@ -71,3 +71,5 @@ WARNING: Autologon BELUM aktif (AutoAdminLogon != 1). ... Lihat docsutostart.md
 **Bukti log:** server uji (TRADEDESK_DB di scratchpad, port 8011) menulis `logs/server-2026-10-20.log`, mis. `2026-10-20 17:13:46,400 INFO uvicorn.error: Started server process [20044]` dan `... INFO tradedesk.backup: backup ok: ...`. Server pengguna di 8000 tidak disentuh.
 
 ## Review (diisi perancang)
+Opus, 2026-10-20: **DITERIMA.** Diff ad085cc sesuai lingkup (9 file, tanpa sentuhan order/akun/frontend). Diulang sendiri: pytest 403 lulus; `install-autostart.ps1 -DryRun` di PS 5.1 mencetak path yang benar (karakter aneh di Laporan hanya salah tempel `\t`/`\b`/`\r`). `/api/health` di router `public`, loopback saja, header proxy ditolak, hanya jumlah HEALTHY. Watchdog memilih proses berdasarkan port + cmdline dan memanggil `Start-ScheduledTask` karena `run-tailscale.ps1` keluar 0 (tepat).
+Belum teruji nyata, menunggu pengguna: pemasangan task + powercfg (admin), Autologon, G2 restart penuh (ukur boot → HEALTHY dan HTTPS 200, catat RAM), dan konfirmasi `https://<magicdns>/api/health` = 404 dari HP.
