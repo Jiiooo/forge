@@ -1,6 +1,6 @@
 # Rencana Tahap 6 — Autostart (VPS nanti), lalu bot strategi demo
 
-Status: DRAFT + eng review selesai (D1–D4 dijawab), menunggu persetujuan pengguna (2026-10-20). Jangan dibangun sebelum disetujui.
+Status: APPROVED oleh pengguna (2026-10-20); implementasi lewat docs/tasks/ mulai T6-1
 Dasar:
 - docs/designs/tradedesk-foundation.md: tabel tahapan baris 6 ("EA & bot (ditunda) — dikerjakan setelah tahap 0–5 stabil"), CLAUDE.md baris 6 ("VPS + autostart (D2 Tahap 5), lalu EA & bot setelah tahap 0–5 stabil"), "Pengaman wajib" 3 (blokir akun real, foundation:76);
 - docs/designs/tahap-5-plan.md: D2 (VPS ditunda ke Tahap 6), hasil G1 dan T9a;
