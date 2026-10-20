@@ -110,7 +110,7 @@ Dikerjakan langsung oleh Opus (app menolak memulai sesi baru dari pesan sesi lai
 | 8 | Layout 375 px dengan data nyata | **LULUS (tab Alert)** | emulasi 375×812: kartu Alert dengan ringkasan "Garis horizontal · M15", "Ray · M15", "RSI(14) M1 × 49.82", "SMA(2) M1 · harga crossing", status Terpicu/Dibatalkan/Aktif, tombol ↻/✕ terjangkau. Bilah replay dan menu template di 375 px: BELUM DILIHAT |
 | 9 | Tanpa order | **LULUS** | posisi/order kedua akun `[]`; 0 `POST /api/commands` di log uji |
 
-Tindak lanjut: tugas perbaikan/penelusuran alert indikator (#4) setelah T5-8.
+Tindak lanjut #4: diselesaikan di T5-10 (2026-10-20). Jam broker ±4,7 dtk lebih cepat dari PC, dan jalur `set_history` yang memicu di tengah bar diperbaiki (4a523fa). Uji ulang LULUS: SMA M1 terpicu ±0,6 dtk setelah bar tutup menurut jam broker. Detail ada di docs/tasks/t5-10-alert-indikator-bar-tutup.md.
 
 ### Keputusan pengguna 2026-10-20: G2 dan T7 dilewati
 Kutipan pengguna: "untuk test akun demo di broker MT5 kedua selain exness sepertinya tidak usah di test, lanjut ke tahap selanjutnya saja".
