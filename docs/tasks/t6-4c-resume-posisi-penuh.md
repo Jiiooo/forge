@@ -16,5 +16,8 @@ Temuan T6-4 langkah 5c: setelah restart, `_resume_brake` (bots.py ±696) menjeda
 - [ ] Commit hanya file di lingkup, pesan diakhiri baris Co-Authored-By sesuai pengingat sistem
 
 ## Laporan (diisi pelaksana)
+- `_resume_brake`: cek `open_count >= max_positions` dihapus (komentar menjelaskan rem 7 tetap menolak intent).
+- Tes baru `test_restart_posisi_penuh_tetap_lanjut_dan_intent_ditolak` (max_positions=1, posisi terisi, restart → RUNNING + `resumed_after_restart`; intent berikutnya ditolak `positions`). Tidak ada tes lama yang mengharapkan PAUSED karena posisi penuh, jadi tidak ada yang diubah.
+- pytest penuh: 513 lulus + 1 tes baru (tes baru sempat gagal karena snapshot posisi kosong; diperbaiki dengan `env.position`), test_bots.py 55 lulus.
 
 ## Review (diisi perancang)

@@ -692,8 +692,7 @@ class BotRunner:
             return "Rugi harian tidak dapat dihitung"
         if self.daily_loss_hit(bot):
             return "Batas rugi harian sudah tercapai"
-        if self.open_count(bot) >= int(bot["limits"]["max_positions"]):
-            return "Posisi terbuka sudah mencapai batas"
+        # posisi penuh bukan alasan menjeda: rem 7 (max_positions) tetap menolak intent baru
         return None
 
     async def tick(self) -> None:

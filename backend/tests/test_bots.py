@@ -436,6 +436,19 @@ def test_restart_syarat_d_rem_gagal_paused(env):
     assert cur["state"] == PAUSED and "Saklar" in cur["state_reason"] and env.pushes
 
 
+def test_restart_posisi_penuh_tetap_lanjut_dan_intent_ditolak(env):
+    b = env.bot(limits={"max_positions": 1})
+    run(env.runner.handle_intent(b["id"], SMALL))
+    env.fill(env.submitted[0][1], 77)
+    env.position(77, env.submitted[0][1])
+    restart(env)
+    run(env.runner.tick())
+    assert env.store.get(b["id"])["state"] == RUNNING and "resumed_after_restart" in env.events(b["id"])
+    n = len(env.submitted)
+    run(env.runner.handle_intent(b["id"], SMALL))
+    assert len(env.submitted) == n and env.store.events(b["id"], 1)[0]["detail"]["code"] == "positions"
+
+
 def test_restart_syarat_d_rugi_harian_sudah_tercapai_paused(env):
     b = env.bot()
     run(env.runner.handle_intent(b["id"], SMALL))
