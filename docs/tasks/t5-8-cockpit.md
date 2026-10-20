@@ -1,6 +1,6 @@
 # Tugas: T5-8 Risk cockpit multi-akun (Tahap 5, gelombang 5C)
 
-Status: SIAP (jalankan **setelah** T5-9a selesai; keduanya memakai terminal demo yang sama)
+Status: SELESAI (menunggu review Opus)
 Perancang: Opus · Pelaksana: Sonnet · **Kode order: Opus wajib `/review` sebelum diterima**
 
 ## Tujuan
@@ -45,5 +45,28 @@ Satu ide trade dihitung berdampingan untuk semua akun (lot, margin, risiko $, fr
 - Posisi uji tidak bisa ditutup
 
 ## Laporan (diisi pelaksana)
+Commit kode: 15d546a. Dikerjakan Sonnet, 2026-10-20.
+
+**Dibangun**
+- `POST /api/cockpit/preview` (sesi + `require_csrf`, tidak mengubah data): per akun paralel (`asyncio.gather`, batas `COCKPIT_ACCOUNT_TIMEOUT_S`=8 dtk per akun, modul-level agar bisa di-patch tes). Blokir: akun non-demo/tidak siap (memakai `trade_block_reason` apa adanya), peta bukan `confirmed`, SL/TP sisi salah, balance tidak ada, lot di bawah minimum. Lot: `calc_risk(risk_pct)` di worker → dibatasi `volume_max` dan `max_lot` akun lalu dibulatkan ke bawah `volume_step` → `calc_risk(volume)` untuk risiko $ nyata + margin. `risk.usd` diubah ke % per balance akun itu.
+- `GET /api/cockpit/open-risk` (tambahan kecil di luar daftar langkah, baca saja): risiko $ posisi + pending order sampai SL per akun dan total, lewat `calc_risk(volume)` per item. Posisi tanpa SL: ditandai `no_sl`, tidak dijumlah. SL sudah di sisi untung/break-even: risiko 0.
+- `require_csrf` kini juga di `PUT /symbol-map`, `PUT /watchlist`, `PUT /settings/ui`, `POST /accounts/{id}/retry`; definisinya dipindah ke atas router (urutan definisi). `api.ts` mengirim `X-TradeDesk` untuk keempatnya. `app.state.sup` ditambahkan (untuk tes).
+- Frontend: tab "Cockpit" (`src/cockpit/CockpitPanel.tsx`, `OpenRiskBar`), layar konfirmasi satu baris per akun + tombol per baris + "Konfirmasi semua yang dicentang"; pengiriman berurutan lewat `sendCommand(..., attempts=1)` (tanpa retry otomatis), `client_id` per akun tetap sama bila baris ditekan ulang, semua tombol terkunci saat mengirim. `TradeTabs.tsx` hanya menambah tab; `App.tsx` tidak disentuh.
+- Tes lama yang mengubah data lewat 4 route di atas hanya ditambah header (`test_api.py`, `test_drawings.py`); `orders.py`, `validate`, `trade_block_reason`, `POST /api/commands`, worker tidak disentuh.
+
+**Hasil tes**: pytest 388 lulus (23 baru di `test_cockpit.py`), npm test 244 lulus (6 baru), `npm run build` sukses, tsc bersih.
+
+**Uji nyata (2 akun demo Exness, server uji port 8027, DB/password uji di scratchpad)**
+- `trade_mode` keduanya `demo` (cek sebelum kirim). Preview tanpa header → 403. Preview BUY market BTCUSD, SL/TP ±400, risiko $5: kedua akun lot 0.01 (minimum), risiko $4.00 dan $4.02 (0.8% vs 0.4% karena balance 499,47 vs 999,87), spread 95 vs 448 poin. `/api/commands` kosong sesudah preview.
+- Kirim via `/api/commands` (satu `client_id` per akun): exness-demo-1 `20eb9fbe` → FILLED, order 4900761781, deal 4318909365, posisi 4900761781; exness-demo-2 `1ae2f57a` → FILLED, order 5286109554, deal 4562143570, posisi 5286109554. Comment `td:<client_id>` benar. Open-risk sesudah: $4.01 + $3.99 = $8.00.
+- Tutup: `be2ada5b` (demo-1) dan `748c468c` (demo-2) FILLED; posisi dan order kedua akun kosong, open-risk $0.
+- Server uji dihentikan; server pengguna dijalankan lagi dengan `run-tailscale.ps1`: http://127.0.0.1:8000 200 dan https://pc.tailnet.ts.net/ 200.
+
+**Catatan/temuan**
+- **Margin BTCUSD = 0.0** dari `order_calc_margin` di kedua akun Exness (kemungkinan leverage tak terbatas untuk kripto); `free_margin_after` jadi sama dengan free margin sekarang. Bukan bug kode; perlu diketahui bila margin dipakai sebagai peringatan.
+- UI cockpit diuji lewat Vitest dan API nyata; tidak ada uji visual di browser pane (server pengguna dipakai kembali). Belum ada uji layout HP untuk tab ini.
+- Open-risk memakai `price_current` posisi dan menghitung ulang tiap permintaan (1 `calc_risk` per posisi/order); klien memuat ulang tiap 15 dtk dan 1,5 dtk setelah event posisi/order.
+- Risiko total menjumlahkan angka lintas mata uang apa adanya (kedua akun USD).
+
 
 ## Review (diisi perancang)
