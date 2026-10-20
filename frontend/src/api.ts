@@ -89,6 +89,21 @@ export interface Deal {
   volume: number; price: number; profit: number; swap: number; commission: number; time_ms: number; comment: string
 }
 export interface CalcResult { volume: number; risk_money: number; risk_pct: number; margin: number | null; currency: string; note: string }
+// ---- Tahap 5 (T5-8): cockpit multi-akun ----
+export interface CockpitIdea {
+  canonical: string; side: Side; entry_type: 'market' | 'limit'; entry?: number; sl: number; tp?: number
+  risk: { pct: number } | { usd: number }
+}
+export interface CockpitRow {
+  account_id: string; label: string; broker_symbol: string | null; entry: number | null; lot: number | null
+  risk_usd: number | null; risk_pct_real: number | null; margin: number | null; free_margin_after: number | null
+  spread_points: number | null; blocked: string | null
+}
+export interface OpenRiskItem { kind: 'position' | 'order'; ticket: number; symbol: string; risk_usd: number | null; no_sl: boolean }
+export interface OpenRisk {
+  accounts: { account_id: string; label: string; currency: string; risk_usd: number; no_sl_count: number; items: OpenRiskItem[]; ready: boolean }[]
+  total_usd: number
+}
 export type TradeEvent =
   | ({ type: 'account' } & AccountSnap)
   | { type: 'positions'; account_id: string; items: Position[] }
@@ -157,15 +172,17 @@ export const api = {
   logout: () => req<{ ok: boolean }>('POST', '/logout'),
   me: () => req<{ ok: boolean }>('GET', '/me'),
   accounts: () => req<Account[]>('GET', '/accounts'),
-  retry: (id: string) => req<{ ok: boolean }>('POST', `/accounts/${q(id)}/retry`),
+  retry: (id: string) => req<{ ok: boolean }>('POST', `/accounts/${q(id)}/retry`, {}, true),
   symbols: (id: string) => req<SymbolRow[]>('GET', `/symbols?account_id=${q(id)}`),
   symbolMap: (id: string) => req<{ rows: MapRow[]; ambiguous: string[] }>('GET', `/symbol-map?account_id=${q(id)}`),
   putSymbolMap: (id: string, rows: { broker_symbol: string; canonical: string }[]) =>
-    req<{ rows: MapRow[] }>('PUT', `/symbol-map/${q(id)}`, { rows }),
+    req<{ rows: MapRow[] }>('PUT', `/symbol-map/${q(id)}`, { rows }, true),
   watchlist: (id: string) => req<{ symbols: string[] }>('GET', `/watchlist/${q(id)}`),
-  putWatchlist: (id: string, symbols: string[]) => req<{ symbols: string[] }>('PUT', `/watchlist/${q(id)}`, { symbols }),
+  putWatchlist: (id: string, symbols: string[]) => req<{ symbols: string[] }>('PUT', `/watchlist/${q(id)}`, { symbols }, true),
   uiSettings: () => req<Record<string, unknown>>('GET', '/settings/ui'),
-  putUiSettings: (v: unknown) => req<unknown>('PUT', '/settings/ui', v),
+  putUiSettings: (v: unknown) => req<unknown>('PUT', '/settings/ui', v, true),
+  cockpitPreview: (idea: CockpitIdea) => req<{ idea: CockpitIdea; accounts: CockpitRow[] }>('POST', '/cockpit/preview', idea, true),
+  cockpitOpenRisk: () => req<OpenRisk>('GET', '/cockpit/open-risk'),
   candles: (id: string, symbol: string, tf: Tf, limit = 1000, to?: number) =>
     req<{ offset_known: boolean; bars: Bar[] }>('GET',
       `/candles?account_id=${q(id)}&symbol=${q(symbol)}&tf=${tf}&limit=${limit}` + (to !== undefined ? `&to=${to}` : '')),

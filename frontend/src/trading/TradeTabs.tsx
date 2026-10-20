@@ -3,14 +3,15 @@ import {
   api, newClientId, sendCommand, type Command, type CommandKind, type Deal, type PendingOrder, type Position,
   type SymbolSpec,
 } from '../api'
+import { CockpitPanel } from '../cockpit/CockpitPanel'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { TradingState } from './useTrading'
 import { checkSlTp, fmt, money, parseNum, roundLot } from './validate'
 
-export type TradeTab = 'positions' | 'orders' | 'history' | 'journal' | 'alerts' | 'drawings' | 'accounts'
+export type TradeTab = 'positions' | 'orders' | 'history' | 'journal' | 'alerts' | 'drawings' | 'cockpit' | 'accounts'
 
 const TABS: [TradeTab, string][] = [
-  ['positions', 'Posisi'], ['orders', 'Order'], ['history', 'Riwayat'], ['journal', 'Jurnal'], ['alerts', 'Alert'], ['drawings', 'Gambar'], ['accounts', 'Akun'],
+  ['positions', 'Posisi'], ['orders', 'Order'], ['history', 'Riwayat'], ['journal', 'Jurnal'], ['alerts', 'Alert'], ['drawings', 'Gambar'], ['cockpit', 'Cockpit'], ['accounts', 'Akun'],
 ]
 const KIND_TEXT: Record<CommandKind, string> = {
   open: 'Buka', close: 'Tutup', modify_sltp: 'Ubah SL/TP', modify_pending: 'Ubah order', cancel_pending: 'Batal order',
@@ -76,6 +77,7 @@ export function TradeTabs({ accountId, state, digits, display, canTrade, tab: fo
         {active === 'journal' && <><Journal commands={state.commands} display={display} />{replayJournal}</>}
         {active === 'alerts' && alertsPanel}
         {active === 'drawings' && drawingsPanel}
+        {active === 'cockpit' && <CockpitPanel accountId={accountId} />}
         {active === 'accounts' && accountsPanel}
       </div>
       {action && <ActionDialog accountId={accountId} action={action} digits={digits} display={display}

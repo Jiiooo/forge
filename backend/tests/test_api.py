@@ -12,6 +12,7 @@ from tradedesk.config import Settings
 from tradedesk.registry import Registry
 from tradedesk.worker import WorkerCore
 
+HX = {"X-TradeDesk": "1"}
 ORIGIN = "http://127.0.0.1:8000"
 PASSWORD = "rahasia-aman"
 
@@ -132,30 +133,30 @@ def test_candles_validation(env):
 def test_symbol_map_confirm_and_validation(env):
     client, _ = env
     login(client)
-    r = client.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "xauusd"}]})
+    r = client.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "xauusd"}]}, headers=HX)
     assert r.status_code == 200
     rows = {m["broker_symbol"]: m for m in r.json()["rows"]}
     assert rows["XAUUSD"]["status"] == "confirmed" and rows["XAUUSD"]["canonical"] == "XAUUSD"
-    assert client.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "NOPE", "canonical": "X"}]}).status_code == 422
-    assert client.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "bad name!"}]}).status_code == 422
+    assert client.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "NOPE", "canonical": "X"}]}, headers=HX).status_code == 422
+    assert client.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "bad name!"}]}, headers=HX).status_code == 422
 
 
 def test_watchlist_default_and_update(env):
     client, _ = env
     login(client)
     assert client.get("/api/watchlist/ex1").json() == {"symbols": ["XAUUSD", "EURUSD"]}  # bawaan yang ada di akun
-    r = client.put("/api/watchlist/ex1", json={"symbols": ["EURUSD", "XAUUSD", "EURUSD"]})
+    r = client.put("/api/watchlist/ex1", json={"symbols": ["EURUSD", "XAUUSD", "EURUSD"]}, headers=HX)
     assert r.json() == {"symbols": ["EURUSD", "XAUUSD"]}
-    assert client.put("/api/watchlist/ex1", json={"symbols": ["X"] * 51}).status_code == 422
+    assert client.put("/api/watchlist/ex1", json={"symbols": ["X"] * 51}, headers=HX).status_code == 422
 
 
 def test_ui_settings_roundtrip(env):
     client, _ = env
     login(client)
     assert client.get("/api/settings/ui").json() == {}
-    client.put("/api/settings/ui", json={"account": "ex1", "tf": "H1"})
+    client.put("/api/settings/ui", json={"account": "ex1", "tf": "H1"}, headers=HX)
     assert client.get("/api/settings/ui").json() == {"account": "ex1", "tf": "H1"}
-    assert client.put("/api/settings/ui", json={"x": "a" * 30_000}).status_code == 413
+    assert client.put("/api/settings/ui", json={"x": "a" * 30_000}, headers=HX).status_code == 413
 
 
 def test_ws_requires_session_and_origin(env):

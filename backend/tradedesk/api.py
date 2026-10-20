@@ -128,6 +128,9 @@ class Hub:
             c.on_event(evt)
 
 
+COCKPIT_ACCOUNT_TIMEOUT_S = 8.0   # T5-8: satu akun lambat tidak menahan akun lain di preview
+
+
 def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], Any] | None = None,
                now: Callable[[], float] = time.time,
                notify: Callable[[str, dict], Any] | None = None) -> FastAPI:
@@ -181,6 +184,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
                               notify=notify or pusher.notify)
         st["alerts"] = app.state.alerts = alerts
+        app.state.sup = sup
         sup.start()
         quote_task = asyncio.create_task(_quote_loop())
         backup_task = asyncio.create_task(_backup_loop())
@@ -294,6 +298,14 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                             secure=is_https(request))
         return {"ok": True}
 
+    def require_csrf(request: Request) -> None:
+        """Route yang mengubah data wajib header khusus (memaksa preflight; tambahan atas SameSite=Strict).
+        Yang membawa body juga wajib JSON; DELETE tanpa body cukup dengan header."""
+        ctype = request.headers.get("content-type", "")
+        needs_json = request.method in ("POST", "PUT", "PATCH")
+        if request.headers.get("x-tradedesk") != "1" or (needs_json and not ctype.startswith("application/json")):
+            raise HTTPException(403, "Permintaan trading wajib header X-TradeDesk dan JSON")
+
     # ---------- wajib sesi ----------
     api = APIRouter(prefix="/api", dependencies=[Depends(require_session)])
 
@@ -317,7 +329,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         return [{"id": s.id, "broker": s.broker, "login": s.login, "server": s.server,
                  "health": sup.accounts[s.id].health().to_json()} for s in st["specs"].values()]
 
-    @api.post("/accounts/{account_id}/retry")
+    @api.post("/accounts/{account_id}/retry", dependencies=[Depends(require_csrf)])
     def retry(account_id: str) -> dict:
         account(account_id)
         st["sup"].retry(account_id)
@@ -337,7 +349,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         _, ambiguous = await ensure_proposals(account_id)
         return {"rows": st["registry"].symbol_map(account_id), "ambiguous": ambiguous}
 
-    @api.put("/symbol-map/{account_id}")
+    @api.put("/symbol-map/{account_id}", dependencies=[Depends(require_csrf)])
     async def put_symbol_map(account_id: str, body: dict = Body(...)) -> dict:
         account(account_id)
         rows = body.get("rows")
@@ -375,7 +387,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         mapped = {m["canonical"]: m["broker_symbol"] for m in st["registry"].symbol_map(account_id)}
         return {"symbols": [mapped.get(s, s) for s in DEFAULT_WATCHLIST if mapped.get(s, s) in names]}
 
-    @api.put("/watchlist/{account_id}")
+    @api.put("/watchlist/{account_id}", dependencies=[Depends(require_csrf)])
     def put_watchlist(account_id: str, body: dict = Body(...)) -> dict:
         account(account_id)
         syms = body.get("symbols")
@@ -389,7 +401,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         value = st["registry"].get_setting("ui", {})
         return value if isinstance(value, dict) else {}
 
-    @api.put("/settings/ui")
+    @api.put("/settings/ui", dependencies=[Depends(require_csrf)])
     def put_ui(body: dict = Body(...)) -> dict:
         if len(json.dumps(body)) > MAX_UI_SETTINGS_BYTES:
             raise HTTPException(413, "Preferensi terlalu besar")
@@ -408,14 +420,6 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         return reply.data
 
     # ---------- trading (Tahap 2) ----------
-    def require_csrf(request: Request) -> None:
-        """Route yang mengubah data wajib header khusus (memaksa preflight; tambahan atas SameSite=Strict).
-        Yang membawa body juga wajib JSON; DELETE tanpa body cukup dengan header."""
-        ctype = request.headers.get("content-type", "")
-        needs_json = request.method in ("POST", "PUT", "PATCH")
-        if request.headers.get("x-tradedesk") != "1" or (needs_json and not ctype.startswith("application/json")):
-            raise HTTPException(403, "Permintaan trading wajib header X-TradeDesk dan JSON")
-
     def trade_mode_of(account_id: str) -> str | None:
         hb = st["sup"].accounts[account_id].last_heartbeat
         return hb.trade_mode if hb else None
@@ -492,6 +496,153 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if not reply.ok:
             raise HTTPException(503, reply.error)
         return reply.data
+
+    # ---------- cockpit multi-akun (T5-8): hanya menghitung, tidak mengirim apa pun ----------
+    def cockpit_label(spec: AccountSpec) -> str:
+        return f"{spec.id} · {spec.broker} {spec.login}"
+
+    def floor_step(v: float, step: float) -> float:
+        return round(int(v / step + 1e-9) * step, 8) if step > 0 else v
+
+    async def cockpit_row(spec: AccountSpec, idea: dict) -> dict:
+        row: dict = {"account_id": spec.id, "label": cockpit_label(spec), "broker_symbol": None, "entry": None,
+                     "lot": None, "risk_usd": None, "risk_pct_real": None, "margin": None,
+                     "free_margin_after": None, "spread_points": None, "blocked": None}
+        sup: Supervisor = st["sup"]
+        block = sup.trade_block_reason(spec.id)
+        if block:
+            mode = trade_mode_of(spec.id)
+            row["blocked"] = (f"akun {mode.upper()} diblokir" if mode and mode != "demo" and block.startswith("Order diblokir")
+                              else block[0].lower() + block[1:])
+            return row
+        mapped = next((m for m in st["registry"].symbol_map(spec.id)
+                       if m["canonical"] == idea["canonical"] and m["status"] == "confirmed"), None)
+        if mapped is None:
+            row["blocked"] = "peta simbol belum dikonfirmasi"
+            return row
+        sym = mapped["broker_symbol"]
+        row["broker_symbol"] = sym
+        info = await fresh_symbol_info(spec.id, sym)
+        side = idea["side"]
+        bid, ask = float(info.get("bid") or 0), float(info.get("ask") or 0)
+        point = float(info.get("point") or 0)
+        if point > 0 and ask > 0 and bid > 0:
+            row["spread_points"] = round((ask - bid) / point, 1)
+        entry = idea["entry"] if idea["entry_type"] == "limit" else (ask if side == "buy" else bid)
+        if not entry or entry <= 0:
+            row["blocked"] = "harga pasar belum tersedia"
+            return row
+        row["entry"] = entry
+        sl, tp = idea["sl"], idea["tp"]
+        if (side == "buy" and sl >= entry) or (side == "sell" and sl <= entry):
+            row["blocked"] = f"SL di sisi yang salah untuk {side.upper()} (entry {entry:g})"
+            return row
+        if tp is not None and ((side == "buy" and tp <= entry) or (side == "sell" and tp >= entry)):
+            row["blocked"] = f"TP di sisi yang salah untuk {side.upper()} (entry {entry:g})"
+            return row
+        snap = snapshots.get(("account", spec.id))
+        balance = float(snap.get("balance", 0)) if snap else 0.0
+        if balance <= 0:
+            row["blocked"] = "balance akun belum tersedia"
+            return row
+        risk = idea["risk"]
+        pct = float(risk["pct"]) if "pct" in risk else float(risk["usd"]) / balance * 100
+        if pct > 100:
+            row["blocked"] = "risiko lebih dari 100% balance"
+            return row
+        first = await sup.calc_risk(spec.id, symbol=sym, side=side, price=float(entry), sl=float(sl),
+                                    volume=None, risk_pct=pct)
+        if not first.ok:
+            row["blocked"] = first.error
+            return row
+        lot = float(first.data["volume"])
+        step, vmin, vmax = float(info["volume_step"]), float(info["volume_min"]), float(info["volume_max"])
+        lot = floor_step(min(lot, vmax, float(trade_settings(spec.id)["max_lot"])), step)
+        if lot < vmin - 1e-9:
+            row["blocked"] = "risiko terlalu kecil untuk lot minimum"
+            return row
+        final = await sup.calc_risk(spec.id, symbol=sym, side=side, price=float(entry), sl=float(sl),
+                                    volume=lot, risk_pct=None)
+        if not final.ok:
+            row["blocked"] = final.error
+            return row
+        row["lot"] = lot
+        row["risk_usd"] = final.data["risk_money"]
+        row["risk_pct_real"] = final.data["risk_pct"]
+        row["margin"] = final.data["margin"]
+        if final.data["margin"] is not None and snap:
+            row["free_margin_after"] = round(float(snap.get("margin_free", 0)) - float(final.data["margin"]), 2)
+        return row
+
+    @api.post("/cockpit/preview", dependencies=[Depends(require_csrf)])
+    async def cockpit_preview(body: dict = Body(...)) -> dict:
+        def num(v: Any) -> bool:
+            return isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+        canonical = str(body.get("canonical", "")).upper()
+        side, etype = body.get("side"), body.get("entry_type")
+        risk = body.get("risk")
+        if not CANONICAL_RE.match(canonical):
+            raise HTTPException(422, "Simbol kanonik tidak valid")
+        if side not in ("buy", "sell") or etype not in ("market", "limit"):
+            raise HTTPException(422, "Arah harus buy/sell dan jenis entry market/limit")
+        if not num(body.get("sl")) or (body.get("tp") is not None and not num(body.get("tp"))):
+            raise HTTPException(422, "SL wajib angka positif; TP kosong atau angka positif")
+        if etype == "limit" and not num(body.get("entry")):
+            raise HTTPException(422, "Entry wajib untuk order limit")
+        if not isinstance(risk, dict) or len(risk) != 1 or set(risk) - {"pct", "usd"} or not num(next(iter(risk.values()))):
+            raise HTTPException(422, "Risiko wajib salah satu: {pct} atau {usd}, angka positif")
+        if "pct" in risk and risk["pct"] > 100:
+            raise HTTPException(422, "% risiko maksimal 100")
+        idea = {"canonical": canonical, "side": side, "entry_type": etype,
+                "entry": float(body["entry"]) if etype == "limit" else None,
+                "sl": float(body["sl"]), "tp": float(body["tp"]) if body.get("tp") is not None else None,
+                "risk": {k: float(v) for k, v in risk.items()}}
+
+        async def one(spec: AccountSpec) -> dict:
+            try:
+                return await asyncio.wait_for(cockpit_row(spec, idea), COCKPIT_ACCOUNT_TIMEOUT_S)
+            except asyncio.TimeoutError:
+                return {"account_id": spec.id, "label": cockpit_label(spec), "blocked": "waktu habis menghitung akun ini"}
+            except HTTPException as e:
+                return {"account_id": spec.id, "label": cockpit_label(spec), "blocked": str(e.detail)}
+        rows = await asyncio.gather(*(one(s) for s in st["specs"].values()))
+        return {"idea": idea, "accounts": list(rows)}
+
+    @api.get("/cockpit/open-risk")
+    async def cockpit_open_risk() -> dict:
+        sup: Supervisor = st["sup"]
+
+        async def item(spec: AccountSpec, kind: str, it: dict) -> dict:
+            out = {"kind": kind, "ticket": it["ticket"], "symbol": it["symbol"], "risk_usd": None, "no_sl": False}
+            sl = float(it.get("sl") or 0)
+            price = float(it["price_current"] if kind == "position" else it["price_open"])
+            if sl <= 0:
+                out["no_sl"] = True
+                return out
+            if (it["side"] == "buy" and sl >= price) or (it["side"] == "sell" and sl <= price):
+                out["risk_usd"] = 0.0  # SL sudah di sisi untung / break-even: tidak ada risiko rugi
+                return out
+            try:
+                r = await asyncio.wait_for(sup.calc_risk(spec.id, symbol=it["symbol"], side=it["side"], price=price,
+                                                         sl=sl, volume=float(it["volume"]), risk_pct=None), 5.0)
+            except asyncio.TimeoutError:
+                return out
+            if r.ok:
+                out["risk_usd"] = r.data["risk_money"]
+            return out
+
+        async def acc_row(spec: AccountSpec) -> dict:
+            pos = snapshots.get(("positions", spec.id), {}).get("items", [])
+            orders = snapshots.get(("orders", spec.id), {}).get("items", [])
+            ready = sup.trade_block_reason(spec.id) is None
+            items = list(await asyncio.gather(*(
+                [item(spec, "position", p) for p in pos] + [item(spec, "order", o) for o in orders]))) if ready else []
+            snap = snapshots.get(("account", spec.id)) or {}
+            return {"account_id": spec.id, "label": cockpit_label(spec), "currency": snap.get("currency", ""),
+                    "risk_usd": round(sum(i["risk_usd"] or 0 for i in items), 2),
+                    "no_sl_count": sum(1 for i in items if i["no_sl"]), "items": items, "ready": ready}
+        rows = list(await asyncio.gather(*(acc_row(s) for s in st["specs"].values())))
+        return {"accounts": rows, "total_usd": round(sum(r["risk_usd"] for r in rows), 2)}
 
     @api.get("/trade-settings/{account_id}")
     def get_trade_settings(account_id: str) -> dict:

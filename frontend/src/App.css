@@ -353,3 +353,14 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
   .rb-slot.open { display: flex; }
   .rb-slot:empty { display: none; }
 }
+
+/* T5-8 cockpit */
+.cockpit { padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.cockpit-risk { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.cockpit-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cockpit-form input { width: 96px; }
+.cockpit-table tr.blocked td { color: var(--muted); opacity: .7; }
+.cockpit-table td.left { text-align: left; }
+.cockpit-actions { display: flex; justify-content: flex-end; }
+.cockpit-confirm { display: flex; flex-direction: column; gap: 10px; }
+.cockpit-crow { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--border); }

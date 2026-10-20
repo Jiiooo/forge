@@ -172,10 +172,10 @@ def test_offset_unknown_blocks_saving(api):
 def test_confirming_symbol_map_migrates_drawings(api):
     """R3-15: gambar di simbol tanpa peta pindah ke kunci kanonik saat peta dikonfirmasi, lalu ikut bila diubah."""
     put(api, symbol="XAUUSD")
-    api.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "GOLD"}]})
+    api.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "GOLD"}]}, headers=H)
     lst = api.get("/api/drawings", params={"account_id": "ex1", "symbol": "XAUUSD"}).json()
     assert lst["symbol_key"] == "GOLD" and len(lst["drawings"]) == 1
-    api.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "XAUUSD"}]})
+    api.put("/api/symbol-map/ex1", json={"rows": [{"broker_symbol": "XAUUSD", "canonical": "XAUUSD"}]}, headers=H)
     lst = api.get("/api/drawings", params={"account_id": "ex1", "symbol": "XAUUSD"}).json()
     assert lst["symbol_key"] == "XAUUSD" and len(lst["drawings"]) == 1
 
