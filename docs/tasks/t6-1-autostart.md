@@ -82,3 +82,6 @@ Pengguna melaporkan sudah memasang Autologon, menjalankan install-autostart.ps1,
 - Server yang jalan dibuat 16:45 (manual, kode sebelum ad085cc): `/api/health` lokal 404, tidak ada `logs/server-*.log`.
 - Yang lulus: `https://<magicdns>/` 200, dan `https://<magicdns>/api/health` 404 (tidak bocor lewat tailscale serve, walau server ini memakai kode lama, jadi belum membuktikan penolakan header).
 Kesimpulan: G2 belum dijalankan. Kemungkinan skrip dijalankan tanpa admin atau dengan -DryRun. Ulangi sesuai docs/autostart.md.
+
+### Pemeriksaan G2 kedua (Opus, 2026-10-20 17:41) — tetap BELUM
+Setelah pengguna melaporkan pemasangan ulang sebagai admin + restart: `LastBootUpTime` masih 08:39:43, proses server masih PID 26416/9500 (16:45), tidak ada task "TradeDesk*", `AutoAdminLogon` kosong, tidak ada `autostart-power-backup.json` dan tidak ada `logs/`. Tidak ada jejak skrip pernah berjalan di PC ini. Perlu keluaran layar PowerShell admin dari pengguna.
