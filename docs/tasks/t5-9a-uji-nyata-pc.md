@@ -28,7 +28,7 @@ Menguji dengan **terminal MT5 demo nyata** fitur Tahap 5 yang sudah dibangun (T5
 Bersihkan semua alert, gambar, template uji di DB uji (DB uji boleh dibiarkan di scratchpad).
 
 ## Lingkup
-- Boleh diubah: hanya bagian "Laporan" file ini dan bagian "Hasil uji nyata Tahap 5 (T9a)" yang ditambahkan ke akhir `docs/designs/tahap-5-plan.md` **sebelum** `## GSTACK REVIEW REPORT`? Tidak: tambahkan sebagai subbagian di bawah "Hasil gerbang G1" (bukan di akhir file, karena laporan review harus tetap bagian terakhir).
+- Boleh diubah: hanya bagian "Laporan" file ini, dan subbagian baru "Hasil uji nyata Tahap 5 (T9a)" di `docs/designs/tahap-5-plan.md` tepat di bawah "Hasil gerbang G1" (bukan di akhir file: `## GSTACK REVIEW REPORT` harus tetap bagian terakhir).
 - TIDAK boleh: mengubah kode (bila menemukan bug, catat dengan bukti dan berhenti di langkah itu; Opus yang menulis tugas perbaikan), DB/password pengguna, `tailscale serve`, mengirim order.
 
 ## Kriteria selesai
