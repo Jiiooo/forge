@@ -27,6 +27,15 @@ Dasar:
 | **G2 — Ekspor MT5 emas** | Skrip MQL5 baca-saja `TDExportIndicators.mq5` dijalankan di terminal demo, menulis OHLCV + semua buffer 38 indikator (parameter bawaan + 1 set non-bawaan) untuk EURUSDm/XAUUSDm × M15/H1 ke CSV. | Sonnet menulis skrip; pengguna compile/jalankan (atau MetaEditor CLI) | 7B dianggap lulus |
 | **G3 — Spike mesin Pine** | Jalankan ≥ 10 skrip Pine (sumber: skrip open-source TradingView umum + skrip pilihan pengguna) di mesin terpilih (D5), bandingkan dengan nilai di TradingView (tangkapan nilai data window di 3 bar). | Sonnet; pengguna memberi skrip + nilai pembanding | 7C implementasi penuh |
 
+### Hasil gerbang G1 (T7A-0, 2026-10-27, uji nyata, docs/tasks/t7a-0-spike-terminal.md)
+- Template `D:\MT5\_template` **279,7 MB** [measured], dibuat 7,9 dtk; salin per akun 0,5 dtk. Login lama hanya ada di `Config\common.ini` (`Login`/`Server`, UTF-16) dan `accounts.dat`; keduanya ditangani, cek "tanpa login lama" lulus.
+- (a) **Premis salah:** `initialize` pada terminal yang belum login **gagal** `(-10005, 'IPC timeout')` setelah 65–68 dtk; terminal tetap hidup. Setelah pengguna login, `initialize` langsung sukses dan `account_info()` terisi. 7A.3 butir 3–4 diubah (luncurkan terminal sendiri + initialize berulang). `mt5.shutdown()` tidak menutup terminal; perlu `CloseMainWindow()`.
+- (b) Save password **lulus**: terminal ditutup → `initialize` menyalakan lagi dalam 2,9 dtk dan login otomatis.
+- (c) Bersamaan **lulus**: `/api/health` `healthy:2` sebelum/saat/sesudah. Catatan: log terminal salinan mencatat `MCP bind error on 127.0.0.1:22346` (port fitur terminal bertabrakan dengan terminal pengguna); tidak terbukti berdampak.
+- (d) RAM terminal 137–150 MB [measured]; folder 308,6 MB setelah login + chart 2,5 menit; pertumbuhan 1 hari belum diukur.
+- Akun demo ketiga dibuat pengguna di terminal spike: login 10000003 @ Exness-MT5Trial7 (demo). Dipakai untuk uji T7A-4.
+- **Temuan untuk kode yang ada:** worker.py:128-131 `if not self.gw.initialize(...)` → `DEGRADED`; jadi terminal yang kehilangan login di dunia nyata menjadi DEGRADED + restart berulang (lalu FAILED), bukan `NEEDS_LOGIN` (worker.py:133-138 hanya tercapai dengan fake). Ditangani di T7A-2: `-10005` saat proses terminal hidup → `NEEDS_LOGIN` (tanpa restart cepat), dengan tes.
+
 ## Hasil tahap sebelumnya yang dipakai ulang
 - `Registry` tabel `accounts` (registry.py:47-50, `upsert`, `list`), `load_accounts_file` dengan larangan kunci password (registry.py:17-43).
 - Supervisor + `AccountSupervisor` (supervisor.py:44-150), cek identitas dan `trade_mode` di `WorkerCore.start` (worker.py:128-145), `trade_block_reason` (supervisor.py:278-292: non-demo selalu ditolak).
@@ -39,15 +48,15 @@ Dasar:
 
 ### 7A — Tambah/hapus akun
 
-**7A.1 Sumber kebenaran akun pindah ke DB (wajib, temuan A1).** Sekarang setiap start server `accounts.json` di-upsert lalu `specs = registry.list(only=<id di file>)` (api.py:178-183). Akibatnya akun dari UI **tidak pernah dijalankan**, dan akun yang dihapus dari UI **hidup lagi** saat restart. Perubahan: kolom baru `accounts.deleted_at`, `accounts.created_by` (`file`/`app`), `accounts.label`; `accounts.json` hanya di-impor sekali (setting `accounts_json_imported`), sesudah itu DB otoritatif; `registry.list()` mengabaikan baris terhapus. Launcher: query diubah ke `WHERE deleted_at IS NULL` (launch-desktop.ps1:47).
+**7A.1 Sumber kebenaran akun pindah ke DB (wajib, temuan A1).** Sekarang setiap start server `accounts.json` di-upsert lalu `specs = registry.list(only=<id di file>)` (api.py:178-183). Akibatnya akun dari UI **tidak pernah dijalankan**, dan akun yang dihapus dari UI **hidup lagi** saat restart. Perubahan: kolom baru `accounts.deleted_at`, `accounts.created_by` (`file`/`app`), `accounts.label`; `accounts.json` tetap dibaca tiap start tetapi hanya untuk akun `created_by=file` yang belum terhapus (id baru di-insert, akun file aktif di-update, baris terhapus dan akun `app` tidak pernah disentuh; aturan rinci di docs/tasks/t7a-1-registry-db-otoritatif.md, menggantikan rencana awal "impor sekali" supaya alur edit accounts.json lama tetap jalan); `registry.list()` mengabaikan baris terhapus. Launcher: query diubah ke `WHERE deleted_at IS NULL` (launch-desktop.ps1:47).
 
 **7A.2 Template terminal (D1).** Folder template `<TRADEDESK_TERMINALS_DIR>\_template` (bawaan `D:\MT5\_template`), dibuat sekali oleh skrip `backend/make-terminal-template.ps1` dari terminal yang ada **tanpa** `Config\accounts.dat` (kredensial tersimpan), `Bases\` (riwayat harga), `logs\`, `MQL5\Logs`, `Tester\`, `Profiles\Charts` milik akun lama. Ukuran terukur di PC ini: folder terminal 484–527 MB, di antaranya `Bases` 203 MB, `terminal64.exe` 117 MB, `MetaEditor64.exe` 111 MB; template perkiraan ±280 MB [estimated, diukur di G1]. Folder per akun tumbuh lagi ±200–500 MB setelah riwayat terunduh.
 
 **7A.3 Alur "Tambah akun"** (satu alur sekaligus, kunci di server):
 1. Pengguna mengisi nama akun (slug `[a-z0-9-]{3,32}`, jadi id akun dan nama folder).
 2. Server cek: nama belum dipakai, folder belum ada, ruang disk bebas ≥ 2 GB, template ada → salin template ke `<root>\<id>` (`shutil.copytree`, status di UI).
-3. Server menjalankan **probe** di proses terpisah (pola worker; paket MT5 tidak thread-safe): `initialize(path, portable=True)` → terminal muncul di **layar PC**. UI: "Login di terminal yang terbuka di PC: File → Login to Trade Account, centang Save password." Dari HP tampil pesan yang sama (login tidak bisa dari HP).
-4. Probe polling `account_info()` tiap 2 dtk sampai 15 menit. Setelah terisi: baca `login`, `server`, `company`, `name`, `trade_mode`.
+3. Server menjalankan **probe** di proses terpisah (pola worker; paket MT5 tidak thread-safe): probe menyalakan terminal sendiri (`subprocess` `terminal64.exe /portable`, karena `initialize` sebelum login gagal, lihat Hasil G1) → terminal muncul di **layar PC**. UI: "Login di terminal yang terbuka di PC: File → Login to Trade Account, centang Save password." Dari HP tampil pesan yang sama (login tidak bisa dari HP).
+4. Probe mencoba `initialize(path, portable=True, timeout=<pendek>)` berulang sampai berhasil atau 15 menit habis (G1: sebelum login selalu `-10005 IPC timeout`; sesudah login langsung sukses). Lama timeout per percobaan diukur di T7A-2 [estimated 5 dtk]. Setelah sukses: baca `login`, `server`, `company`, `name`, `trade_mode` dari `account_info()`. Proses terminal yang dinyalakan probe dicatat PID-nya supaya bisa ditutup saat batal (`mt5.shutdown()` tidak menutup terminal; G1).
 5. Server menolak bila login+server sudah terdaftar (1 akun = 1 terminal). Akun real **tidak** ditolak (D2); ditandai REAL dan trading-nya tetap tertutup sampai kunci 7A.7.
 6. UI menampilkan identitas untuk dikonfirmasi ("Akun 12345678 @ Exness-MT5Trial7, DEMO, Simpan?"; akun real tampil merah "REAL"). Simpan → baris `accounts` baru (`created_by=app`) → probe shutdown → `Supervisor.add_account(spec)` menyalakan worker normal, yang menjalankan cek identitas biasa (aturan proyek dipenuhi oleh worker normal, bukan oleh probe).
 7. Batal / waktu habis / ditolak → probe shutdown, terminal ditutup, folder yang baru disalin dihapus permanen (D3, pengaman path 7A.5.5).
@@ -476,9 +485,9 @@ Sequential implementation (aturan proyek: satu penulis kode; 7B dan 7C sama-sama
 ## Implementation Tasks
 Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC). Urutan mengikuti D6 (bawaan A).
 
-- [ ] **T7A-0 (P1, human: ~1 jam / CC: ~20 menit)** — G1 spike terminal: `make-terminal-template.ps1 -DryRun` lalu nyata, salin, pengguna login di folder baru, catat a–d + RAM
+- [x] **T7A-0 (P1, human: ~1 jam / CC: ~20 menit)** — G1 spike terminal: `make-terminal-template.ps1 -DryRun` lalu nyata, salin, pengguna login di folder baru, catat a–d + RAM
 - [ ] **T7A-1 (P1, CC: ~30 menit)** — registry DB otoritatif + migrasi + launcher `deleted_at` + tes (S1, S2, Q1, A7)
-- [ ] **T7A-2 (P1, CC: ~45 menit)** — terminals.py + probe.py + tes (A2, A4, Q2, Q3)
+- [ ] **T7A-2 (P1, CC: ~45 menit)** — terminals.py + probe.py (luncurkan terminal + initialize berulang, hasil G1) + worker `-10005` saat terminal hidup → NEEDS_LOGIN + tes (A2, A4, Q2, Q3, G1)
 - [ ] **T7A-3 (P1, CC: ~1 jam)** — Supervisor add/remove, route akun, dialog Tambah/Hapus, WS `accounts_changed`; `/review` Opus wajib (kode akun) (A3, A6, D2–D4)
 - [ ] **T7A-5 (P0, CC: ~1,5 jam)** — kunci tiga lapis trading real 7A.7, ubah rem bot 4.2, banner/konfirmasi UI, log audit, test_real_keys.py; `/review` + `/cso` Opus wajib (A8, A9, D8)
 - [ ] **T7A-4 (P1, human: ~30 menit)** — uji nyata: pengguna membuat akun demo ke-3 di broker, tambah dari UI, order demo kecil, hapus, cek terminal tertutup + launcher + akun terakhir ditolak

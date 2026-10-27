@@ -1,6 +1,6 @@
 # Tugas: T7A-0 — Spike salin terminal MT5 (gerbang G1 Tahap 7)
 
-Status: SIAP
+Status: SELESAI (review diterima)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -88,3 +88,7 @@ Status: SELESAI, semua kriteria tercapai. Semua angka [measured] 2026-10-27.
 **Lain-lain:** pytest `514 passed` (tidak ada kode aplikasi diubah). Terminal spike sudah ditutup; `D:\MT5\t7a0-spike` dan `D:\MT5\_template` tidak dihapus. Tidak ada fungsi order dipanggil, tidak ada password dicetak/disimpan.
 
 ## Review (diisi perancang)
+Diterima (Opus, 2026-10-27). Diperiksa: commit 8573c4d (`make-terminal-template.ps1`, `t7a0_spike.py`), laporan, kriteria selesai. Skrip spike tidak memanggil fungsi order; template mengecualikan `accounts.dat` dan mengosongkan `Login`/`Server` di `common.ini`, cek akhir ASCII + UTF-16.
+- Hasil G1 dipindah ke docs/designs/tahap-7-plan.md "Hasil gerbang G1"; 7A.3 butir 3–4 diubah karena `initialize` gagal sebelum login.
+- Catatan untuk T7A-2: daftar `ForbiddenLogins` di skrip template di-hardcode ke dua login pengguna; versi aplikasi (`terminals.py`) harus membaca login dari `common.ini` sumber, bukan daftar tetap. Skrip PowerShell tetap sebagai alat manual.
+- Temuan worker `-10005` → DEGRADED (bukan NEEDS_LOGIN) dibawa ke T7A-2.
