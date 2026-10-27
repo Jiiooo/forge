@@ -1,6 +1,6 @@
 # Rencana Tahap 7 — Kelola akun dari aplikasi, indikator MT5, indikator kustom Pine
 
-Status: keputusan D1–D8 dijawab pengguna (2026-10-27); menunggu persetujuan akhir rencana. Belum ada kode yang dibangun.
+Status: APPROVED oleh pengguna (2026-10-27); implementasi lewat docs/tasks/ mulai T7A-0 (docs/tasks/t7a-0-spike-terminal.md)
 Dasar:
 - permintaan pengguna 2026-10-27 (diteruskan sesi koordinator): (1) tambah/hapus akun dari aplikasi, terminal portable disalin otomatis, login tetap di terminal, minimal satu akun tersisa; (2) semua indikator bawaan MT5 dengan input seperti di MT5; (3) tombol "Tambah indikator kustom" dari source Pine Script TradingView;
 - CLAUDE.md "Aturan kerja": hanya akun demo untuk order, password broker tidak pernah disimpan, cek `account_info().login/server` setelah setiap initialize, mode akun dibaca dari `trade_mode`;
