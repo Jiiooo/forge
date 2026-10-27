@@ -137,6 +137,13 @@ class Env:
             rows = {a["id"]: a for a in self.client.get("/api/accounts").json()}
             return all(i in rows and rows[i]["health"]["state"] == "HEALTHY" for i in ids)
         self.wait(ok, "HEALTHY")
+        snaps = self.client.app.state.admin.snapshots
+
+        def snapped():     # worker nyata mengirim snapshot posisi/order dalam 500 ms; di tes kita memicu poll
+            for i in ids:
+                self.handles[i].core.poll()
+            return all(("positions", i) in snaps and ("orders", i) in snaps for i in ids)
+        self.wait(snapped, "snapshot posisi/order")
 
     def start_add(self, acc_id="baru", label=None):
         return self.client.post("/api/accounts/pending", json={"id": acc_id, "label": label}, headers=H)
@@ -365,11 +372,10 @@ def test_delete_success_cleans_data_and_keeps_history(env):
     c.put("/api/trade-settings/d2", json={"max_lot": 2}, headers=H)
     assert c.post("/api/commands", json={"client_id": "abcd1234", "account_id": "d2", "kind": "open", "request": BUY},
                   headers=H).status_code == 200
-    for _ in range(3):     # posisi dari order itu: tutup agar tidak menghalangi hapus
-        env.handles["d2"].core.poll()
-    pos = c.get("/api/positions", params={"account_id": "d2"}).json()
-    env.handles["d2"].fake.positions.clear()
-    env.wait(lambda: (env.handles["d2"].core.poll() or True) and not c.get("/api/positions", params={"account_id": "d2"}).json(), "posisi kosong")
+    pos_of = lambda: c.get("/api/positions", params={"account_id": "d2"}).json()  # noqa: E731
+    env.wait(lambda: (env.handles["d2"].core.poll() or True) and pos_of(), "posisi terbuka")
+    env.handles["d2"].fake.positions.clear()       # tutup agar tidak menghalangi hapus
+    env.wait(lambda: (env.handles["d2"].core.poll() or True) and not pos_of(), "posisi kosong")
     con = sqlite3.connect(env.settings.db_path)
     con.execute("INSERT INTO alerts (id, account_id, symbol, cond, price, ref_side, message, status, version, created_at, updated_at)"
                 " VALUES ('al-12345678','d2','XAUUSD','cross',1,1,'m','active',1,1,1)")
@@ -377,7 +383,6 @@ def test_delete_success_cleans_data_and_keeps_history(env):
                 " VALUES ('dr-12345678','d2','k','line','[]','{}','[]',1,1,1)")
     con.commit()
     con.close()
-    del pos
     r = env.delete("d2")
     assert r.status_code == 200
     body = r.json()
@@ -510,3 +515,43 @@ def test_other_workers_untouched_by_add_and_delete(env):
     env.healthy("baru")
     assert env.delete("baru").status_code == 200
     assert env.handles["d1"] is h1 and env.client.app.state.sup.accounts["d1"].total_restarts == 0
+
+
+# ---------- perbaikan review T7A-3 ----------
+def test_healthy_without_snapshots_needs_force(env):
+    snaps = env.client.app.state.admin.snapshots
+    snaps.pop(("positions", "d2"), None)
+    snaps.pop(("orders", "d2"), None)
+    r = env.delete("d2")
+    assert r.status_code == 409 and r.json()["detail"]["needs_force"] is True and env.folder("d2").is_dir()
+    assert env.delete("d2", force_unverified=True).status_code == 200
+    assert not env.folder("d2").exists()
+
+
+def test_healthy_with_empty_snapshots_passes(env):
+    snaps = env.client.app.state.admin.snapshots
+    snaps[("positions", "d2")] = {"items": []}
+    snaps[("orders", "d2")] = {"items": []}
+    assert env.delete("d2").status_code == 200
+
+
+def test_only_positions_snapshot_is_refused(env):
+    snaps = env.client.app.state.admin.snapshots
+    snaps[("positions", "d2")] = {"items": []}
+    snaps.pop(("orders", "d2"), None)
+    r = env.delete("d2")
+    assert r.status_code == 409 and r.json()["detail"]["needs_force"] is True
+
+
+def test_identified_times_out_and_cleans_up(env, monkeypatch):
+    monkeypatch.setattr(account_admin, "IDENTIFIED_TIMEOUT_S", 0.3)
+    env.client.app.state.admin.identified_timeout_s = 0.3
+    env.to_identified("lupa")
+    st = env.wait_state("TIMED_OUT")
+    assert "konfirmasi" in st["detail"] and not env.folder("lupa").exists()
+    assert env.client.post("/api/accounts/pending/confirm", json={}, headers=H).status_code == 409
+
+
+def test_accounts_list_has_terminal_dir(env):
+    rows = {a["id"]: a for a in env.client.get("/api/accounts").json()}
+    assert Path(rows["d1"]["terminal_dir"]) == env.folder("d1")

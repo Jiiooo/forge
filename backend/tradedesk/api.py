@@ -13,6 +13,7 @@ import logging
 import re
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
@@ -388,7 +389,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         deletable = st["registry"].active_count() >= 2
         return [{"id": s.id, "broker": s.broker, "login": s.login, "server": s.server,
                  "health": sup.accounts[s.id].health().to_json(), "trade_mode": sup.accounts[s.id].health().trade_mode,
-                 "deletable": deletable} for s in list(st["specs"].values()) if s.id in sup.accounts]
+                 "deletable": deletable, "terminal_dir": str(Path(s.terminal_path).parent)} for s in list(st["specs"].values()) if s.id in sup.accounts]
 
     def admin_call(exc: AdminError) -> HTTPException:
         detail: Any = {"message": exc.message, **exc.extra} if exc.extra else exc.message

@@ -110,4 +110,6 @@ Selesai (Sonnet, 2026-10-27). Semua kriteria tercapai; tidak ada kondisi "Berhen
 **Sisa/saran untuk review**: IDENTIFIED tidak punya batas waktu (menunggu Simpan/Batal tanpa batas, terminal tetap hidup); dialog belum diuji visual di 375 px (hanya CSS responsif sederhana, tidak ada pratinjau browser).
 
 
+**Perbaikan review Opus (commit terpisah):** (1) `_check_positions`: akun HEALTHY/DEGRADED yang snapshot `positions` atau `orders`-nya belum ada kini ditolak 409 `needs_force=True` ("Data posisi akun belum terbaca..."), lolos dengan `force_unverified`; snapshot ada tetapi kosong lolos (tes: tanpa snapshot, kosong, hanya positions). Fixture tes kini memicu poll worker sampai snapshot ada, seperti worker nyata (<500 ms). (2) IDENTIFIED punya batas `IDENTIFIED_TIMEOUT_S` = 30 menit (bisa disuntik lewat `identified_timeout_s`); lewat batas -> `TIMED_OUT` + pembersihan biasa, dikalahkan oleh `confirm()` yang sedang berjalan (kunci yang sama). (3) `GET /api/accounts` menambah `terminal_dir`; `DeleteAccountDialog` menampilkan "Folder yang dihapus: <path>" (tes Vitest). Hasil: pytest 620 lulus (satu tes lama `delete_success` yang flaky karena race snapshot diperbaiki urutannya), `npm test` 274, build lulus.
+
 ## Review (diisi perancang)

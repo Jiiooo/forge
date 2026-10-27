@@ -27,6 +27,7 @@ COPYING, ADDED, REJECTED_DUPLICATE = "COPYING", "ADDED", "REJECTED_DUPLICATE"
 ACTIVE_STATES = (COPYING, WAITING_LOGIN, IDENTIFIED)
 IDENTITY_KEYS = ("login", "server", "company", "name", "trade_mode", "currency")
 CANCEL_WAIT_S = 10.0
+IDENTIFIED_TIMEOUT_S = 30 * 60   # batas menunggu Simpan/Batal sejak IDENTIFIED
 POLL_S = 0.5
 NOT_CONNECTED = (State.NEEDS_LOGIN, State.IDENTITY_MISMATCH, State.FAILED, State.RESTARTING, State.STARTING)
 
@@ -109,13 +110,15 @@ class Flow:
 class AccountAdmin:
     def __init__(self, *, settings, st: dict, snapshots: dict, broadcast: Callable[[dict], Any],
                  probe_spawn: Callable[[str], ProbeHandle] | None = None, ops: Any = None,
-                 now: Callable[[], float] = time.time, poll_s: float | None = None, cancel_wait_s: float | None = None) -> None:
+                 now: Callable[[], float] = time.time, poll_s: float | None = None, cancel_wait_s: float | None = None,
+                 identified_timeout_s: float | None = None) -> None:
         self.settings, self.st, self.snapshots, self.broadcast = settings, st, snapshots, broadcast
         self.probe_spawn = probe_spawn or ProbeProcess
         self.ops = ops or TerminalOps
         self.now = now
         self.poll_s = POLL_S if poll_s is None else poll_s
         self.cancel_wait_s = CANCEL_WAIT_S if cancel_wait_s is None else cancel_wait_s
+        self.identified_timeout_s = IDENTIFIED_TIMEOUT_S if identified_timeout_s is None else identified_timeout_s
         self.flow: Flow | None = None
         self.lock = asyncio.Lock()
 
@@ -195,7 +198,13 @@ class AccountAdmin:
             elif ev.status == IDENTIFIED:
                 await self._on_identified(flow, ev)
                 if flow.state == IDENTIFIED:
-                    await flow.decided.wait()
+                    try:
+                        await asyncio.wait_for(flow.decided.wait(), self.identified_timeout_s)
+                    except asyncio.TimeoutError:
+                        async with self.lock:                # confirm() yang sedang jalan menang
+                            if flow.state == IDENTIFIED:
+                                await self._finish(flow, TIMED_OUT, "Waktu menunggu konfirmasi habis")
+                        return True
                     if flow.state == IDENTIFIED:             # dibatalkan (confirm mengubah state ke ADDED)
                         await self._finish(flow, CANCELLED, "Dibatalkan")
                 return True
@@ -304,7 +313,11 @@ class AccountAdmin:
         if acc.handle is not None and acc.state in (State.HEALTHY, State.DEGRADED):
             pos = self.snapshots.get(("positions", account_id))
             orders = self.snapshots.get(("orders", account_id))
-            if (pos and pos.get("items")) or (orders and orders.get("items")):
+            if pos is None or orders is None:     # snapshot hilang = belum bisa diperiksa
+                if not force_unverified:
+                    raise AdminError(409, "Data posisi akun belum terbaca; tunggu sebentar atau centang konfirmasi.",
+                                     needs_force=True)
+            elif pos.get("items") or orders.get("items"):
                 raise AdminError(409, "Masih ada posisi atau pending order terbuka di akun ini; tutup dulu.")
         elif not force_unverified:
             raise AdminError(409, "Posisi tidak bisa diperiksa karena akun tidak tersambung.", needs_force=True)

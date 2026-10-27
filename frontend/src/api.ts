@@ -19,6 +19,7 @@ export interface Account {
   id: string; broker: string; login: number; server: string; health: Health
   trade_mode?: string | null   // T7A-3: dari heartbeat worker; null bila belum diketahui
   deletable?: boolean          // false bila ini akun terakhir
+  terminal_dir?: string        // folder terminal yang dihapus permanen bersama akun
 }
 
 // ---- T7A-3: tambah / hapus akun ----

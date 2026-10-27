@@ -35,6 +35,7 @@ export function DeleteAccountDialog({ account, onClose, onDeleted }: { account: 
   return (
     <Modal title={`Hapus akun ${account.id}`} onClose={onClose}>
       <p className="warn">Folder terminal akan dihapus permanen. Posisi dan order harus sudah tertutup, bot harus berhenti.</p>
+      {account.terminal_dir && <p className="small">Folder yang dihapus: <code>{account.terminal_dir}</code></p>}
       <label className="field">Ketik <b>{account.id}</b> untuk konfirmasi
         <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Ketik nama akun" autoFocus />
       </label>

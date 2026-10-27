@@ -107,6 +107,11 @@ describe('AddAccountDialog', () => {
 })
 
 describe('DeleteAccountDialog', () => {
+  it('menampilkan path folder yang akan dihapus permanen', () => {
+    render(<DeleteAccountDialog account={{ ...acc('d2'), terminal_dir: 'D:\MT5\exness-demo-2' }} onClose={() => {}} onDeleted={() => {}} />)
+    expect(screen.getByText('D:\MT5\exness-demo-2')).toBeTruthy()
+  })
+
   it('tombol Hapus aktif hanya bila nama diketik persis', () => {
     render(<DeleteAccountDialog account={acc('d2')} onClose={() => {}} onDeleted={() => {}} />)
     const btn = screen.getByText('Hapus') as HTMLButtonElement
