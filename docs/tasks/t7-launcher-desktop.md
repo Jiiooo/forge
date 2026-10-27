@@ -59,3 +59,4 @@ Selesai langkah 1–6. Server (8000) dan 2 terminal pengguna tidak disentuh.
 - **Langkah uji untuk pengguna**: (1) tutup server yang jalan di tab terminal; (2) `powershell -ExecutionPolicy Bypass -File backend\install-desktop-shortcut.ps1`; (3) klik ikon TradeDesk → splash, jendela app terbuka, terminal MT5 menyala; (4) tutup jendela (×) → jendela "TradeDesk server" dan kedua terminal tertutup; (5) nyalakan server manual lalu klik ikon → server tetap hidup setelah jendela ditutup.
 
 ## Review (diisi perancang)
+- 2026-10-27 (Opus): 01c742b diterima. Diff sesuai lingkup (9 file). launch-desktop.ps1 hanya mematikan server + terminal terdaftar bila server itu ia nyalakan sendiri (blok finally, `$serverProc`); server yang sudah jalan tidak disentuh. Uji nyata penutupan terminal, mode Tailscale, dan launcher kedua menunggu pengguna.
