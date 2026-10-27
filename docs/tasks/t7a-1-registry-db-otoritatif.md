@@ -1,6 +1,6 @@
 # Tugas: T7A-1 — Akun dari DB (bukan hanya accounts.json) + soft delete
 
-Status: SELESAI (menunggu review Opus)
+Status: SELESAI (review diterima)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -80,3 +80,8 @@ Id akun yang pernah dihapus **tidak boleh dipakai lagi** (A7): baris terhapus te
 - Uji `launch-desktop.ps1 -DryRun -Port 8011` dengan DB uji di scratchpad: DB baru berisi 1 baris terhapus → hanya path aktif muncul; DB skema lama → tetap jalan. DB/accounts.json pengguna tidak disentuh.
 
 ## Review (diisi perancang)
+Diterima (Opus, 2026-10-27). Diperiksa: diff 908e619 (registry.py, api.py lifespan, launch-desktop.ps1), tes baru, `pytest -q` dijalankan ulang oleh Opus: 525 passed. Empat aturan impor, pemilihan akun yang dijalankan, cek bentrok path atas gabungan DB+file, dan larangan id dipakai ulang sesuai keputusan. Satu-satunya pemanggil `registry.list` (api.py:204 `offset_of`) aman.
+Catatan untuk tugas berikutnya (bukan penolakan):
+- Pencocokan `terminal_path` hanya `.lower()` (pola lama `load_accounts_file`), tanpa normalisasi `/` vs `\` atau `resolve()`. `terminals.py` di T7A-2 wajib memakai path ter-resolve saat membuat `spec.terminal_path`, dan pengaman hapus 7A.5.5 tetap memakai `resolve()`.
+- `insert_app_account` belum menolak login+server ganda; itu bagian alur tambah T7A-3 (7A.3.5).
+- Kode akun: `/review` Opus wajib dijalankan pada gabungan T7A-1..T7A-3 sebelum T7A-3 dianggap selesai.
