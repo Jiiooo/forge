@@ -178,9 +178,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     async def lifespan(app: FastAPI):
         registry = Registry(settings.db_path)
         file_specs = load_accounts_file(settings.accounts_file)
-        for spec in file_specs:
-            registry.upsert(spec)
-        specs = registry.list(only={s.id for s in file_specs})
+        specs = registry.sync_accounts_file(file_specs)
         metrics = MetricsLogger(settings.metrics_dir, {s.id: s.terminal_path for s in specs},
                           keep_months=settings.metrics_keep_months)
         store = CommandStore(settings.db_path)

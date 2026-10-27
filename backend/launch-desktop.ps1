@@ -44,7 +44,10 @@ db = Path(os.environ.get("TRADEDESK_DB") or b / "data" / "tradedesk.db")
 out = []
 try:
     c = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
-    out = [r[0] for r in c.execute("SELECT terminal_path FROM accounts")]
+    try:
+        out = [r[0] for r in c.execute("SELECT terminal_path FROM accounts WHERE deleted_at IS NULL")]
+    except sqlite3.OperationalError:  # DB lama tanpa kolom deleted_at
+        out = [r[0] for r in c.execute("SELECT terminal_path FROM accounts")]
 except Exception:
     pass
 if not out:

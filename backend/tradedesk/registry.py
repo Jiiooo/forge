@@ -6,6 +6,7 @@ Tidak pernah menyimpan password broker. Password aplikasi hanya sebagai hash arg
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import threading
 import time
@@ -13,6 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from .protocol import AccountSpec
+
+log = logging.getLogger(__name__)
 
 ALLOWED_KEYS = {"id", "broker", "login", "server", "terminal_path"}
 FORBIDDEN_KEYS = {"password", "pass", "pwd", "investor"}
@@ -73,7 +76,15 @@ class Registry:
             self.conn.execute("PRAGMA busy_timeout=5000")
             for stmt in SCHEMA:
                 self.conn.execute(stmt)
+            self._migrate_accounts()
             self.conn.commit()
+
+    def _migrate_accounts(self) -> None:
+        """Tambah kolom T7A-1 pada DB lama (idempoten). Dipanggil di bawah self.lock."""
+        have = {r[1] for r in self.conn.execute("PRAGMA table_info(accounts)")}
+        for col, ddl in (("created_by", "TEXT NOT NULL DEFAULT 'file'"), ("label", "TEXT"), ("deleted_at", "INTEGER")):
+            if col not in have:
+                self.conn.execute(f"ALTER TABLE accounts ADD COLUMN {col} {ddl}")
 
     def _write(self, sql: str, params: tuple = ()) -> None:
         with self.lock:
@@ -99,8 +110,69 @@ class Registry:
                     (offset_s, int(time.time()), account_id))
 
     def list(self, only: set[str] | None = None) -> list[AccountSpec]:
-        rows = self._read("SELECT id, broker, login, server, terminal_path, offset_s FROM accounts ORDER BY id")
+        """Akun aktif saja (deleted_at kosong)."""
+        rows = self._read("SELECT id, broker, login, server, terminal_path, offset_s FROM accounts "
+                          "WHERE deleted_at IS NULL ORDER BY id")
         return [AccountSpec(*r) for r in rows if only is None or r[0] in only]
+
+    def active_count(self) -> int:
+        return self._read("SELECT COUNT(*) FROM accounts WHERE deleted_at IS NULL")[0][0]
+
+    def sync_accounts_file(self, file_specs: list[AccountSpec]) -> list[AccountSpec]:
+        """Impor accounts.json menurut aturan T7A-1, lalu kembalikan akun yang harus dijalankan:
+        semua akun aktif dari aplikasi + akun aktif dari file yang id-nya masih ada di file."""
+        with self.lock:
+            for sp in file_specs:
+                row = self.conn.execute("SELECT created_by, deleted_at, broker, login, server, terminal_path "
+                                        "FROM accounts WHERE id=?", (sp.id,)).fetchone()
+                if row is None:
+                    self.conn.execute("INSERT INTO accounts (id, broker, login, server, terminal_path, created_by) "
+                                      "VALUES (?, ?, ?, ?, ?, 'file')",
+                                      (sp.id, sp.broker, sp.login, sp.server, sp.terminal_path))
+                elif row[1] is not None:
+                    log.warning("akun %s sudah dihapus dari aplikasi; baris di accounts.json diabaikan", sp.id)
+                elif row[0] == "app":
+                    if row[2:] != (sp.broker, sp.login, sp.server, sp.terminal_path):
+                        log.warning("akun %s dibuat dari aplikasi; isi accounts.json berbeda dan diabaikan", sp.id)
+                else:
+                    self.conn.execute("UPDATE accounts SET broker=?, login=?, server=?, terminal_path=? WHERE id=?",
+                                      (sp.broker, sp.login, sp.server, sp.terminal_path, sp.id))
+            self.conn.commit()
+            file_ids = {sp.id for sp in file_specs}
+            rows = self.conn.execute(
+                "SELECT id, broker, login, server, terminal_path, offset_s, created_by FROM accounts "
+                "WHERE deleted_at IS NULL ORDER BY id").fetchall()
+        run = [AccountSpec(*r[:6]) for r in rows if r[6] == "app" or r[0] in file_ids]
+        seen: dict[str, str] = {}
+        for a in run:
+            key = a.terminal_path.lower()
+            if key in seen:
+                raise ValueError(f"akun {seen[key]} dan {a.id} memakai terminal_path yang sama (1 terminal = 1 akun)")
+            seen[key] = a.id
+        return run
+
+    def insert_app_account(self, spec: AccountSpec, label: str | None) -> None:
+        """Simpan akun baru dari aplikasi. Id yang pernah dipakai (termasuk yang sudah dihapus) ditolak."""
+        with self.lock:
+            row = self.conn.execute("SELECT deleted_at FROM accounts WHERE id=?", (spec.id,)).fetchone()
+            if row is not None:
+                raise ValueError(f"id akun {spec.id} pernah dipakai" if row[0] is not None
+                                 else f"id akun {spec.id} sudah ada")
+            for (path,) in self.conn.execute("SELECT terminal_path FROM accounts WHERE deleted_at IS NULL"):
+                if path.lower() == spec.terminal_path.lower():
+                    raise ValueError("terminal_path sudah dipakai akun lain (1 terminal = 1 akun)")
+            self.conn.execute("INSERT INTO accounts (id, broker, login, server, terminal_path, created_by, label) "
+                              "VALUES (?, ?, ?, ?, ?, 'app', ?)",
+                              (spec.id, spec.broker, spec.login, spec.server, spec.terminal_path, label))
+            self.conn.commit()
+
+    def soft_delete(self, account_id: str) -> bool:
+        """Tandai akun terhapus (baris tetap ada supaya id tidak dipakai ulang). False bila tidak ada/sudah terhapus."""
+        with self.lock:
+            cur = self.conn.execute("UPDATE accounts SET deleted_at=? WHERE id=? AND deleted_at IS NULL",
+                                    (int(time.time()), account_id))
+            self.conn.commit()
+            return cur.rowcount > 0
 
     # ---------- settings (JSON) ----------
     def get_setting(self, key: str, default: Any = None) -> Any:

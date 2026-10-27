@@ -1,6 +1,6 @@
 # Tugas: T7A-1 — Akun dari DB (bukan hanya accounts.json) + soft delete
 
-Status: SIAP
+Status: SELESAI (menunggu review Opus)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -72,5 +72,11 @@ Id akun yang pernah dihapus **tidak boleh dipakai lagi** (A7): baris terhapus te
 - Rencana tidak cocok dengan kode yang ada
 
 ## Laporan (diisi pelaksana)
+- `registry.py`: kolom `created_by`/`label`/`deleted_at` + migrasi idempoten (`_migrate_accounts`); `list()` hanya akun aktif; `active_count()`; `sync_accounts_file(file_specs)` (empat aturan impor, mengembalikan akun yang dijalankan, cek bentrok `terminal_path` atas gabungan DB+file); `insert_app_account(spec, label)` (tolak id pernah dipakai/sudah ada/path bentrok dengan akun aktif); `soft_delete(id)` (False bila tidak ada/sudah terhapus). `upsert()` lama dibiarkan (dipakai tes lain).
+- `api.py` lifespan: `specs = registry.sync_accounts_file(file_specs)` (2 baris diganti).
+- `launch-desktop.ps1`: query `WHERE deleted_at IS NULL`, jatuh ke query lama bila kolom belum ada.
+- Pemanggil `registry.list`: hanya `api.py` offset_of(only={id}); akun terhapus kini memberi None, aman (akun itu memang tidak berjalan).
+- Tes baru `backend/tests/test_registry_migration.py` (11 kasus, termasuk tiruan accounts.json 2 akun dan regresi S1). `pytest -q`: 525 lulus, tes lama tidak diubah.
+- Uji `launch-desktop.ps1 -DryRun -Port 8011` dengan DB uji di scratchpad: DB baru berisi 1 baris terhapus → hanya path aktif muncul; DB skema lama → tetap jalan. DB/accounts.json pengguna tidak disentuh.
 
 ## Review (diisi perancang)
