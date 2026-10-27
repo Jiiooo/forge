@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import orders
+from . import orders, terminals
 from .mt5gw import ACCOUNT_TRADE_MODE, Gateway
 from .protocol import (
     AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo, GetTickProfile,
@@ -76,8 +76,10 @@ def aggregate_profile(prices: list[float], vols: list[float], bins: int) -> dict
 class WorkerCore:
     def __init__(self, spec: AccountSpec, gw: Gateway, emit: Callable[[object], None],
                  now: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep,
-                 store: orders.CommandStore | None = None, crash_after_sending: bool = False) -> None:
+                 store: orders.CommandStore | None = None, crash_after_sending: bool = False,
+                 find_procs: Callable[[str], list] = terminals.find_processes) -> None:
         self.spec = spec
+        self.find_procs = find_procs
         self.gw = gw
         self.emit = emit
         self.now = now
@@ -128,6 +130,10 @@ class WorkerCore:
     def start(self) -> State:
         if not self.gw.initialize(self.spec.terminal_path, portable=True, timeout=INIT_TIMEOUT_MS):
             code, msg = self.gw.last_error()
+            if code == -10005 and self.find_procs(self.spec.terminal_path):
+                # G1: terminal hidup tetapi belum/tidak login menjawab initialize dengan IPC timeout
+                return self._set(State.NEEDS_LOGIN, "Terminal MT5 menyala tetapi belum login atau tidak menjawab. "
+                                                    "Login di terminal, lalu tekan Coba lagi.")
             return self._set(State.DEGRADED, f"initialize gagal ({code}): {msg}")
         deadline = self.now() + LOGIN_WAIT_S
         ai = self.gw.account_info()

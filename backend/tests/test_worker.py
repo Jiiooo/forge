@@ -158,3 +158,33 @@ def test_bar_unsubscribe_without_tick_only_releases_symbol():
     core.handle(Subscribe("XAUUSD", "M1"))
     core.handle(Unsubscribe("XAUUSD", "M1"))
     assert "XAUUSD" not in core.tick_symbols
+
+
+def _initialize_failure(code, procs):
+    fake = FakeMT5()
+    fake.fail_initialize = True
+    fake.error = (code, "x")
+    clock = Clock()
+    fake.now_fn = clock
+    core = WorkerCore(SPEC, fake, [].append, now=clock, sleep=clock.sleep, find_procs=lambda p: procs)
+
+    def init(path, portable, timeout):
+        fake.error = (code, "x")
+        return False
+
+    fake.initialize = init
+    return core
+
+
+def test_ipc_timeout_with_live_terminal_needs_login():
+    core = _initialize_failure(-10005, [object()])
+    assert core.start() == State.NEEDS_LOGIN
+    assert "belum login" in core.detail
+
+
+def test_ipc_timeout_without_terminal_is_degraded():
+    assert _initialize_failure(-10005, []).start() == State.DEGRADED
+
+
+def test_other_error_code_with_live_terminal_is_degraded():
+    assert _initialize_failure(-10003, [object()]).start() == State.DEGRADED

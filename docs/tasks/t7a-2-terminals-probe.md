@@ -83,5 +83,19 @@ Fakta dari uji nyata G1 (wajib dipegang):
 - Rencana tidak cocok dengan kode yang ada
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI. Semua angka [measured] 2026-10-27.
+
+**Dibuat/diubah:** `terminals.py`, `probe.py` (baru); `config.py` (`terminals_dir`); `worker.py` (`start()` + parameter `find_procs`, impor `terminals`); `test_terminals.py` (35 tes), `test_probe.py` (12 tes), +3 tes di `test_worker.py`; `scripts/t7a2_check.py`. `fake_mt5.py` tidak diubah (tes probe memakai subclass di dalam tes). Tidak menyentuh api/supervisor/registry/frontend.
+
+**Tes:** `pytest -q` = **579 passed** (sebelumnya 525), tes lama tidak diubah. `delete_terminal_folder` terbukti menolak keenam kondisi (di luar root, `..`, root sendiri, `_template`/berawalan `.`, tanpa terminal64.exe, folder itu junction, path aktif di dalam termasuk beda huruf besar-kecil, terminal masih hidup); tes junction di dalam folder membuktikan target junction tetap utuh (mklink tersedia, tidak ada yang di-skip). `probe.py` tidak memuat `order_send`/`order_check`/`CommandStore` (tes membaca source).
+
+**Catatan desain:** `delete_terminal_folder` melepas symlink/junction di dalam folder lebih dulu (`os.rmdir`/`unlink` pada tautannya saja), baru `rmtree`. `ProbeCore` punya `attempt_log` (untuk uji nyata) dan `poll_cancel`; `run_probe` menerima string `"cancel"` di `cmd_q`. Event probe: `ProbeEvent(status, attempts, detail, identity, pid)`; event pertama di `run_probe` membawa PID Popen.
+
+**Uji nyata (`t7a2_check.py`):**
+- a. `template_problems(_template)` = []. `copy_template` ke `t7a2-check`: **0,63 dtk**.
+- b. Probe pada terminal belum login: percobaan 1 = **8,0 dtk** (termasuk start terminal), percobaan 2–8 = **5,5 dtk** masing-masing (timeout 5000 ms + ±0,5 dtk), semua kode **-10005**. Perilaku sesuai G1, tidak menggantung melewati timeout. Cancel efektif di 63,3 dtk (8 percobaan).
+- c. `close_terminal` (1 proses): **1,6 dtk**, tutup biasa (taskkill tanpa /F) cukup, tidak perlu kill (grace 5 dtk). `delete_terminal_folder` dengan `active_paths` = dua akun pengguna: folder hilang.
+- d. Probe pada `t7a0-spike`: terminal dinyalakan probe, **IDENTIFIED setelah 3,3 dtk** (percobaan 1, initialize 3,1 dtk): login 10000003, Exness-MT5Trial7, Exness Technologies Ltd, name `test_tradedesk3`, trade_mode `demo`, USD. Lalu `close_terminal` → True. Folder spike tidak dihapus.
+- e. `/api/health` sebelum dan sesudah: `{"ok":true,"healthy":2}`. Dua terminal pengguna tetap hidup; `D:\MT5` berisi `_template`, `exness-demo-1`, `exness-demo-2`, `t7a0-spike` (t7a2-check sudah hilang).
 
 ## Review (diisi perancang)
