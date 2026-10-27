@@ -487,7 +487,7 @@ Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC). Urutan mengikuti D6 (bawaan A
 
 - [x] **T7A-0 (P1, human: ~1 jam / CC: ~20 menit)** — G1 spike terminal: `make-terminal-template.ps1 -DryRun` lalu nyata, salin, pengguna login di folder baru, catat a–d + RAM
 - [x] **T7A-1 (P1, CC: ~30 menit)** — registry DB otoritatif + migrasi + launcher `deleted_at` + tes (S1, S2, Q1, A7)
-- [ ] **T7A-2 (P1, CC: ~45 menit)** — terminals.py + probe.py (luncurkan terminal + initialize berulang, hasil G1) + worker `-10005` saat terminal hidup → NEEDS_LOGIN + tes (A2, A4, Q2, Q3, G1)
+- [x] **T7A-2 (P1, CC: ~45 menit)** — terminals.py + probe.py (luncurkan terminal + initialize berulang, hasil G1) + worker `-10005` saat terminal hidup → NEEDS_LOGIN + tes (A2, A4, Q2, Q3, G1)
 - [ ] **T7A-3 (P1, CC: ~1 jam)** — Supervisor add/remove, route akun, dialog Tambah/Hapus, WS `accounts_changed`; `/review` Opus wajib (kode akun) (A3, A6, D2–D4)
 - [ ] **T7A-5 (P0, CC: ~1,5 jam)** — kunci tiga lapis trading real 7A.7, ubah rem bot 4.2, banner/konfirmasi UI, log audit, test_real_keys.py; `/review` + `/cso` Opus wajib (A8, A9, D8)
 - [ ] **T7A-4 (P1, human: ~30 menit)** — uji nyata: pengguna membuat akun demo ke-3 di broker, tambah dari UI, order demo kecil, hapus, cek terminal tertutup + launcher + akun terakhir ditolak

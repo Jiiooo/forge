@@ -1,6 +1,6 @@
 # Tugas: T7A-2 — terminals.py (salin/tutup/hapus aman) + probe login + worker NEEDS_LOGIN
 
-Status: SIAP
+Status: SELESAI (review diterima)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -99,3 +99,11 @@ Status: SELESAI. Semua angka [measured] 2026-10-27.
 - e. `/api/health` sebelum dan sesudah: `{"ok":true,"healthy":2}`. Dua terminal pengguna tetap hidup; `D:\MT5` berisi `_template`, `exness-demo-1`, `exness-demo-2`, `t7a0-spike` (t7a2-check sudah hilang).
 
 ## Review (diisi perancang)
+Diterima (Opus, 2026-10-27). Diperiksa: diff 4761b16 (`terminals.py`, `probe.py`, `worker.py`, `config.py`, tes), laporan uji nyata; `pytest -q` dijalankan ulang oleh Opus: 579 passed.
+- `delete_terminal_folder`: enam pengaman sesuai keputusan; cek 1 memakai path ter-resolve + `relative_to`, cek 4 menelusuri path mentah sampai root sehingga junction di rantai induk juga tertangkap; tautan di dalam folder dilepas sebelum `rmtree`. Diterima.
+- `probe.py`: gateway sempit, tanpa jalur order; terminal dibiarkan hidup setelah IDENTIFIED/gagal sesuai keputusan. Diterima.
+- Worker: `-10005` + proses hidup → `NEEDS_LOGIN`; supervisor tidak diubah.
+Catatan untuk T7A-3 (bukan penolakan):
+- Cek 6 hanya melihat proses `terminal64.exe` dengan path persis; `MetaEditor64.exe`/`metatester64.exe` dari folder yang sama tidak dicek. Bila rmtree gagal karena file terkunci, alur hapus harus melaporkan sisa folder (bukan diam) dan baris akun tetap terhapus.
+- `copy_template` belum punya kunci; alur tambah T7A-3 wajib satu alur sekaligus (kunci server) supaya dua permintaan dengan id sama tidak berebut `.partial`.
+- Probe: angka terukur (percobaan 5,5 dtk; IDENTIFIED 3,3 dtk) dipakai untuk teks UI "menunggu login".
