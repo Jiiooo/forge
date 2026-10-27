@@ -63,5 +63,28 @@ Acuan wajib dibaca: docs/designs/tahap-7-plan.md bagian "Gerbang" (G1), 7A.2, 7A
 - Uji butuh mematikan server/terminal pengguna, atau rencana tidak cocok dengan kenyataan
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI, semua kriteria tercapai. Semua angka [measured] 2026-10-27.
+
+**Langkah 1 (temuan sumber):** satu-satunya file di luar `Bases/logs/Tester` yang memuat login lama adalah `Config\common.ini` (kunci `Login`, `Server`; UTF-16). `Config\accounts.dat` (7,9 KB) tidak berisi teks login (terenkripsi) tetapi tetap dikecualikan. `terminal.ini`/`settings.ini` bersih. Rincian folder sumber: Bases 200,9 MB, MQL5 25 MB, Config 0,8 MB.
+
+**Template:** `make-terminal-template.ps1` mengecualikan `Bases`, `logs`, `Tester`, `MQL5\Logs`, `Profiles\Charts`, `Config\accounts.dat`; `common.ini` disalin lalu `Login=`/`Server=` dikosongkan (ditulis ulang UTF-16 LE BOM). Tolak Dest yang ada / sama / di dalam Source. Cek akhir (ASCII + UTF-16) lulus. DryRun dan run nyata sukses.
+- Ukuran `_template`: **279,7 MB** (dry-run memperkirakan 279,7 MB). Waktu buat 7,9 dtk.
+- Salin ke `t7a0-spike`: **0,5 dtk** (robocopy /E), 279,7 MB.
+
+**G1 a — initialize pada terminal salinan:**
+- **Sebelum login: GAGAL.** `initialize` 2x → `(-10005, 'IPC timeout')` setelah 65–68 dtk. Terminal tetap menyala (proses hidup, jendela "MetaTrader 5 EXNESS ... EURUSD,H1"), log terminal hanya mencatat `MCP bind error on 127.0.0.1:22346` (tabrakan port dengan terminal pengguna; tidak terbukti penyebab). Jadi pola "initialize lalu polling account_info None sampai login" **tidak berlaku**: initialize tidak mengembalikan True sebelum ada login. Konsekuensi untuk 7A.3: probe harus meluncurkan terminal (mis. `subprocess` `terminal64.exe /portable`) lalu mencoba `initialize` berulang (timeout pendek) sampai berhasil, bukan initialize sekali + polling `account_info`. Tidak teramati wizard/LiveUpdate di log; jendela tidak sempat dilihat (layar tertutup Chrome).
+- **Sesudah login pengguna:** `initialize=True` dalam 0,0 dtk (terminal sudah hidup), `account_info()` langsung terisi (0,0 dtk). Detik dari login sampai terbaca tidak terukur (pengguna login saat tidak ada polling, karena initialize belum bisa jalan). Akun yang dipakai: login 10000003, server Exness-MT5Trial7, Exness Technologies Ltd, nama "test_tradedesk3", trade_mode=0 (demo), USD.
+- `mt5.shutdown()` **tidak** menutup terminal: proses tetap hidup. Terminal baru tertutup saat `CloseMainWindow()`.
+
+**G1 b — Save password:** terminal ditutup, `initialize` ulang menyalakan terminal sendiri dalam 2,9 dtk dan `account_info` terisi (akun sama) **tanpa mengetik ulang**. Lulus.
+
+**G1 c — bersamaan:** `/api/health` = `{"ok":true,"healthy":2}` sebelum, saat terminal spike hidup (termasuk setelah 2,5 menit), dan sesudah ditutup. Server dan `exness-demo-1/2` tidak disentuh/di-restart; port MCP bind error di atas hanya pada terminal spike.
+
+**G1 d — ukuran & RAM:**
+- RAM terminal64 spike: **136,9–149,7 MB** (working set/RSS, 1 proses).
+- Disk `t7a0-spike` setelah login + chart terbuka ±2,5 menit: **308,6 MB** (+28,9 MB, semuanya `bases` yang dibuat ulang terminal). Tidak bertambah antara pengukuran awal dan +2,5 menit.
+- Pertumbuhan 1 hari (untuk Opus): `(Get-ChildItem D:\MT5\t7a0-spike -Recurse -File -Force | Measure Length -Sum).Sum/1MB` lalu bandingkan dengan 308,6 MB.
+
+**Lain-lain:** pytest `514 passed` (tidak ada kode aplikasi diubah). Terminal spike sudah ditutup; `D:\MT5\t7a0-spike` dan `D:\MT5\_template` tidak dihapus. Tidak ada fungsi order dipanggil, tidak ada password dicetak/disimpan.
 
 ## Review (diisi perancang)
