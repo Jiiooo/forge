@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Login } from './Login'
-import { api } from './api'
+import { api, SERVER_DOWN_MSG } from './api'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -31,5 +31,24 @@ describe('Login', () => {
   it('tombol nonaktif bila password kosong', () => {
     render(<Login onLoggedIn={() => {}} />)
     expect((screen.getByText('Masuk') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('fetch gagal jaringan → pesan "Server TradeDesk tidak berjalan"', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    try {
+      render(<Login onLoggedIn={() => {}} />)
+      fireEvent.change(screen.getByLabelText('Password aplikasi'), { target: { value: 'apa-saja' } })
+      fireEvent.click(screen.getByText('Masuk'))
+      const alert = await screen.findByRole('alert')
+      expect(alert.textContent).toBe(SERVER_DOWN_MSG)
+      expect(alert.textContent).toContain('Server TradeDesk tidak berjalan')
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('5xx memakai awalan "Server error" dan detail server', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: 'db terkunci' }), { status: 500 })))
+    try {
+      await expect(api.login('x')).rejects.toThrow('Server error (500): db terkunci')
+    } finally { vi.unstubAllGlobals() }
   })
 })

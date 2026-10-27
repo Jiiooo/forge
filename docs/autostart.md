@@ -56,3 +56,16 @@ Jangan pakai **End/Run** di Task Scheduler: End hanya menghentikan peluncur, pro
 powershell -ExecutionPolicy Bypass -File backend\restart-server.ps1 [-Port 8000] [-DryRun] [-NoTask]
 ```
 Skrip mencari proses yang LISTEN di port dan bercommand line `-m tradedesk.api` (pola sama dengan watchdog), mematikan pohonnya (`taskkill /T /F`, worker MT5 ikut mati), lalu `Start-ScheduledTask TradeDesk` dan menunggu `/api/health` sampai 90 dtk. Bila task tidak ada atau `-NoTask`, skrip mencetak cara menjalankan manual. `-DryRun` hanya mencetak target. Posisi terbuka tidak tersentuh, tetapi bot RUNNING menjadi PAUSED setelah restart (tekan Mulai).
+
+## 7. Launcher desktop (T7)
+Satu ikon "TradeDesk" (Desktop + Start Menu) untuk pemakaian harian di PC tanpa autostart:
+```
+powershell -ExecutionPolicy Bypass -File backend\install-desktop-shortcut.ps1
+```
+Shortcut menjalankan `backend\launch-desktop.ps1` (tersembunyi). Alurnya:
+- **Server sudah jalan** (mis. dari autostart): hanya membuka jendela aplikasi; menutupnya **tidak** mematikan apa pun.
+- **Server mati**: menyalakan server di jendela PowerShell minimized "TradeDesk server" (mode Tailscale bila tersambung, kalau tidak mode PC), menunggu `/api/health` maks 60 dtk (gagal → kotak pesan berisi 20 baris log), lalu membuka jendela Edge/Chrome `--app` dengan profil `backend\data\desktop-profile`.
+- **Menutup jendela (×)**: mematikan pohon proses server yang ia nyalakan (worker ikut mati), lalu menutup `terminal64.exe` yang path-nya terdaftar di registry akun. Terminal MT5 lain tidak disentuh. Catatan: `tailscale serve --bg` yang dipasang `run-tailscale.ps1` tetap aktif.
+- Launcher kedua saat yang pertama hidup hanya membuka/fokus jendela aplikasi.
+- Opsi: `-DryRun` (cetak keputusan tanpa menjalankan), `-Port` (selain 8000 selalu mode PC; untuk uji bersama `TRADEDESK_DB`/`TRADEDESK_ACCOUNTS` uji), `-KeepTerminals`.
+- Jangan dipakai bersamaan dengan server autostart bila ingin menutup server lewat jendela: dalam kasus itu server dianggap "sudah jalan" dan dibiarkan.

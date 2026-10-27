@@ -7,9 +7,21 @@
 param([switch]$DryRun, [switch]$AllowHttp)
 $ErrorActionPreference = 'Stop'
 $ts = 'C:\Program Files\Tailscale\tailscale.exe'
-$ip = (& $ts ip -4 | Select-Object -First 1).Trim()
-if (-not $ip) { throw 'Tailscale belum login atau tidak berjalan.' }
-$dns = ((& $ts status --json | ConvertFrom-Json).Self.DNSName).TrimEnd('.')
+function Fail-Tailscale([string]$state) {
+    throw "Tailscale belum tersambung (status: $state). Sambungkan Tailscale dari ikon tray, atau jalankan server mode PC: .venv\Scripts\python -m tradedesk.api"
+}
+$ip = $null; $status = $null
+if (-not (Test-Path $ts)) { Fail-Tailscale 'tidak terpasang' }
+# Perintah native yang gagal menulis ke stderr; di PS 5.1 itu melempar bila ErrorActionPreference=Stop.
+$ErrorActionPreference = 'Continue'
+$ip = ("$(& $ts ip -4 2>$null | Select-Object -First 1)").Trim()
+try { $status = ((& $ts status --json 2>$null) -join "`n") | ConvertFrom-Json } catch { $status = $null }
+$ErrorActionPreference = 'Stop'
+if (-not $ip -or -not $status -or -not $status.Self -or -not $status.Self.DNSName) {
+    $st = if ($status -and $status.BackendState) { $status.BackendState } else { 'tidak diketahui' }
+    Fail-Tailscale $st
+}
+$dns = ([string]$status.Self.DNSName).TrimEnd('.')
 $short = $dns.Split('.')[0]
 
 if ($AllowHttp) {

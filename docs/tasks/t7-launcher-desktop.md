@@ -1,6 +1,6 @@
 # Tugas: Launcher desktop TradeDesk + pesan error yang jelas
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -36,12 +36,12 @@ Latar: PWA yang terpasang tidak bisa menjalankan proses lokal. Karena itu dibuat
 6. Perbarui shortcut script, docs, dan CLAUDE.md. `npm test`, `npm run build`, dan pytest harus lulus. Commit.
 
 ## Kriteria selesai
-- [ ] `npm test` lulus (ada tes pesan "Server TradeDesk tidak berjalan"), `npm run build` OK
-- [ ] `backend/.venv/Scripts/python -m pytest -q` lulus
-- [ ] `run-tailscale.ps1 -DryRun` saat Tailscale mati mencetak pesan jelas dan keluar kode ≠ 0, tanpa "null-valued expression"
-- [ ] `launch-desktop.ps1 -DryRun` mencetak rencana yang benar untuk kasus "server sudah jalan" dan "server mati"
-- [ ] Launcher hanya mematikan proses yang ia nyalakan, plus `terminal64.exe` yang path-nya terdaftar di registry
-- [ ] Docs + CLAUDE.md diperbarui; commit dengan pesan jelas
+- [x] `npm test` lulus (ada tes pesan "Server TradeDesk tidak berjalan"), `npm run build` OK
+- [x] `backend/.venv/Scripts/python -m pytest -q` lulus
+- [x] `run-tailscale.ps1 -DryRun` saat Tailscale mati mencetak pesan jelas dan keluar kode ≠ 0, tanpa "null-valued expression"
+- [x] `launch-desktop.ps1 -DryRun` mencetak rencana yang benar untuk kasus "server sudah jalan" dan "server mati"
+- [x] Launcher hanya mematikan proses yang ia nyalakan, plus `terminal64.exe` yang path-nya terdaftar di registry
+- [x] Docs + CLAUDE.md diperbarui; commit dengan pesan jelas
 
 ## Berhenti dan lapor bila
 - Uji perlu mematikan server/terminal pengguna yang sedang jalan
@@ -49,5 +49,13 @@ Latar: PWA yang terpasang tidak bisa menjalankan proses lokal. Karena itu dibuat
 - Rencana tidak cocok dengan kode yang ada
 
 ## Laporan (diisi pelaksana)
+Selesai langkah 1–6. Server (8000) dan 2 terminal pengguna tidak disentuh.
+- **Frontend**: `api.ts` kini punya `netFetch` (TypeError → `SERVER_DOWN_MSG` "Server TradeDesk tidak berjalan…") dipakai `req` dan `api.login`. Login: 401 → "Password salah", 5xx → "Server error (500): <detail>". 2 tes baru di `Login.test.tsx`. `npm test` 262 lulus, `npm run build` OK. (Pesan ApiError umum di `req` tidak diubah; hanya jaringan.)
+- **run-tailscale.ps1**: `-DryRun` saat Tailscale mati (NoState) mencetak "Tailscale belum tersambung (status: NoState). …", exit 1, tanpa "null-valued expression". Catatan: di PS 5.1 stderr native + `ErrorActionPreference=Stop` melempar, jadi bagian cek memakai `Continue` sementara.
+- **launch-desktop.ps1**: `-DryRun` diuji: port 8000 (server pengguna jalan) → "SUDAH JALAN, tidak mematikan apa pun"; port 8011 → mode PC + daftar terminal terdaftar yang akan ditutup (PID 7780, 18308). Path terminal dicocokkan dengan `ExecutablePath` (pola metrics.py) dan terbaca dari tabel accounts di DB (cadangan accounts.json).
+- **Uji nyata** di port 8011 dengan `TRADEDESK_DB` uji, `TRADEDESK_ACCOUNTS` = `[]`, `-KeepTerminals`: server naik, health OK, jendela Edge `--app` terbuka; setelah jendela ditutup server 8011 mati, server 8000 tetap `healthy:2`, 2 terminal tetap jalan.
+- **Belum teruji** (butuh server/terminal pengguna dimatikan): kasus mode Tailscale, penutupan terminal64 nyata, pesan MessageBox gagal-start, launcher kedua. Peringatan: `-DryRun -Port 8011` tanpa DB uji tetap mendaftar terminal pengguna sebagai target; jangan jalankan nyata tanpa `-KeepTerminals`.
+- **Shortcut**: `install-desktop-shortcut.ps1` ditulis ulang (Desktop + Start Menu, ikon `backend/tradedesk.ico`, dibuat). Hanya `-DryRun` yang dijalankan, jadi shortcut lama di Desktop belum diganti.
+- **Langkah uji untuk pengguna**: (1) tutup server yang jalan di tab terminal; (2) `powershell -ExecutionPolicy Bypass -File backend\install-desktop-shortcut.ps1`; (3) klik ikon TradeDesk → splash, jendela app terbuka, terminal MT5 menyala; (4) tutup jendela (×) → jendela "TradeDesk server" dan kedua terminal tertutup; (5) nyalakan server manual lalu klik ikon → server tetap hidup setelah jendela ditutup.
 
 ## Review (diisi perancang)

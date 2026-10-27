@@ -148,11 +148,24 @@ let onUnauthorized: () => void = () => {}
 /** Dipanggil saat sesi habis (401 atau WS ditutup 1008): App kembali ke halaman login. */
 export function setUnauthorizedHandler(f: () => void) { onUnauthorized = f }
 
+export const SERVER_DOWN_MSG =
+  'Server TradeDesk tidak berjalan atau tidak bisa dihubungi. Buka TradeDesk lewat shortcut desktop, atau jalankan server (lihat docs/autostart.md).'
+
+/** fetch yang mengubah kegagalan jaringan (TypeError "Failed to fetch") menjadi pesan yang bisa ditindaklanjuti. */
+async function netFetch(input: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init)
+  } catch (e) {
+    if (e instanceof TypeError) throw new Error(SERVER_DOWN_MSG)
+    throw e
+  }
+}
+
 async function req<T>(method: string, path: string, body?: unknown, trade = false, keepalive = false): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (trade) headers['X-TradeDesk'] = '1'
-  const r = await fetch('/api' + path, {
+  const r = await netFetch('/api' + path, {
     method,
     credentials: 'same-origin',
     headers,
@@ -175,14 +188,15 @@ const q = encodeURIComponent
 
 export const api = {
   async login(password: string): Promise<void> {
-    const r = await fetch('/api/login', {
+    const r = await netFetch('/api/login', {
       method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password }),
     })
     if (!r.ok) {
-      let msg = r.status === 401 ? 'Password salah' : `${r.status}`
-      try { const d = (await r.json()).detail; if (d && r.status !== 401) msg = d } catch { /* abaikan */ }
-      throw new Error(msg)
+      if (r.status === 401) throw new Error('Password salah')
+      let detail = ''
+      try { const d = (await r.json()).detail; if (typeof d === 'string') detail = d } catch { /* abaikan */ }
+      throw new Error(r.status >= 500 ? `Server error (${r.status}): ${detail || 'tanpa keterangan'}` : (detail || `Gagal masuk (${r.status})`))
     }
   },
   logout: () => req<{ ok: boolean }>('POST', '/logout'),
