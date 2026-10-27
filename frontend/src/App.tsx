@@ -6,6 +6,8 @@ import { IndicatorDialog } from './components/IndicatorDialog'
 import { LiveChart } from './components/LiveChart'
 import { MobileNav, type MobileView } from './components/MobileNav'
 import { StatusPanel } from './components/StatusPanel'
+import { AddAccountDialog } from './accounts/AddAccountDialog'
+import { DeleteAccountDialog } from './accounts/DeleteAccountDialog'
 import { SymbolMap } from './components/SymbolMap'
 import { SymbolSearch } from './components/SymbolSearch'
 import { Topbar } from './components/Topbar'
@@ -70,15 +72,18 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [lockAll, setLockAll] = useState(false)
   const [hidden, setHidden] = useState<Hidden>({ drawings: false, indicators: false, positions: false })
   const [drawer, setDrawer] = useState(false)   // HP: laci alat gambar
+  const [accountDlg, setAccountDlg] = useState<'add' | Account | null>(null)
 
   useEffect(() => {
     live.start()
     const off = live.onHealth((h) => setHealth((prev) => ({ ...prev, [h.account_id]: h })))
-    api.accounts().then((list) => {
+    const load = () => api.accounts().then((list) => {
       setAccounts(list)
       setHealth(Object.fromEntries(list.map((a) => [a.id, a.health])))
     }, (e: Error) => setError(e.message))
-    return () => { off(); live.stop() }
+    load()
+    const offAcc = live.onAccountsChanged(load)   // T7A-3: akun ditambah/dihapus dari tab/perangkat mana pun
+    return () => { off(); offAcc(); live.stop() }
   }, [])
 
   const accountId = accounts?.some((a) => a.id === prefs?.account) ? prefs!.account! : accounts?.[0]?.id ?? ''
@@ -153,7 +158,10 @@ function Main({ onLogout }: { onLogout: () => void }) {
   }
   const statusPanel = (
     <>
-      <StatusPanel accounts={accounts} health={health} onRetry={(id) => api.retry(id).catch(() => {})} />
+      <StatusPanel accounts={accounts} health={health} onRetry={(id) => api.retry(id).catch(() => {})}
+                   onAdd={() => setAccountDlg('add')} onDelete={(a) => setAccountDlg(a)} />
+      {accountDlg === 'add' && <AddAccountDialog onClose={() => setAccountDlg(null)} onAdded={() => {}} />}
+      {accountDlg && accountDlg !== 'add' && <DeleteAccountDialog account={accountDlg} onClose={() => setAccountDlg(null)} onDeleted={() => {}} />}
       {accountId && <TradeSettingsForm accountId={accountId} />}
     </>
   )

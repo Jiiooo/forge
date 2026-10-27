@@ -389,3 +389,10 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 .bot-events { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .bot-new { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
 @media (max-width: 767px) { .killsw-st { display: none; } .killsw-btn { padding: 0 8px; font-size: 12px; } }
+
+/* T7A-3: dialog tambah/hapus akun */
+.field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 13px; }
+.field input { padding: 7px 8px; }
+.check { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: 13px; }
+.row-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 8px 10px; }
+.modal-body .row-actions { padding: 12px 0 0; }

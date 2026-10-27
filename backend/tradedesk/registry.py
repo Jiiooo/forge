@@ -242,6 +242,22 @@ class Registry:
                                   [(account_id, s, i) for i, s in enumerate(dict.fromkeys(symbols))])
             self.conn.commit()
 
+    def delete_account_data(self, account_id: str) -> None:
+        """T7A-3: hapus watchlist, peta simbol, dan setelan trade milik satu akun (baris `accounts` tidak disentuh)."""
+        with self.lock:
+            self.conn.execute("DELETE FROM watchlists WHERE account_id=?", (account_id,))
+            self.conn.execute("DELETE FROM symbol_map WHERE account_id=?", (account_id,))
+            self.conn.execute("DELETE FROM settings WHERE key=?", (f"trade:{account_id}",))
+            self.conn.commit()
+
+    def created_by(self, account_id: str) -> str | None:
+        rows = self._read("SELECT created_by FROM accounts WHERE id=?", (account_id,))
+        return rows[0][0] if rows else None
+
+    def exists(self, account_id: str) -> bool:
+        """Id pernah dipakai (aktif maupun terhapus)."""
+        return bool(self._read("SELECT 1 FROM accounts WHERE id=?", (account_id,)))
+
     def close(self) -> None:
         with self.lock:
             self.conn.close()

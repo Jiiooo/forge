@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, HIST_LIMIT, ID_RE as ALERT_ID_RE,
                      KINDS as ALERT_KINDS, drawing_ref, ref_side_for, validate_cond, validate_message, validate_price,
                      validate_ref_indicator)
+from .account_admin import AccountAdmin, AdminError
 from .bots import BotError, BotRunner, BotStore
 from .backup import BackupState, due as backup_due, run_once as backup_once, INTERVAL_S as BACKUP_INTERVAL_S
 from .auth import COOKIE, SESSION_S, Auth, LoginError
@@ -90,6 +91,8 @@ class Client:
         elif t == "tick" and (evt["account_id"], evt["symbol"]) in self.quote_subs:
             # hanya tick terakhir per simbol yang disimpan; dikirim oleh flush_quotes
             self.pending_quotes[(evt["account_id"], evt["symbol"])] = evt
+        elif t == "accounts_changed":
+            self.push(evt)
         elif t in TRADE_EVENTS:
             if t == "command":
                 key = evt["command"]["client_id"]
@@ -144,7 +147,8 @@ class CommandRejected(Exception):
 
 def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], Any] | None = None,
                now: Callable[[], float] = time.time,
-               notify: Callable[[str, dict], Any] | None = None) -> FastAPI:
+               notify: Callable[[str, dict], Any] | None = None,
+               probe_spawn: Callable[[str], Any] | None = None, terminal_ops: Any = None) -> FastAPI:
     settings = settings or Settings()
     hub = Hub()
     st: dict[str, Any] = {}
@@ -207,6 +211,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                          submit=st["submit_command"], offset_s=offset_of,
                          max_lot=lambda acc_id: float(trade_settings(acc_id)["max_lot"]), notify=notify or pusher.notify)
         st["bots"] = app.state.bots = bots
+        st["admin"] = app.state.admin = AccountAdmin(settings=settings, st=st, snapshots=snapshots, broadcast=hub.broadcast,
+                                                      probe_spawn=probe_spawn, ops=terminal_ops, now=now)
         sup.start()
         bots.start()
         quote_task = asyncio.create_task(_quote_loop())
@@ -215,6 +221,12 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         try:
             yield
         finally:
+            flow = st["admin"].flow
+            if flow is not None and flow.task is not None and not flow.task.done():
+                flow.cancel_requested = True       # server berhenti: alur tambah dibatalkan dan dibersihkan
+                flow.decided.set()
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(asyncio.shield(flow.task), timeout=30)
             quote_task.cancel()
             backup_task.cancel()
             bot_task.cancel()
@@ -373,8 +385,54 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     @api.get("/accounts")
     def accounts() -> list[dict]:
         sup: Supervisor = st["sup"]
+        deletable = st["registry"].active_count() >= 2
         return [{"id": s.id, "broker": s.broker, "login": s.login, "server": s.server,
-                 "health": sup.accounts[s.id].health().to_json()} for s in st["specs"].values()]
+                 "health": sup.accounts[s.id].health().to_json(), "trade_mode": sup.accounts[s.id].health().trade_mode,
+                 "deletable": deletable} for s in list(st["specs"].values()) if s.id in sup.accounts]
+
+    def admin_call(exc: AdminError) -> HTTPException:
+        detail: Any = {"message": exc.message, **exc.extra} if exc.extra else exc.message
+        return HTTPException(exc.status, detail)
+
+    @api.get("/accounts/pending")
+    def pending_status() -> dict | None:
+        return st["admin"].status()
+
+    @api.post("/accounts/pending", status_code=202, dependencies=[Depends(require_csrf)])
+    async def pending_start(body: dict = Body(...)) -> dict:
+        acc_id, label = body.get("id"), body.get("label")
+        if not isinstance(acc_id, str):
+            raise HTTPException(422, "id wajib diisi")
+        if label is not None and not isinstance(label, str):
+            raise HTTPException(422, "label harus teks")
+        try:
+            return await st["admin"].start_add(acc_id, label)
+        except AdminError as e:
+            raise admin_call(e)
+
+    @api.post("/accounts/pending/confirm", dependencies=[Depends(require_csrf)])
+    async def pending_confirm() -> dict:
+        try:
+            return await st["admin"].confirm()
+        except AdminError as e:
+            raise admin_call(e)
+
+    @api.post("/accounts/pending/cancel", dependencies=[Depends(require_csrf)])
+    async def pending_cancel() -> dict:
+        try:
+            return await st["admin"].cancel()
+        except AdminError as e:
+            raise admin_call(e)
+
+    @api.delete("/accounts/{account_id}", dependencies=[Depends(require_csrf)])
+    async def delete_account(account_id: str, body: dict = Body(...)) -> dict:
+        confirm_id, force = body.get("confirm_id"), body.get("force_unverified", False)
+        if not isinstance(confirm_id, str) or not isinstance(force, bool):
+            raise HTTPException(422, "confirm_id (teks) wajib; force_unverified harus true/false")
+        try:
+            return await st["admin"].delete_account(account_id, confirm_id, force)
+        except AdminError as e:
+            raise admin_call(e)
 
     @api.post("/accounts/{account_id}/retry", dependencies=[Depends(require_csrf)])
     def retry(account_id: str) -> dict:

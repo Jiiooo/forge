@@ -263,3 +263,64 @@ def test_trade_mode_forgotten_after_restart(tmp_path):
     acc.retry()
     acc.state = State.HEALTHY
     assert "belum diketahui" in sup.trade_block_reason("ex1")
+
+
+# ---------- T7A-3: tambah / lepas akun saat jalan ----------
+import asyncio
+
+from tradedesk.protocol import Reply
+from tradedesk.supervisor import Supervisor
+
+
+def make_sup(ids=("a1", "a2")):
+    handles: dict[str, FakeHandle] = {}
+
+    def spawn(spec):
+        handles[spec.id] = FakeHandle()
+        return handles[spec.id]
+
+    specs = [AccountSpec(id=i, broker="B", login=100 + n, server="S", terminal_path=f"{i}.exe") for n, i in enumerate(ids)]
+    sup = Supervisor(specs, on_event=lambda e: None, spawn=spawn)
+    for acc in sup.accounts.values():
+        acc.start()
+    return sup, handles
+
+
+def test_add_account_starts_only_the_new_worker():
+    sup, handles = make_sup()
+    old = dict(handles)
+    sup.add_account(AccountSpec(id="a3", broker="B", login=300, server="S", terminal_path="a3.exe"))
+    assert set(sup.accounts) == {"a1", "a2", "a3"} and sup.subs["a3"] == {}
+    assert handles["a3"] is not old.get("a3") and handles["a1"] is old["a1"] and handles["a2"] is old["a2"]
+    assert not handles["a1"].killed and not handles["a2"].killed and handles["a1"].sent == []
+    with pytest.raises(ValueError):
+        sup.add_account(AccountSpec(id="a3", broker="B", login=300, server="S", terminal_path="x.exe"))
+
+
+def test_remove_account_stops_only_that_account_and_forgets_state():
+    sup, handles = make_sup()
+    sup.subscribe("a2", "XAUUSD", "M1")
+    sup._symbols_cache["a2"] = (0.0, None)
+    sup._last_health["a2"] = {}
+    sup.remove_account("a2")
+    assert set(sup.accounts) == {"a1"} and "a2" not in sup.subs and "a2" not in sup._symbols_cache
+    assert "a2" not in sup._last_health
+    assert handles["a2"].killed and any(type(c).__name__ == "Shutdown" for c in handles["a2"].sent)
+    assert not handles["a1"].killed and handles["a1"].sent == []
+    sup.unsubscribe("a2", "XAUUSD", "M1")   # klien WS lama melepas langganan: tidak boleh melempar
+    with pytest.raises(KeyError):
+        sup.remove_account("a2")
+
+
+def test_remove_account_resolves_its_pending_requests_only():
+    sup, _ = make_sup()
+
+    async def go():
+        loop = asyncio.get_running_loop()
+        f1, f2 = loop.create_future(), loop.create_future()
+        sup.pending.update(r1=f1, r2=f2)
+        sup.pending_owner.update(r1="a2", r2="a1")
+        sup.remove_account("a2")
+        assert f1.done() and isinstance(f1.result(), Reply) and not f1.result().ok and "dihapus" in f1.result().error
+        assert not f2.done() and "r2" in sup.pending
+    asyncio.run(go())

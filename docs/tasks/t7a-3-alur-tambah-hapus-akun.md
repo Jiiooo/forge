@@ -1,6 +1,6 @@
 # Tugas: T7A-3 — Alur Tambah/Hapus akun (supervisor dinamis, route, dialog UI)
 
-Status: SIAP
+Status: SELESAI (menunggu review Opus)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -88,5 +88,26 @@ Respons: `{"ok": true, "folder_deleted": bool, "folder_detail": str, "from_file"
 - Rencana tidak cocok dengan kode yang ada
 
 ## Laporan (diisi pelaksana)
+Selesai (Sonnet, 2026-10-27). Semua kriteria tercapai; tidak ada kondisi "Berhenti dan lapor".
+
+**Hasil tes:** `pytest -q` 615 lulus (tes lama tidak diubah; baru: `test_account_admin.py` 33 tes + 3 tes di `test_supervisor.py`), `npm test` 273 lulus (baru: `src/accounts/accounts.test.tsx`), `npm run build` lulus.
+
+**Yang dibuat/diubah**
+- `supervisor.py`: `add_account`, `remove_account` (+ `pending_owner` supaya future `pending` milik akun yang dilepas diselesaikan dengan `Reply(ok=False, "Akun X dihapus")`, bukan di-cancel). Dua perubahan kecil pendukung: `unsubscribe` kini diam bila akun sudah tidak ada (klien WS lama melepas langganan setelah akun dihapus), dan iterasi `accounts` di `pump`/`sweep_expired` memakai `list(...)`. `trade_block_reason`, `submit`, worker tidak disentuh.
+- `account_admin.py` (baru): alur tambah (COPYING→WAITING_LOGIN→IDENTIFIED→ADDED; CANCELLED/TIMED_OUT/FAILED/REJECTED_DUPLICATE), kunci satu alur, cleanup (close_terminal + delete_terminal_folder, sisa dilaporkan di `detail`), hapus akun dengan urutan pemeriksaan 1–6 sesuai keputusan, `ProbeProcess` (spawn nyata), `TerminalOps` (disuntikkan di tes).
+- `api.py`: `create_app(..., probe_spawn, terminal_ops)`; route `/api/accounts/pending` (GET/POST), `/pending/confirm`, `/pending/cancel`, `DELETE /api/accounts/{id}`; `GET /api/accounts` + `trade_mode` + `deletable`; event WS `accounts_changed` (langsung dikirim, tidak ditunda); alur tambah yang masih jalan dibatalkan + dibersihkan saat server berhenti.
+- Store: `Registry.delete_account_data/created_by/exists`, `DrawingStore.delete_for_account`, `ReplayStore.delete_for_account`, `AlertStore.cancel_for_account`. `commands`/`bot_events` tetap.
+- Frontend: `src/accounts/AddAccountDialog.tsx`, `DeleteAccountDialog.tsx`; `StatusPanel` (props opsional `onAdd`/`onDelete`), `App.tsx` (muat ulang saat `accounts_changed`; akun terpilih hilang → otomatis akun pertama lewat turunan `accountId` yang sudah ada), `api.ts` (`ApiError.extra` untuk detail terstruktur `needs_force`, fungsi akun, `live.onAccountsChanged`), CSS.
+
+**Catatan keputusan**
+- Respons penolakan "akun tidak tersambung" membawa `detail: {message, needs_force: true}`; UI memakai itu untuk memunculkan kotak centang.
+- Pemeriksaan posisi: bila akun HEALTHY/DEGRADED tetapi snapshot posisi/order belum ada, lolos (mengikuti teks keputusan "bila snapshot ada").
+- Tiap pemeriksaan hapus yang gagal -> 409 (akun tak dikenal -> 404, backup gagal -> 503).
+- POST confirm/cancel wajib body JSON (aturan CSRF yang ada); frontend mengirim `{}`.
+
+**Uji nyata terbatas (server uji port 8011, DB/akun uji `[]`, `TRADEDESK_TERMINALS_DIR=D:\MT5`)**: tambah `t7a3-check` -> COPYING, 1 dtk kemudian WAITING_LOGIN, `attempts` naik 1..4 (±7 dtk/percobaan) -> terminal `D:\MT5	7a3-check	erminal64.exe` terlihat di proses -> Batal -> `CANCELLED`, proses terminal itu hilang, folder `D:\MT5	7a3-check` hilang, tidak ada `.partial`. Terminal `exness-demo-1/2` tetap hidup; server 8000 `healthy:2` sebelum dan sesudah. Server uji sudah dimatikan. Tambah sampai login + hapus akun nyata = T7A-4 (tidak dikerjakan).
+
+**Sisa/saran untuk review**: IDENTIFIED tidak punya batas waktu (menunggu Simpan/Batal tanpa batas, terminal tetap hidup); dialog belum diuji visual di 375 px (hanya CSS responsif sederhana, tidak ada pratinjau browser).
+
 
 ## Review (diisi perancang)

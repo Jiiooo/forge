@@ -188,17 +188,51 @@ class Supervisor:
             from .worker import run_worker
             ctx = mp.get_context("spawn")
             spawn = lambda spec: ProcessHandle(spec, ctx, run_worker, db_path)  # noqa: E731
+        self._spawn = spawn
         self.accounts: dict[str, AccountSupervisor] = {}
+        self.pending_owner: dict[str, str] = {}   # req_id -> account_id (supaya remove_account bisa membatalkan)
         for spec in specs:
-            acc = AccountSupervisor(spec, spawn)
-            acc.on_started = (lambda a=acc: self._on_started(a))
-            self.accounts[spec.id] = acc
+            self.accounts[spec.id] = self._make_account(spec)
         self._last_sweep = 0.0
         self._last_health: dict[str, dict] = {}
         self._symbols_cache: dict[str, tuple[float, Reply]] = {}
         self._task: asyncio.Task | None = None
 
+    def _make_account(self, spec: AccountSpec) -> AccountSupervisor:
+        acc = AccountSupervisor(spec, self._spawn)
+        acc.on_started = (lambda a=acc: self._on_started(a))
+        return acc
+
     # ---------- siklus hidup ----------
+    def add_account(self, spec: AccountSpec) -> None:
+        """Tambah dan nyalakan satu akun saat server jalan. Worker akun lain tidak disentuh."""
+        if spec.id in self.accounts:
+            raise ValueError(f"Akun {spec.id} sudah ada")
+        self.subs[spec.id] = {}
+        acc = self._make_account(spec)
+        self.accounts[spec.id] = acc
+        try:
+            acc.start()
+        except Exception:
+            self.accounts.pop(spec.id, None)
+            self.subs.pop(spec.id, None)
+            raise
+
+    def remove_account(self, account_id: str) -> None:
+        """Hentikan satu akun (Shutdown + kill) dan lupakan semua state-nya. Akun lain tidak disentuh."""
+        acc = self.accounts.pop(account_id, None)
+        if acc is None:
+            raise KeyError(account_id)
+        acc.stop()
+        self.subs.pop(account_id, None)
+        self._symbols_cache.pop(account_id, None)
+        self._last_health.pop(account_id, None)
+        for req_id in [r for r, a in self.pending_owner.items() if a == account_id]:
+            self.pending_owner.pop(req_id, None)
+            fut = self.pending.pop(req_id, None)
+            if fut is not None and not fut.done():
+                fut.set_result(Reply(req_id, False, error=f"Akun {account_id} dihapus"))
+
     def start(self) -> None:
         for acc in self.accounts.values():
             acc.start()
@@ -217,7 +251,7 @@ class Supervisor:
 
     def pump(self) -> None:
         """Kuras event dari semua worker, jalankan state machine, kirim perubahan status."""
-        for acc in self.accounts.values():
+        for acc in list(self.accounts.values()):
             h = acc.handle
             evt_q = getattr(h, "evt_q", None)
             while evt_q is not None:
@@ -254,6 +288,7 @@ class Supervisor:
         elif isinstance(evt, OffsetUpdate):
             self.on_offset(evt.account_id, evt.offset_s)
         elif isinstance(evt, Reply):
+            self.pending_owner.pop(evt.req_id, None)
             fut = self.pending.pop(evt.req_id, None)
             if fut is not None and not fut.done():
                 fut.set_result(evt)
@@ -270,7 +305,7 @@ class Supervisor:
 
     def sweep_expired(self) -> None:
         """QUEUED yang lewat 10 dtk (worker sibuk/macet) → NOT_EXECUTED; worker juga menolaknya lewat CAS."""
-        for acc_id in self.accounts:
+        for acc_id in list(self.accounts):
             for cid in self.store.mark_queued_not_executed(acc_id, self.now_ms(), expired_only=True):
                 self.on_event({"type": "command", "account_id": acc_id, "client_id": cid, "status": "NOT_EXECUTED"})
 
@@ -324,7 +359,9 @@ class Supervisor:
             acc.handle.send(Subscribe(symbol, tf))
 
     def unsubscribe(self, account_id: str, symbol: str, tf: str | None) -> None:
-        subs = self.subs[account_id]
+        subs = self.subs.get(account_id)
+        if subs is None:   # akun sudah dihapus (klien WS yang lama baru lepas)
+            return
         key = (symbol, tf)
         if key not in subs:
             return
@@ -343,11 +380,13 @@ class Supervisor:
         req_id = uuid.uuid4().hex
         fut = asyncio.get_running_loop().create_future()
         self.pending[req_id] = fut
+        self.pending_owner[req_id] = account_id
         acc.handle.send(make_cmd(req_id))
         try:
             return await asyncio.wait_for(fut, self.request_timeout_s if timeout_s is None else timeout_s)
         except asyncio.TimeoutError:
             self.pending.pop(req_id, None)
+            self.pending_owner.pop(req_id, None)
             return Reply(req_id, False, error="Worker tidak menjawab dalam batas waktu")
 
     async def symbols(self, account_id: str) -> Reply:

@@ -15,7 +15,19 @@ export interface Health {
   last_tick_age_ms: number | null
 }
 
-export interface Account { id: string; broker: string; login: number; server: string; health: Health }
+export interface Account {
+  id: string; broker: string; login: number; server: string; health: Health
+  trade_mode?: string | null   // T7A-3: dari heartbeat worker; null bila belum diketahui
+  deletable?: boolean          // false bila ini akun terakhir
+}
+
+// ---- T7A-3: tambah / hapus akun ----
+export type PendingState =
+  | 'COPYING' | 'WAITING_LOGIN' | 'IDENTIFIED' | 'ADDED' | 'CANCELLED' | 'TIMED_OUT' | 'FAILED' | 'REJECTED_DUPLICATE'
+export interface PendingIdentity { login: number; server: string; company: string; name: string; trade_mode: string; currency: string }
+export interface PendingAccount { id: string; state: PendingState; attempts: number; detail: string; identity?: PendingIdentity }
+export interface DeleteResult { ok: boolean; folder_deleted: boolean; folder_detail: string; from_file: boolean }
+export interface AccountsChanged { type: 'accounts_changed' }
 export interface Bar { t: number; o: number; h: number; l: number; c: number; v: number }
 export interface SymbolRow {
   name: string; description: string; digits: number; visible: boolean
@@ -141,7 +153,8 @@ export class Unauthorized extends Error {}
 /** Respons HTTP bukan 2xx; `status` dipakai untuk membedakan konflik (409) dari gangguan sementara (5xx). */
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
+  extra: Record<string, unknown>   // detail terstruktur dari server (mis. needs_force)
+  constructor(status: number, message: string, extra: Record<string, unknown> = {}) { super(message); this.status = status; this.extra = extra }
 }
 
 let onUnauthorized: () => void = () => {}
@@ -178,8 +191,12 @@ async function req<T>(method: string, path: string, body?: unknown, trade = fals
   }
   if (!r.ok) {
     let msg = `${r.status}`
-    try { msg = (await r.json()).detail ?? msg } catch { /* bukan JSON */ }
-    throw new ApiError(r.status, msg)
+    let extra: Record<string, unknown> = {}
+    try {
+      const d = (await r.json()).detail
+      if (d && typeof d === 'object' && !Array.isArray(d)) { msg = String(d.message ?? msg); extra = d } else if (d) msg = typeof d === 'string' ? d : JSON.stringify(d)
+    } catch { /* bukan JSON */ }
+    throw new ApiError(r.status, msg, extra)
   }
   return r.json() as Promise<T>
 }
@@ -203,6 +220,12 @@ export const api = {
   me: () => req<{ ok: boolean }>('GET', '/me'),
   accounts: () => req<Account[]>('GET', '/accounts'),
   retry: (id: string) => req<{ ok: boolean }>('POST', `/accounts/${q(id)}/retry`, {}, true),
+  pendingAccount: () => req<PendingAccount | null>('GET', '/accounts/pending'),
+  startAddAccount: (id: string, label?: string) => req<PendingAccount>('POST', '/accounts/pending', { id, label: label || null }, true),
+  confirmAddAccount: () => req<PendingAccount>('POST', '/accounts/pending/confirm', {}, true),
+  cancelAddAccount: () => req<PendingAccount>('POST', '/accounts/pending/cancel', {}, true),
+  deleteAccount: (id: string, confirmId: string, forceUnverified = false) =>
+    req<DeleteResult>('DELETE', `/accounts/${q(id)}`, { confirm_id: confirmId, force_unverified: forceUnverified }, true),
   symbols: (id: string) => req<SymbolRow[]>('GET', `/symbols?account_id=${q(id)}`),
   symbolMap: (id: string) => req<{ rows: MapRow[]; ambiguous: string[] }>('GET', `/symbol-map?account_id=${q(id)}`),
   putSymbolMap: (id: string, rows: { broker_symbol: string; canonical: string }[]) =>
@@ -314,6 +337,7 @@ class Live {
   private health = new Set<Listener<Health>>()
   private trade = new Set<Listener<TradeEvent>>()
   private resync = new Set<() => void>()
+  private accountsChanged = new Set<() => void>()
   private drawingsChanged = new Set<Listener<{ account_id: string; symbol_key: string }>>()
   private alertFired = new Set<Listener<AlertFired>>()
   private alertsChanged = new Set<Listener<AlertsChanged>>()
@@ -375,7 +399,8 @@ class Live {
       this.alertFired.forEach((l) => l(evt as unknown as AlertFired))
     } else if (evt.type === 'alerts_changed') {
       this.alertsChanged.forEach((l) => l(evt as unknown as AlertsChanged))
-    } else if (evt.type === 'resync') this.resync.forEach((l) => l())  // D7: ada event yang terbuang di server
+    } else if (evt.type === 'accounts_changed') this.accountsChanged.forEach((l) => l())
+    else if (evt.type === 'resync') this.resync.forEach((l) => l())  // D7: ada event yang terbuang di server
     else if (evt.type === 'error') console.warn('TradeDesk WS:', evt.error)
   }
 
@@ -397,6 +422,12 @@ class Live {
   onTrade(l: Listener<TradeEvent>): () => void {
     this.trade.add(l)
     return () => this.trade.delete(l)
+  }
+
+  /** T7A-3: akun ditambah/dihapus (dari tab/perangkat mana pun). */
+  onAccountsChanged(l: () => void): () => void {
+    this.accountsChanged.add(l)
+    return () => this.accountsChanged.delete(l)
   }
 
   onResync(l: () => void): () => void {

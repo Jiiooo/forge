@@ -330,6 +330,14 @@ class AlertStore:
                 "UPDATE alerts SET status='cancelled', version=version+1, updated_at=? WHERE id=? AND status='active'",
                 (now, alert_id)).rowcount == 1
 
+    def cancel_for_account(self, account_id: str) -> int:
+        """T7A-3: batalkan semua alert aktif akun yang dihapus."""
+        now = self.now_ms()
+        with self.lock:
+            return self.conn.execute(
+                "UPDATE alerts SET status='cancelled', version=version+1, updated_at=? WHERE account_id=? AND status='active'",
+                (now, account_id)).rowcount
+
     def delete(self, alert_id: str, account_id: str) -> dict | None:
         row = self.get(alert_id)
         if row is None or row["account_id"] != account_id:

@@ -131,6 +131,10 @@ class DrawingStore:
             cols = [c[0] for c in cur.description]
             return [_row(cols, r) for r in cur.fetchall()]
 
+    def delete_for_account(self, account_id: str) -> int:
+        with self.lock:
+            return self.conn.execute("DELETE FROM drawings WHERE account_id=?", (account_id,)).rowcount
+
     def list(self, account_id: str, key: str) -> list[dict]:
         return self._query("SELECT * FROM drawings WHERE account_id=? AND symbol_key=? ORDER BY z, created_at",
                            (account_id, key))

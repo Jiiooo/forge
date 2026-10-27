@@ -149,6 +149,10 @@ class ReplayStore:
                       json_array_length(trades) AS n_trades
                FROM replay_sessions WHERE account_id=? ORDER BY created_at DESC, id DESC LIMIT ?""", (account_id, limit))
 
+    def delete_for_account(self, account_id: str) -> int:
+        with self.lock:
+            return self.conn.execute("DELETE FROM replay_sessions WHERE account_id=?", (account_id,)).rowcount
+
     def delete(self, session_id: str, account_id: str) -> bool:
         with self.lock:
             return self.conn.execute("DELETE FROM replay_sessions WHERE id=? AND account_id=?",
