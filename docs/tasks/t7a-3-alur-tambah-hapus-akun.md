@@ -1,6 +1,6 @@
 # Tugas: T7A-3 — Alur Tambah/Hapus akun (supervisor dinamis, route, dialog UI)
 
-Status: SELESAI (menunggu review Opus)
+Status: SELESAI (review diterima)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -113,3 +113,8 @@ Selesai (Sonnet, 2026-10-27). Semua kriteria tercapai; tidak ada kondisi "Berhen
 **Perbaikan review Opus (commit terpisah):** (1) `_check_positions`: akun HEALTHY/DEGRADED yang snapshot `positions` atau `orders`-nya belum ada kini ditolak 409 `needs_force=True` ("Data posisi akun belum terbaca..."), lolos dengan `force_unverified`; snapshot ada tetapi kosong lolos (tes: tanpa snapshot, kosong, hanya positions). Fixture tes kini memicu poll worker sampai snapshot ada, seperti worker nyata (<500 ms). (2) IDENTIFIED punya batas `IDENTIFIED_TIMEOUT_S` = 30 menit (bisa disuntik lewat `identified_timeout_s`); lewat batas -> `TIMED_OUT` + pembersihan biasa, dikalahkan oleh `confirm()` yang sedang berjalan (kunci yang sama). (3) `GET /api/accounts` menambah `terminal_dir`; `DeleteAccountDialog` menampilkan "Folder yang dihapus: <path>" (tes Vitest). Hasil: pytest 620 lulus (satu tes lama `delete_success` yang flaky karena race snapshot diperbaiki urutannya), `npm test` 274, build lulus.
 
 ## Review (diisi perancang)
+Diterima (Opus, 2026-10-27) setelah satu putaran perbaikan. Diperiksa: d163dde + fc97242 (`account_admin.py`, `supervisor.py` add/remove, route `api.py`, store `delete_for_account`, dialog), laporan uji nyata; Opus menjalankan ulang `pytest -q` (620 passed) dan `npm test` (274 passed). Skill `/review` berhenti di Step 1 karena proyek commit langsung ke `main` (sama seperti Tahap 6), jadi review kode akun T7A-1..T7A-3 dilakukan manual atas commit.
+- Diterima: urutan pemeriksaan hapus 1–6 sesuai keputusan, akun terakhir ditolak di bawah kunci yang sama dengan alur tambah, backup sebelum perubahan, `commands`/`bot_events` disimpan, folder dihapus lewat `delete_terminal_folder` dan kegagalan dilaporkan (`folder_deleted=false`), supervisor menambah/melepas akun tanpa menyentuh worker lain, `trade_block_reason` tidak berubah.
+- Perbaikan putaran 1 (fc97242): [P1] snapshot posisi/order yang belum ada kini butuh konfirmasi (`needs_force`), sebelumnya lolos tanpa diperiksa; [P2] batas 30 menit di IDENTIFIED; [P2] dialog hapus menampilkan folder yang akan dihapus permanen.
+- Catatan kecil (bukan blocker): bot dihapus lewat `bots.store.delete` langsung (aman karena hanya STOPPED/BLOCKED_REAL dan posisi sudah diperiksa); `confirm()` yang gagal menyalakan worker membakar id (baris soft-deleted).
+- Belum teruji nyata: tambah sampai login + Simpan, hapus akun sungguhan, tampilan dialog di 375 px → T7A-4 bersama pengguna.

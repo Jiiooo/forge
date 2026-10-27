@@ -1,6 +1,6 @@
 # Tugas: T7A-5 — Trading di akun real dengan kunci tiga lapis
 
-Status: DRAFT (mulai setelah T7A-3 diterima; satu penulis kode)
+Status: SIAP
 Perancang: Opus · Pelaksana: Sonnet
 Wajib setelah selesai: `/review` Opus (kode order/akun) dan `/cso`.
 
