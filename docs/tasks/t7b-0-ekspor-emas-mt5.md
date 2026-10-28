@@ -1,6 +1,6 @@
 # Tugas: T7B-0 — Gerbang G2: skrip MQL5 ekspor nilai indikator emas + CSV acuan
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet (memandu pengguna menjalankan skrip di terminal demo)
 
 ## Tujuan
@@ -51,7 +51,7 @@ Acuan: docs/designs/tahap-7-plan.md bagian "Gerbang" (G2), 7B.2 (daftar 38), 7B.
 - Pengguna tidak bisa compile/menjalankan skrip, atau terminal yang tersedia bukan demo
 
 ## Laporan (diisi pelaksana)
-Status: SELESAI (menunggu review).
+Status: SELESAI.
 
 - **Simbol:** terminal exness-demo-1 (Exness-MT5Trial7) memakai `EURUSD` dan `XAUUSD` tanpa akhiran (dari folder `Bases\...\history`), bukan `...m`. Default input skrip sudah memakai nama itu.
 - **Skrip:** `tools/mql5/TDExportIndicators.mq5` + `README.md`. Compile lewat MetaEditor CLI: **0 error, 0 warning** [measured]. Grep `OrderSend|CTrade|PositionClose|PositionOpen|OrderCheck|PositionModify|OrderDelete|Trade.mqh` di skrip: **tidak ada hasil** (baca-saja).
@@ -64,3 +64,9 @@ Status: SELESAI (menunggu review).
 - **Di luar tugas:** tidak ada. `compile.log` dan `.ex5` hanya di folder terminal demo, tidak disalin.
 
 ## Review (diisi perancang)
+2026-10-28, Opus: **diterima. Gerbang G2 lulus.**
+- Dicek ulang sendiri: `t7b0_check.py` LULUS (6 file × 2000 baris × 65 kolom, 38 indikator unik); grep fungsi trading di skrip kosong (baca-saja); commit f852da9 hanya berisi file di Lingkup; ter-push.
+- Kalibrasi SMA/EMA/RSI ≤ 1e-14 relatif membuktikan penjajaran bar benar. Untuk T7B-1/2: toleransi awal **1e-9 relatif** setelah pemanasan; indikator dengan bibit berbeda (AMA, FrAMA, VIDYA, SAR, ADX) boleh pemanasan lebih panjang, tetapi wajib dicatat per indikator, bukan melonggarkan toleransi diam-diam.
+- Sisa risiko: `real_volume` = 0 di semua file, jadi opsi "Volume: Real" tidak punya acuan emas. Ikuti 7B.3: sembunyikan opsi Real bila semua `rv` 0, dan uji jalur Real hanya terhadap rumus.
+- Simbol di terminal ini tanpa akhiran (`EURUSD`, `XAUUSD`), ini hanya catatan.
+
