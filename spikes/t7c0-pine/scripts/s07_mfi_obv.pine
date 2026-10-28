@@ -1,0 +1,9 @@
+//@version=6
+indicator("S07 MFI OBV v6", overlay=false)
+int n = input.int(14, "N")
+float m = ta.mfi(hlc3, n)
+plot(m, "MFI")
+plot(ta.obv, "OBV")
+plot(ta.cum(volume), "CUM")
+bool up = ta.change(close) > 0
+plot(up ? 1 : 0, "up", style=plot.style_histogram)

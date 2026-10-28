@@ -1,0 +1,12 @@
+//@version=6
+indicator("S11 user fn + tuples", overlay=false)
+hma(src, n) =>
+    ta.wma(2 * ta.wma(src, n / 2) - ta.wma(src, n), math.round(math.sqrt(n)))
+minmax(a, b) =>
+    [math.min(a, b), math.max(a, b)]
+[lo, hi] = minmax(open, close)
+n = input.int(16, "n")
+plot(hma(close, n), "HMA")
+plot(hi - lo, "body")
+t = close > open ? 1 : close < open ? -1 : 0
+plot(t, "t", style=plot.style_histogram)

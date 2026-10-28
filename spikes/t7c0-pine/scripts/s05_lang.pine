@@ -1,0 +1,31 @@
+//@version=5
+indicator("S05 language", overlay=false)
+var float acc = 0.0
+var int cnt = 0
+acc := acc + (close > open ? 1.0 : -1.0)
+cnt += 1
+f(x, n) =>
+    s = 0.0
+    for i = 0 to n - 1
+        s += nz(x[i])
+    s / n
+avg5 = f(close, 5)
+w = 0
+i = 0
+while i < 4
+    w += i
+    i += 1
+sw = switch
+    close > open and close > close[1] => 2
+    close > open => 1
+    close < open => -1
+    => 0
+lag = close[3]
+fx = fixnan(nz(ta.sma(close, 3)[2], na))
+plot(acc, "acc")
+plot(cnt, "cnt")
+plot(avg5, "avg5")
+plot(w, "w")
+plot(sw, "sw")
+plot(lag, "lag")
+plot(na(close[3]) ? 1 : 0, "isna")

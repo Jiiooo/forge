@@ -1,0 +1,10 @@
+//@version=5
+indicator("S02 MACD", overlay=false)
+fast = input.int(12, "Fast")
+slow = input.int(26, "Slow")
+sig  = input.int(9, "Signal")
+[m, s, h] = ta.macd(close, fast, slow, sig)
+plot(m, "MACD", color=color.blue)
+plot(s, "Signal", color=color.orange)
+plot(h, "Hist", style=plot.style_columns, color=h >= 0 ? color.green : color.red)
+hline(0, "Zero", color=color.gray)

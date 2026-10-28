@@ -1,0 +1,13 @@
+//@version=5
+indicator("S09 math linreg", overlay=false)
+lr = ta.linreg(close, 20, 0)
+plot(lr, "lr")
+plot(math.abs(close - open), "abs")
+plot(math.max(close, open) - math.min(close, open), "mm")
+plot(math.sqrt(math.pow(close - open, 2)), "sq")
+plot(math.round(close * 10) / 10, "rnd")
+plot(math.log(close) - math.log(close[1]), "lr1")
+plot(ta.rma(close, 14), "rma")
+plot(ta.change(close, 2), "ch2")
+plot(ta.roc(close, 5), "roc")
+plot(ta.tr, "tr")

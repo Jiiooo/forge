@@ -1,0 +1,9 @@
+//@version=5
+indicator("S04 BB ATR CCI", overlay=false)
+[mid, up, lo] = ta.bb(close, 20, 2.0)
+plot(mid, "mid")
+plot(up, "up")
+plot(lo, "lo")
+plot(ta.atr(14), "ATR")
+plot(ta.stdev(close, 20), "SD")
+plot(ta.cci(hlc3, 14), "CCI")

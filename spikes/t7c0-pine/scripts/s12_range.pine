@@ -1,0 +1,10 @@
+//@version=6
+indicator("S12 range osc", overlay=false)
+len = input.int(10, "Len")
+rng = ta.highest(high, len) - ta.lowest(low, len)
+pos = rng == 0 ? 50.0 : (close - ta.lowest(low, len)) / rng * 100
+sm = ta.ema(pos, 3)
+plot(pos, "pos")
+plot(sm, "sm", color=sm > 50 ? color.green : color.red)
+hline(50)
+bgcolor(sm > 80 ? color.new(color.red, 85) : sm < 20 ? color.new(color.green, 85) : na)

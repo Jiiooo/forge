@@ -1,6 +1,6 @@
 # Tugas: T7C-0: Gerbang G3, spike mesin Pine (PineTS) di sandbox
 
-Status: SIAP
+Status: SELESAI (menunggu review dan pembanding visual TradingView)
 Perancang: Opus · Pelaksana: Sonnet (pengguna memberi 1–3 skrip pilihan + cek visual di TradingView)
 
 ## Tujuan
@@ -39,13 +39,13 @@ Acuan: docs/designs/tahap-7-plan.md bagian 7C (cakupan subset, tabel D5, 7C.1–
 8. Commit `spikes/t7c0-pine/` (tanpa `node_modules`, tambahkan `.gitignore`) + file tugas ini, lalu **`git push origin main`**.
 
 ## Kriteria selesai
-- [ ] Cek rantai pasok + lisensi tercatat; versi dikunci; terpasang dengan `--ignore-scripts`
-- [ ] ≥ 10 skrip + 3 skrip penolakan dijalankan; hasil per skrip tercatat
-- [ ] Perbandingan `ta.*` vs emas MT5 tercatat dengan penjelasan perbedaan definisi
-- [ ] Isolasi sandbox terbukti untuk kelima percobaan di langkah 4
-- [ ] Angka kinerja 1000/5000 bar tercatat
-- [ ] Catatan pemetaan output untuk T7C-1
-- [ ] Putusan G3 tertulis; `frontend`/`backend` tidak berubah; tes lama tetap lulus; commit + push
+- [x] Cek rantai pasok + lisensi tercatat; versi dikunci; terpasang dengan `--ignore-scripts`
+- [x] ≥ 10 skrip + 3 skrip penolakan dijalankan; hasil per skrip tercatat
+- [x] Perbandingan `ta.*` vs emas MT5 tercatat dengan penjelasan perbedaan definisi
+- [x] Isolasi sandbox terbukti untuk kelima percobaan di langkah 4
+- [x] Angka kinerja 1000/5000 bar tercatat
+- [x] Catatan pemetaan output untuk T7C-1
+- [x] Putusan G3 tertulis; `frontend`/`backend` tidak berubah; tes lama tetap lulus; commit + push
 
 ## Berhenti dan lapor bila
 - Paket npm tidak jelas asalnya, punya `postinstall` mencurigakan, atau lisensinya bukan seperti yang dicatat
@@ -54,5 +54,16 @@ Acuan: docs/designs/tahap-7-plan.md bagian 7C (cakupan subset, tabel D5, 7C.1–
 - Kurang dari 8 skrip berjalan benar
 
 ## Laporan (diisi pelaksana)
+Selesai 2026-10-28. Semua bukti di `spikes/t7c0-pine/README.md` dan `spikes/t7c0-pine/out/*.txt`. `frontend/` dan `backend/` tidak diubah.
+
+**Putusan G3: LULUS** (kecuali pembanding visual TradingView, menunggu 1–3 skrip dari pengguna).
+- Rantai pasok: `pinets` 0.13.1 dikunci, repo LuxAlgo/PineTS, 3 dependensi, tanpa skrip install, `npm audit` 0, dipasang `--ignore-scripts`. Lisensi AGPL-3.0-only (LICENSE paket). Bundel browser 816 KB / 214 KB gzip, memakai `new Function` (perlu `'unsafe-eval'`, `blob:` tidak perlu).
+- 12 skrip (8 v5, 4 v6) cocok 12/12 dengan hitungan JS independen (maks rel 1e-10). `ta.*` vs emas MT5 cocok untuk sma/ema/wma/rsi/macd/bb/cci/mfi/stdev (≤ 2e-9). Selisih ATR, sinyal MACD, Stoch, ADX/DI terjelaskan dan dibuktikan dengan rumus MT5 yang ditulis ulang (cocok 1e-10..1e-14). SAR berbeda di bar pembalikan (EP bar itu vs bar sebelumnya); belum diverifikasi terhadap TradingView.
+- Penolakan: `strategy()` jalan diam-diam (tolak sendiri), `request.security` error mentah tak informatif (tolak sendiri), `line.new` jalan dan menghasilkan objek gambar. **Temuan**: awalan `//@PineTS` menjalankan JS bebas; T7C-1 harus menolak source yang bukan `//@version=5|6`.
+- Isolasi (server uji port 8011, DB scratchpad, password uji sendiri; password pengguna tidak disentuh): `fetch /api/me` dengan credentials, `POST /api/commands`, `no-cors`, XHR, WebSocket, `document.cookie`, `parent.document`, `localStorage`, `fetch api.binance.com`, `window.open` semuanya gagal di iframe berCSP dan tanpa CSP. Pesan dari sumber lain ditolak lewat `event.source`. Catatan: iframe tanpa CSP bahkan tidak mengirim permintaan ke loopback di Chrome ini, jadi lapisan penahannya tidak terpisah; ulangi di origin HTTPS Tailscale di HP (T7C-2).
+- Kinerja (iframe, Chrome pane aplikasi): 1000 bar median 37/40/42 ms (ringan/sedang/loop), maks 51–67 ms; 5000 bar 153–208 ms; skrip 22 plot 113 ms / 589 ms. Node ±2× lebih cepat. HP belum diukur. Tidak ada API inkremental untuk sumber array; pakai cadangan hitung ulang 1000 bar terakhir.
+- Pemetaan output dan cara mengganti input (`runPretranspiled(p.transpiledCode, {len:5})`; tidak ada API daftar input, perlu pindai source) ada di README bagian 6.
+- Sisa untuk pengguna: beri 1–3 skrip pilihan untuk dibandingkan bentuknya di TradingView (OANDA:EURUSD H1) dengan halaman uji; skrip hanya disimpan bila diizinkan.
+- Server uji (8011) dan server statis (8012) sudah dimatikan.
 
 ## Review (diisi perancang)

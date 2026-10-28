@@ -1,0 +1,4 @@
+//@version=5
+indicator("R2 security", overlay=true)
+d = request.security(syminfo.tickerid, "D", close)
+plot(d, "daily close")

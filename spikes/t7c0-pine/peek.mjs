@@ -1,0 +1,13 @@
+import fs from 'node:fs'; import {PineTS} from 'pinets'; import {loadCsv} from './lib.mjs';
+const d=loadCsv('XAUUSD_H1_default.csv.gz');
+const run=async f=>(await new PineTS(d.bars).run(fs.readFileSync('scripts/'+f,'utf8')));
+let r=await run('s10_visual.pine');
+console.log('fill',JSON.stringify(r.plots.fill).slice(0,500));
+console.log('bg',JSON.stringify(r.plots['bgcolor#0'].data.slice(40,42)),JSON.stringify(r.plots['bgcolor#0'].options));
+console.log('fast opts',JSON.stringify(r.plots.fast.data.slice(40,45)));
+const b=r.plots.buy.data.findIndex(x=>x.value);console.log('buy',JSON.stringify(r.plots.buy.data[b]), JSON.stringify(r.plots.buy.options));
+r=await run('s03_rsi_stoch.pine');console.log('fill3',JSON.stringify(r.plots.fill).slice(0,400));
+r=await run('s12_range.pine');console.log('bg na',JSON.stringify(r.plots['bgcolor#0'].data.slice(15,18)));
+r=await run('r3_line.pine');console.log('lines',JSON.stringify(r.plots.__lines__).slice(0,400));
+r=await run('s06_pivots.pine');console.log('xu',JSON.stringify(r.plots.XU.options), JSON.stringify(r.plots.PH.options),JSON.stringify(r.plots.PH.data.find(x=>x.value)));
+r=await run('s01_inputs_ma.pine');console.log('inputs',JSON.stringify(r.inputs).slice(0,800)); console.log(JSON.stringify(r.indicator).slice(0,100));

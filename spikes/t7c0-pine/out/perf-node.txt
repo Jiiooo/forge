@@ -1,0 +1,8 @@
+light 1000 median 20.8 max 33.1
+light 5000 median 63.9 max 76.4
+medium 1000 median 15.2 max 17.7
+medium 5000 median 68.7 max 94.3
+heavy 1000 median 22.4 max 30.4
+heavy 5000 median 97.8 max 100.8
+all_ta 1000 median 49.4 max 63.2
+all_ta 5000 median 226.4 max 253.3

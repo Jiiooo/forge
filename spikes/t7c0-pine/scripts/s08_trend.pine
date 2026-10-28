@@ -1,0 +1,9 @@
+//@version=6
+indicator("S08 trend", overlay=true)
+[st, dir] = ta.supertrend(3.0, 10)
+[dip, dim, adx] = ta.dmi(14, 14)
+plot(st, "ST", color=dir < 0 ? color.green : color.red)
+plot(ta.sar(0.02, 0.02, 0.2), "SAR", style=plot.style_circles)
+plot(adx, "ADX")
+plot(dip, "DI+")
+plot(dim, "DI-")
