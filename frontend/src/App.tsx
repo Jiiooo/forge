@@ -263,6 +263,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
       {dialog === 'symbol' && <SymbolSearch rows={rows} onPick={(symbol) => setPer({ symbol })} onClose={() => setDialog(null)} />}
       {dialog === 'indicators' && (
         <IndicatorDialog value={prefs.indicators} onChange={(indicators) => updatePrefs((p) => ({ ...p, indicators }))}
+                         note={prefs.indicatorNote} onNoteSeen={() => updatePrefs(({ indicatorNote: _seen, ...p }) => p)}
                          onClose={() => setDialog(null)} />
       )}
       {dialog === 'symbolmap' && (

@@ -1,37 +1,184 @@
-import { INDICATORS, type IndicatorPref } from '../store'
+// Dialog indikator MT5: daftar per kelompok + cari, daftar instance aktif, form Parameter/Gaya dibangun dari skema.
+import { useEffect, useState } from 'react'
 import { Modal } from './Modal'
+import { GROUP_LABEL, makeInstance, normalizeInputs, specOf, SPECS } from '../indicators/mt5/specs'
+import { MAX_INSTANCES, type BufferStyle, type IndicatorInstance, type IndicatorSpec, type InputDef, type InputValue } from '../indicators/mt5/types'
 
-function parseParams(text: string): number[] | null {
-  const xs = text.split(',').map((s) => Number(s.trim()))
-  return xs.length && xs.every((x) => Number.isFinite(x) && x > 0) ? xs : null
-}
+const GROUPS: IndicatorSpec['group'][] = ['trend', 'oscillator', 'volume', 'billwilliams']
+const DRAW_STYLES: { value: BufferStyle; label: string }[] = [
+  { value: 'line', label: 'Garis' }, { value: 'histogram', label: 'Histogram' }, { value: 'dots', label: 'Titik' }, { value: 'arrow', label: 'Panah' },
+]
 
-export function IndicatorDialog({ value, onChange, onClose }: {
-  value: IndicatorPref[]; onChange: (v: IndicatorPref[]) => void; onClose: () => void
-}) {
-  const active = new Map(value.map((v) => [v.name, v]))
-  const toggle = (name: string, params: number[]) =>
-    onChange(active.has(name) ? value.filter((v) => v.name !== name) : [...value, { name, params }])
-  const setParams = (name: string, text: string) => {
-    const params = parseParams(text)
-    if (params) onChange(value.map((v) => (v.name === name ? { ...v, params } : v)))
+function NumberField({ def, value, onCommit }: { def: InputDef; value: number; onCommit: (v: number) => void }) {
+  const [text, setText] = useState(String(value))
+  const [err, setErr] = useState('')
+  const change = (t: string) => {
+    setText(t)
+    const x = Number(t)
+    const bad = t.trim() === '' || !Number.isFinite(x) ? 'Isi angka'
+      : def.type === 'int' && !Number.isInteger(x) ? 'Harus bilangan bulat'
+      : def.min !== undefined && x < def.min ? `Minimal ${def.min}`
+      : def.max !== undefined && x > def.max ? `Maksimal ${def.max}` : ''
+    setErr(bad)
+    if (!bad) onCommit(x)
   }
   return (
+    <>
+      <input type="number" inputMode="decimal" value={text} step={def.type === 'int' ? 1 : 'any'} min={def.min} max={def.max}
+             aria-label={def.label} aria-invalid={!!err} onChange={(e) => change(e.target.value)} />
+      {err && <span className="field-err" role="alert">{err}</span>}
+    </>
+  )
+}
+
+function InputField({ def, value, onChange }: { def: InputDef; value: InputValue; onChange: (v: InputValue) => void }) {
+  if (def.type === 'bool') {
+    return <input type="checkbox" aria-label={def.label} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+  }
+  if (def.type === 'enum') {
+    const opts = (def.options ?? []).filter((o) => !o.hidden || o.value === value)   // mis. volume Real disembunyikan
+    return (
+      <select aria-label={def.label} value={String(value)} onChange={(e) => onChange(e.target.value)}>
+        {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    )
+  }
+  return <NumberField def={def} value={value as number} onCommit={onChange} />
+}
+
+function parseLevels(t: string): number[] | null {
+  const xs = t.split(',').map((s) => s.trim()).filter(Boolean).map(Number)
+  return xs.length <= 8 && xs.every((x) => Number.isFinite(x)) ? xs : null
+}
+
+function Editor({ inst, spec, onChange, onBack }: { inst: IndicatorInstance; spec: IndicatorSpec; onChange: (i: IndicatorInstance) => void; onBack: () => void }) {
+  const [levelsText, setLevelsText] = useState((inst.style.levels ?? []).join(', '))
+  const setInput = (key: string, v: InputValue) => onChange({ ...inst, inputs: normalizeInputs(spec, { ...inst.inputs, [key]: v }) })
+  const setBuf = (key: string, patch: Partial<IndicatorInstance['style']['buffers'][string]>) =>
+    onChange({ ...inst, style: { ...inst.style, buffers: { ...inst.style.buffers, [key]: { ...inst.style.buffers[key], ...patch } } } })
+  return (
+    <div className="ind-editor">
+      <div className="ind-editor-head">
+        <button onClick={onBack}>← Kembali</button>
+        <b>{spec.label}</b>
+      </div>
+      <h4>Parameter</h4>
+      <div className="ind-form">
+        {spec.inputs.map((d) => (
+          <label key={d.key} className="ind-field"><span>{d.label}</span>
+            <InputField def={d} value={inst.inputs[d.key]} onChange={(v) => setInput(d.key, v)} />
+          </label>
+        ))}
+      </div>
+      <h4>Gaya</h4>
+      <div className="ind-form">
+        {spec.buffers.filter((b) => b.style !== 'none').map((b) => {
+          const st = inst.style.buffers[b.key]
+          return (
+            <div key={b.key} className="ind-style-row">
+              <label className="ind-vis"><input type="checkbox" aria-label={`Tampilkan ${b.label}`} checked={st.visible} onChange={(e) => setBuf(b.key, { visible: e.target.checked })} /> {b.label}</label>
+              <input type="color" aria-label={`Warna ${b.label}`} value={st.color} onChange={(e) => setBuf(b.key, { color: e.target.value })} />
+              <select aria-label={`Tebal ${b.label}`} value={st.width} onChange={(e) => setBuf(b.key, { width: Number(e.target.value) })}>
+                {[1, 2, 3, 4, 5].map((w) => <option key={w} value={w}>{w}px</option>)}
+              </select>
+              <select aria-label={`Gaya ${b.label}`} value={st.style} onChange={(e) => setBuf(b.key, { style: e.target.value as BufferStyle })}>
+                {DRAW_STYLES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </div>
+          )
+        })}
+        {spec.levels && (
+          <label className="ind-field"><span>Level (pisah koma)</span>
+            <input value={levelsText} aria-label="Level" onChange={(e) => {
+              setLevelsText(e.target.value)
+              const ls = parseLevels(e.target.value)
+              if (ls) onChange({ ...inst, style: { ...inst.style, levels: ls } })
+            }} />
+          </label>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const summary = (inst: IndicatorInstance, spec: IndicatorSpec): string =>
+  spec.inputs.map((d) => {
+    const v = inst.inputs[d.key]
+    return d.type === 'enum' ? (d.options?.find((o) => o.value === v)?.label ?? String(v)).split(' ')[0] : String(v)
+  }).join(', ')
+
+export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: {
+  value: IndicatorInstance[]; onChange: (v: IndicatorInstance[]) => void; onClose: () => void
+  note?: 'macd'; onNoteSeen?: () => void
+}) {
+  const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [msg, setMsg] = useState('')
+  const [showNote, setShowNote] = useState(note === 'macd')   // catatan sekali tampil: penanda di prefs dihapus saat dialog dibuka
+  useEffect(() => { if (note) onNoteSeen?.() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const add = (spec: IndicatorSpec) => {
+    if (value.length >= MAX_INSTANCES) { setMsg(`Maksimal ${MAX_INSTANCES} indikator per chart. Hapus salah satu dulu.`); return }
+    const inst = makeInstance(spec.type)
+    if (!inst) return
+    setMsg('')
+    onChange([...value, inst])
+    setEditing(inst.id)
+  }
+  const patch = (inst: IndicatorInstance) => onChange(value.map((v) => (v.id === inst.id ? inst : v)))
+  const q = query.trim().toLowerCase()
+  const cur = editing ? value.find((v) => v.id === editing) : undefined
+  const curSpec = cur ? specOf(cur.type) : undefined
+
+  return (
     <Modal title="Indikator" onClose={onClose}>
-      {INDICATORS.map((d) => {
-        const cur = active.get(d.name)
-        return (
-          <div key={d.name} className="ind-row">
-            <label><input type="checkbox" checked={!!cur} onChange={() => toggle(d.name, d.params)} /> <b>{d.label}</b>
-              <span className="muted"> {d.main ? 'di chart' : 'panel bawah'}</span></label>
-            {cur && (
-              <input className="params" defaultValue={cur.params.join(', ')} aria-label={`Parameter ${d.label}`}
-                     onBlur={(e) => setParams(d.name, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && setParams(d.name, e.currentTarget.value)} />
-            )}
-          </div>
-        )
-      })}
-      <p className="muted small">Parameter dipisah koma, mis. periode MA "5, 10, 30, 60".</p>
+      {cur && curSpec ? (
+        <Editor inst={cur} spec={curSpec} onChange={patch} onBack={() => setEditing(null)} />
+      ) : (
+        <>
+          {showNote && (
+            <p className="ind-note" role="status">
+              MACD kini mengikuti MT5: histogram (MACD) + garis Signal (SMA), bukan DIF/DEA/histogram gaya lama.
+              <button onClick={() => setShowNote(false)} aria-label="Tutup catatan">✕</button>
+            </p>
+          )}
+          <h4>Aktif ({value.length}/{MAX_INSTANCES})</h4>
+          {value.length === 0 && <p className="muted small">Belum ada indikator.</p>}
+          {value.map((inst) => {
+            const spec = specOf(inst.type)
+            const name = spec ? spec.label : inst.type
+            return (
+              <div key={inst.id} className="ind-row">
+                <span className={`ind-name${inst.visible ? '' : ' off'}`}>
+                  <b>{name}</b>{spec && <span className="muted"> ({summary(inst, spec)})</span>}
+                </span>
+                <span className="ind-actions">
+                  <button onClick={() => patch({ ...inst, visible: !inst.visible })} aria-label={`${inst.visible ? 'Sembunyikan' : 'Tampilkan'} ${name}`}>{inst.visible ? '👁' : '—'}</button>
+                  {spec && <button onClick={() => setEditing(inst.id)} aria-label={`Ubah ${name}`}>⚙</button>}
+                  <button onClick={() => { setMsg(''); onChange(value.filter((v) => v.id !== inst.id)) }} aria-label={`Hapus ${name}`}>✕</button>
+                </span>
+              </div>
+            )
+          })}
+          {msg && <p className="field-err" role="alert">{msg}</p>}
+          <h4>Tambah</h4>
+          <input className="ind-search" placeholder="Cari indikator…" aria-label="Cari indikator" value={query} onChange={(e) => setQuery(e.target.value)} />
+          {GROUPS.map((g) => {
+            const list = SPECS.filter((s) => s.group === g && (!q || s.label.toLowerCase().includes(q)))
+            if (!list.length) return null
+            return (
+              <div key={g} className="ind-group">
+                <div className="ind-group-title">{GROUP_LABEL[g]}</div>
+                {list.map((s) => (
+                  <button key={s.type} className="ind-add" onClick={() => add(s)}>
+                    {s.label}<span className="muted small"> {s.pane === 'main' ? 'di chart' : 'panel bawah'}</span>
+                  </button>
+                ))}
+              </div>
+            )
+          })}
+        </>
+      )}
     </Modal>
   )
 }

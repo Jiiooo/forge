@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { dispose, init, type Chart, type KLineData, type OverlayEvent, type Period } from 'klinecharts'
 import { api, live, newClientId, sendCommand, type Bar, type Health, type PendingOrder, type Position, type Tf } from '../api'
-import { INDICATORS, type ChartType, type IndicatorPref } from '../store'
+import type { ChartType, IndicatorInstance } from '../store'
+import { maxHorizon, syncMt5Indicators } from '../indicators/mt5/register'
 import { TradeLineChip, type PendingMove } from '../chart/TradeLineChip'
 import {
   GROUP_ID, LONG_PRESS_MS, OVERLAY_NAME, linesFor, linesKey, modifyRequest, plSign, registerTradeLineOverlay,
@@ -18,17 +19,15 @@ const PERIOD: Record<Tf, Period> = {
   D1: { type: 'day', span: 1 }, W1: { type: 'week', span: 1 }, MN1: { type: 'month', span: 1 },
 }
 const CANDLE_PANE = 'candle_pane'
+const RIGHT_MARGIN_PX = 80   // sama dengan bawaan KLineChart
 
 const toK = (b: Bar): KLineData => ({ timestamp: b.t, open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v })
 
-function applyIndicators(chart: Chart, prefs: IndicatorPref[]) {
-  chart.removeIndicator()
-  for (const p of prefs) {
-    const def = INDICATORS.find((d) => d.name === p.name)
-    if (!def) continue
-    if (def.main) chart.createIndicator({ name: def.name, calcParams: p.params, paneId: CANDLE_PANE }, true)
-    else chart.createIndicator({ name: def.name, calcParams: p.params })
-  }
+/** Sinkronkan indikator MT5 ke chart; ruang kanan bar terakhir disesuaikan agar nilai masa depan (shift) terlihat. */
+function applyIndicators(chart: Chart, prefs: IndicatorInstance[], applied: Map<string, string>) {
+  syncMt5Indicators(chart, prefs, applied)
+  const bar = chart.getBarSpace().bar
+  chart.setOffsetRightDistance(Math.max(RIGHT_MARGIN_PX, (maxHorizon(prefs) + 2) * bar))
 }
 
 interface Props {
@@ -37,7 +36,7 @@ interface Props {
   digits: number
   tf: Tf
   chartType: ChartType
-  indicators: IndicatorPref[]
+  indicators: IndicatorInstance[]
   health: Health | undefined
   positions?: Position[]
   orders?: PendingOrder[]
@@ -65,6 +64,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   const replayRef = useRef(replay)
   replayRef.current = replay
   const resetSeen = useRef(-1)
+  const appliedRef = useRef(new Map<string, string>())   // id instance → tanda terakhir yang diterapkan ke chart
   const latest = useRef({ chartType, indicators: shownIndicators })
   latest.current = { chartType, indicators: shownIndicators }
 
@@ -75,7 +75,8 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     if (!chart) return
     chartRef.current = chart
     chart.setStyles({ candle: { type: latest.current.chartType } })
-    applyIndicators(chart, latest.current.indicators)
+    appliedRef.current = new Map()
+    applyIndicators(chart, latest.current.indicators, appliedRef.current)
     chart.setSymbol({ ticker: symbol, pricePrecision: digits, volumePrecision: 0 })
     chart.setPeriod(PERIOD[tf])
     let unsub: (() => void) | undefined
@@ -177,7 +178,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   }, [dataReady, digits])
 
   useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
-  useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, shownIndicators) }, [shownIndicators])
+  useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, shownIndicators, appliedRef.current) }, [shownIndicators])
 
   // lapisan gambar mendapat chart setelah data awal masuk (overlay butuh bar untuk memetakan waktu)
   const onChartRef = useRef(onChart)

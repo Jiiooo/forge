@@ -398,3 +398,28 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 .check { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: 13px; }
 .row-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 8px 10px; }
 .modal-body .row-actions { padding: 12px 0 0; }
+
+/* dialog indikator MT5 (T7B-1) */
+.ind-note { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
+.ind-note button { background: none; border: 0; color: inherit; cursor: pointer; }
+.modal-body h4 { margin: 12px 0 6px; font-size: 13px; color: var(--muted, #9aa0a6); font-weight: 600; }
+.ind-name.off { opacity: .5; }
+.ind-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.ind-actions button, .ind-editor-head button { min-width: 32px; min-height: 32px; cursor: pointer; }
+.ind-search { width: 100%; margin-bottom: 6px; min-height: 34px; }
+.ind-group-title { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .6; margin: 10px 0 2px; }
+.ind-add { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); padding: 8px 4px; color: inherit; cursor: pointer; min-height: 36px; }
+.ind-add:hover { background: var(--panel2); }
+.ind-editor-head { display: flex; align-items: center; gap: 10px; }
+.ind-form { display: grid; gap: 8px; }
+.ind-field { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; font-size: 13px; }
+.ind-field input:not([type=checkbox]), .ind-field select { width: 100%; min-height: 32px; }
+.ind-field .field-err { grid-column: 2; }
+.field-err { color: var(--down); font-size: 12px; }
+.ind-style-row { display: grid; grid-template-columns: 1fr 40px 64px 92px; gap: 6px; align-items: center; font-size: 13px; }
+.ind-style-row input[type=color] { width: 40px; height: 32px; padding: 0; }
+@media (max-width: 480px) {
+  .ind-style-row { grid-template-columns: 1fr 40px 60px 84px; gap: 4px; }
+  .ind-field { grid-template-columns: 1fr; gap: 2px; }
+  .ind-field .field-err { grid-column: 1; }
+}

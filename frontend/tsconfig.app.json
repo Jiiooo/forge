@@ -22,5 +22,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/indicators/mt5/golden.ts", "src/indicators/mt5/golden.test.ts", "src/indicators/mt5/perf.test.ts"]
 }
