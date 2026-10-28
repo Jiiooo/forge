@@ -32,6 +32,8 @@ RESTART_WINDOW_S = 600
 STABLE_RESET_S = 600
 STOP_STATES = {State.IDENTITY_MISMATCH, State.NEEDS_LOGIN}  # dari worker: jangan restart otomatis
 SYMBOLS_CACHE_S = 600
+KEY_BLOCK_PREFIX = "Order diblokir untuk akun"   # T7A-5: alasan penolakan karena kunci real (bukan keadaan sementara)
+REAL_SERVER_LOCKED = "Trading real belum diizinkan di server (TRADEDESK_ALLOW_REAL)"
 
 
 class WorkerHandle(Protocol):
@@ -175,8 +177,10 @@ class Supervisor:
                  on_heartbeat: Callable[[Heartbeat], None] = lambda hb: None,
                  spawn: Callable[[AccountSpec], WorkerHandle] | None = None, request_timeout_s: float = 10.0,
                  store: CommandStore | None = None, db_path: str | None = None,
-                 now_ms: Callable[[], int] = lambda: int(time.time() * 1000)) -> None:
+                 now_ms: Callable[[], int] = lambda: int(time.time() * 1000),
+                 real_allowed: Callable[[str], str | None] = lambda a: REAL_SERVER_LOCKED) -> None:
         self.on_event = on_event
+        self.real_allowed = real_allowed   # T7A-5: None = kunci server + akun lengkap; selain itu alasan penolakan
         self.on_offset = on_offset
         self.on_heartbeat_cb = on_heartbeat
         self.request_timeout_s = request_timeout_s
@@ -322,9 +326,14 @@ class Supervisor:
         mode = acc.last_heartbeat.trade_mode if acc.last_heartbeat else None
         if mode is None:
             return "Mode akun belum diketahui"
-        if mode != "demo":
-            return f"Order diblokir untuk akun {mode.upper()}"
-        return None
+        if mode == "demo":
+            return None
+        if mode in ("real", "contest"):
+            why = self.real_allowed(account_id)
+            if why is None:
+                return None
+            return f"{KEY_BLOCK_PREFIX} {mode.upper()}: {why}"
+        return f"{KEY_BLOCK_PREFIX} {mode.upper()}"
 
     def submit(self, account_id: str, client_id: str) -> None:
         """Serahkan perintah QUEUED ke worker. Pemanggil wajib cek trade_block_reason dulu."""

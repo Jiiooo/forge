@@ -1,6 +1,6 @@
 # Tugas: T7A-5 — Trading di akun real dengan kunci tiga lapis
 
-Status: SIAP
+Status: SELESAI (menunggu review Opus)
 Perancang: Opus · Pelaksana: Sonnet
 Wajib setelah selesai: `/review` Opus (kode order/akun) dan `/cso`.
 
@@ -49,6 +49,13 @@ Supervisor menerima fungsi `real_allowed(account_id) -> str | None` (disuntik da
 - Tab Bot: saklar "Izinkan bot di real" per bot (ketik id bot), hanya tampil untuk bot di akun non-demo; badge REAL.
 - Layar 375 px tetap terbaca.
 
+### Tambahan 2026-10-28: lapis worker
+`WorkerCore._account_block` (worker.py) menolak SETIAP order non-demo sebelum `order_send`, lepas dari `trade_block_reason`; tanpa perubahan di sana kunci 1–3 tidak berguna. Keputusan Opus (disetujui pengguna di sesi ini): lapis worker tetap memeriksa sendiri, tidak hanya percaya flag dari supervisor.
+1. Cek identitas terminal dan pembacaan `trade_mode` dari `account_info()` tetap. `demo` tidak berubah. `real`/`contest` diizinkan HANYA bila (i) `os.environ.get("TRADEDESK_ALLOW_REAL") == "1"` di proses worker (diwarisi dari server saat spawn) DAN (ii) baris `accounts` akun itu di DB punya `real_enabled_at` terisi dan `real_login`/`real_server` sama dengan `ai.login`/`ai.server` terminal saat itu. Selain itu ditolak dengan pesan yang menyebut kunci yang kurang. Mode lain/unknown tetap ditolak.
+2. Pembacaan DB lewat koneksi `CommandStore` worker: metode baru `CommandStore.real_key(account_id) -> (real_enabled_at, real_login, real_server)`; tabel/kolom/baris tidak ada → terkunci. Worker tanpa store tetap tidak bisa order.
+3. Tidak ada flag baru di `ExecuteCommand`. Selain `_account_block` dan `real_key`, worker tidak diubah.
+4. Tes: `test_real_keys.py` (matriks worker env × kunci DB × login terminal).
+
 ## Lingkup
 - Boleh diubah: `config.py` (`allow_real`), `registry.py` (kolom real + `account_events`), `supervisor.py` (`trade_block_reason` + injeksi `real_allowed`), `api.py` (route di atas, wiring, catat `real_order` di `submit_command`), `auth.py` (verifikasi password ulang dengan penghitung gagal, tanpa mengubah login), `bots.py` (rem 2, BLOCKED_REAL buka blokir, resume real → PAUSED, kolom `allow_real`), frontend (`api.ts`, `App.tsx`, `OrderPanel.tsx`, cockpit, `bots/*`, `accounts/*`, `StatusPanel.tsx`, CSS), tes baru `test_real_keys.py` + baris baru di tes yang ada, Vitest, file tugas ini.
 - TIDAK boleh disentuh: worker (cek identitas tetap), logika `orders.py` selain yang perlu dicatat, launcher/autostart/`run-tailscale.ps1` (env **tidak** ditambahkan ke skrip mana pun), DB/password pengguna, `accounts.json`, folder `D:\MT5\*`, server port 8000.
@@ -75,5 +82,26 @@ Supervisor menerima fungsi `real_allowed(account_id) -> str | None` (disuntik da
 - Rencana tidak cocok dengan kode yang ada
 
 ## Laporan (diisi pelaksana)
+
+Selesai 2026-10-28 (sesi Sonnet). Semua uji memakai fake; tidak ada server dengan `TRADEDESK_ALLOW_REAL=1`, DB/password pengguna tidak disentuh, tidak ada order ke akun real. Tidak ada skrip/launcher yang menyetel env itu (grep bersih).
+
+**Backend**
+- `config.py`: `Settings.allow_real` (persis `"1"`).
+- `registry.py`: kolom `accounts.real_enabled_at/real_login/real_server` (migrasi idempoten), tabel `account_events`, `real_state/set_real/clear_real/add_account_event/account_events`.
+- `auth.py`: `Auth.reauth` memakai penghitung gagal yang sama dengan login (5/5 menit → 429); `login` tidak berubah.
+- `supervisor.py`: `real_allowed` disuntik; `trade_block_reason` untuk real/contest None hanya bila `real_allowed` None; pesan `Order diblokir untuk akun REAL: <kunci yang kurang>` (awalan konstanta `KEY_BLOCK_PREFIX`); default tanpa injeksi = terkunci.
+- `api.py`: `real_block` (env + kunci akun + identitas), `POST /api/accounts/{id}/real-trading`, `GET /api/accounts/{id}/events`, `real_trading` di `GET /api/accounts`, `real_order` dicatat di `submit_command`, `PUT /api/bots/{id}/allow-real`, `POST /api/bots/{id}/unblock`, `mode` di baris cockpit.
+- `bots.py`: kolom `bots.allow_real`; rem 2 lolos untuk non-demo hanya bila `allow_real` dan `trade_block_reason` None (akun sementara tidak siap → ditolak `not_ready` tanpa memblokir bot; kunci kurang → `block_real` + `not_demo`); `create` bot real butuh kunci akun; `start`/restart: bot real yang RUNNING menjadi `PAUSED` + push (tidak pernah `resuming`); `set_allow_real`, `unblock`; `_tick_bot` tidak lagi memblokir bot real yang tiga kuncinya lengkap.
+- `worker.py` + `orders.py`: lapis worker (lihat "Tambahan 2026-10-28").
+
+**Frontend**: `trading/realKeys.ts` (`tradeUnlocked`), `RealTradingDialog`, `StatusPanel` (status kunci + tombol), `App.tsx`/`OrderPanel`/`PositionOrder` (`canTrade` lewat kunci, banner REAL, dialog "AKUN REAL" selalu, one-click tetap demo saja), cockpit (badge REAL + banner di konfirmasi), `BotsTab` (banner, saklar bot ketik id, Buka blokir, badge REAL), CSS `.real-banner`.
+
+**Tes**: `backend/tests/test_real_keys.py` (71 tes: env "1"/"true"/"yes"/"0", `trade_block_reason` mode × kunci, HTTP mode × env × kunci akun {mati, nyala, identitas beda}, route (401/429/422/403/CSRF/404), `account_events`, rem 2 bot, restart → PAUSED, matikan kunci → BLOCKED_REAL, buka blokir, saklar bot, worker env × DB × login terminal). Hasil: `pytest -q` 691 lulus (620 lama tanpa diubah), `npm test` 291 lulus, `npm run build` lulus.
+
+**Catatan untuk reviewer**
+- Kunci 2 tidak otomatis mematikan `bots.allow_real`; bot real yang kuncinya akun mati terblokir lewat rem 2 dan butuh "Buka blokir" setelah kunci dinyalakan lagi.
+- Cockpit memakai `trade_block_reason` yang sama; pesan cockpit tetap "akun REAL diblokir" bila terkunci.
+- Dua lapis (supervisor + worker) sengaja berdiri sendiri: env harus ada di server DAN di proses worker (diwarisi saat spawn); mengubah env butuh restart server.
+- Uji nyata dengan akun real sengaja tidak dilakukan; order real pertama oleh pengguna setelah `/review` + `/cso`.
 
 ## Review (diisi perancang)

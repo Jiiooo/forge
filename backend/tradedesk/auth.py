@@ -84,6 +84,18 @@ class Auth:
         self.registry.create_session(token_hash(token), int(self.now()) + SESSION_S)
         return token
 
+    def reauth(self, password: str, ip: str) -> None:
+        """Verifikasi ulang password untuk aksi sensitif (T7A-5). Memakai penghitung gagal yang sama dengan login."""
+        if not self.has_password():
+            raise LoginError(503, "Password aplikasi belum diset")
+        q = self._prune(ip)
+        if len(q) >= MAX_FAILS:
+            raise LoginError(429, "Terlalu banyak percobaan gagal. Coba lagi dalam 5 menit.")
+        if not self._verify(password):
+            q.append(self.now())
+            raise LoginError(401, "Password salah")
+        q.clear()
+
     def session_valid(self, token: str | None) -> bool:
         if not token:
             return False

@@ -337,6 +337,16 @@ class CommandStore:
             cols = [c[0] for c in cur.description]
             return [_row_to_dict(cols, r) for r in cur.fetchall()]
 
+    def real_key(self, account_id: str) -> tuple[int | None, int | None, str | None]:
+        """Kunci akun trading real (T7A-5): (real_enabled_at, real_login, real_server). Tabel/kolom/baris tidak ada → terkunci."""
+        try:
+            with self.lock:
+                r = self.conn.execute("SELECT real_enabled_at, real_login, real_server FROM accounts "
+                                      "WHERE id=? AND deleted_at IS NULL", (account_id,)).fetchone()
+        except sqlite3.Error:
+            return (None, None, None)
+        return (r[0], r[1], r[2]) if r else (None, None, None)
+
     # ---- membuat & membaca ----
     def create(self, client_id: str, account_id: str, kind: str, req: dict, now_ms: int) -> tuple[dict, bool]:
         """Buat perintah QUEUED. client_id sama + isi sama → kembalikan yang lama (created=False);

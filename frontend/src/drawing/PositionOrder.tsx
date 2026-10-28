@@ -3,6 +3,7 @@ import { api, live, newClientId, sendCommand, type CalcResult, type Command, typ
 import { ConfirmDialog } from '../trading/ConfirmDialog'
 import { blockingCommand } from '../trading/useTrading'
 import { fmt, money, parseNum, validateDraft, type Draft } from '../trading/validate'
+import { isRealMode, tradeUnlocked } from '../trading/realKeys'
 import { positionStats } from './geometry/projection'
 import { draftFromPosition, sideOf } from './positionDraft'
 import type { Drawing } from './store'
@@ -13,6 +14,7 @@ interface Props {
   symbol: string
   label: string
   tradeMode: string | null
+  realKeys?: import('../api').RealKeys | null
   ready: boolean
   commands: Command[]
   settings: TradeSettings | null
@@ -20,7 +22,7 @@ interface Props {
 }
 
 /** Bagian properti Long/Short: lot dari % risiko, lalu "Kirim order" (selalu lewat konfirmasi, rencana §5). */
-export function PositionOrder({ drawing: d, accountId, symbol, label, tradeMode, ready, commands, settings, setExtra }: Props) {
+export function PositionOrder({ drawing: d, accountId, symbol, label, tradeMode, realKeys, ready, commands, settings, setExtra }: Props) {
   const [spec, setSpec] = useState<SymbolSpec | null>(null)
   const [quote, setQuote] = useState<{ bid: number; ask: number } | null>(null)
   const [riskPct, setRiskPct] = useState('1')
@@ -60,8 +62,9 @@ export function PositionOrder({ drawing: d, accountId, symbol, label, tradeMode,
   useEffect(() => () => setExtra(d.id, ''), [d.id, setExtra])
 
   const isDemo = tradeMode === 'demo'
+  const unlocked = tradeUnlocked(tradeMode, realKeys)
   const blocking = blockingCommand(commands, symbol)
-  const disabled = !ready || !spec || !quote || !shown || !!shown.note || busy || !!blocking || !isDemo
+  const disabled = !ready || !spec || !quote || !shown || !!shown.note || busy || !!blocking || !unlocked
 
   const open = () => {
     setError(''); setSent('')
@@ -94,7 +97,7 @@ export function PositionOrder({ drawing: d, accountId, symbol, label, tradeMode,
     if (!confirm) return []
     const dr = confirm.draft
     return [
-      { label: 'Akun', value: <><span className={`badge ${isDemo ? 'demo' : 'real'}`}>{isDemo ? 'DEMO' : (tradeMode ?? '?').toUpperCase()}</span> {accountId}</> },
+      { label: 'Akun', value: <><span className={`badge ${isDemo ? 'demo' : 'real'}`}>{isDemo ? 'DEMO' : isRealMode(tradeMode) ? 'AKUN REAL' : (tradeMode ?? '?').toUpperCase()}</span> {accountId}</> },
       { label: 'Simbol', value: label },
       { label: 'Arah', value: <span className={`side-b ${dr.side}`}>{dr.side.toUpperCase()} {dr.type}</span> },
       { label: 'Lot', value: dr.volume },
@@ -112,13 +115,13 @@ export function PositionOrder({ drawing: d, accountId, symbol, label, tradeMode,
       <input id="po-risk" className="po-risk" inputMode="decimal" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} />
       <span className="small">{status}</span>
       <button className={`primary tone-${side}`} disabled={disabled} onClick={open}
-              title={!isDemo ? 'Order hanya untuk akun demo' : blocking ? `Ada perintah ${blocking.status}` : 'Kirim order dari gambar'}>
+              title={!unlocked ? 'Order diblokir: kunci trading real belum lengkap' : blocking ? `Ada perintah ${blocking.status}` : 'Kirim order dari gambar'}>
         Kirim order
       </button>
       {error && <span className="error small" role="alert">{error}</span>}
       {sent && <span className="small" aria-live="polite">{sent}</span>}
       {confirm && (
-        <ConfirmDialog title="Konfirmasi order dari gambar" rows={rows} busy={busy} error={error} tone={confirm.draft.side}
+        <ConfirmDialog title={isRealMode(tradeMode) ? 'Konfirmasi order dari gambar — AKUN REAL' : 'Konfirmasi order dari gambar'} rows={rows} busy={busy} error={error} tone={confirm.draft.side}
                        confirmLabel={`Kirim ${confirm.draft.side.toUpperCase()}`} onConfirm={() => send(confirm)} onClose={() => setConfirm(null)} />
       )}
     </span>

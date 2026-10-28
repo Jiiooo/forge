@@ -20,7 +20,9 @@ export interface Account {
   trade_mode?: string | null   // T7A-3: dari heartbeat worker; null bila belum diketahui
   deletable?: boolean          // false bila ini akun terakhir
   terminal_dir?: string        // folder terminal yang dihapus permanen bersama akun
+  real_trading?: RealKeys      // T7A-5: status kunci trading real (kunci 1 server, kunci 2 akun)
 }
+export interface RealKeys { server_allowed: boolean; account_enabled: boolean; identity_ok: boolean }
 
 // ---- T7A-3: tambah / hapus akun ----
 export type PendingState =
@@ -111,6 +113,7 @@ export interface CockpitRow {
   account_id: string; label: string; broker_symbol: string | null; entry: number | null; lot: number | null
   risk_usd: number | null; risk_pct_real: number | null; margin: number | null; free_margin_after: number | null
   spread_points: number | null; blocked: string | null
+  mode?: string | null         // T7A-5: trade_mode akun (REAL ditandai di cockpit)
 }
 export interface OpenRiskItem { kind: 'position' | 'order'; ticket: number; symbol: string; risk_usd: number | null; no_sl: boolean }
 export interface OpenRisk {
@@ -131,6 +134,8 @@ export interface BotRow {
   id: string; strategy: string; account_id: string; symbol: string; tf: string
   params: Record<string, number>; limits: BotLimits; state: BotState; state_reason: string; updated_at: number
   resuming: boolean; open_count: number
+  allow_real?: boolean         // T7A-5: kunci 3 (saklar bot di akun real)
+  mode?: string | null         // trade_mode akun bot
   pnl_today: { realized: number; floating: number; total: number; day: number } | null
 }
 export interface BotListing {
@@ -225,6 +230,8 @@ export const api = {
   startAddAccount: (id: string, label?: string) => req<PendingAccount>('POST', '/accounts/pending', { id, label: label || null }, true),
   confirmAddAccount: () => req<PendingAccount>('POST', '/accounts/pending/confirm', {}, true),
   cancelAddAccount: () => req<PendingAccount>('POST', '/accounts/pending/cancel', {}, true),
+  setRealTrading: (id: string, enable: boolean, confirmId?: string, password?: string) =>
+    req<RealKeys>('POST', `/accounts/${q(id)}/real-trading`, enable ? { enable, confirm_id: confirmId, password } : { enable }, true),
   deleteAccount: (id: string, confirmId: string, forceUnverified = false) =>
     req<DeleteResult>('DELETE', `/accounts/${q(id)}`, { confirm_id: confirmId, force_unverified: forceUnverified }, true),
   symbols: (id: string) => req<SymbolRow[]>('GET', `/symbols?account_id=${q(id)}`),
@@ -269,6 +276,9 @@ export const api = {
     remove: (id: string) => req<{ deleted: boolean }>('DELETE', `/bots/${q(id)}`, undefined, true),
     start: (id: string) => req<{ bot: BotRow }>('POST', `/bots/${q(id)}/start`, {}, true),
     pause: (id: string) => req<{ bot: BotRow }>('POST', `/bots/${q(id)}/pause`, {}, true),
+    allowReal: (id: string, enable: boolean, confirmId?: string) =>
+      req<{ bot: BotRow }>('PUT', `/bots/${q(id)}/allow-real`, { enable, confirm_id: confirmId }, true),
+    unblock: (id: string) => req<{ bot: BotRow }>('POST', `/bots/${q(id)}/unblock`, {}, true),
     events: (id: string, limit = 50) => req<{ events: BotEvent[] }>('GET', `/bots/${q(id)}/events?limit=${limit}`),
     kill: () => req<{ killed: boolean }>('GET', '/bots/kill'),
     setKill: (killed: boolean) => req<{ killed: boolean }>('PUT', '/bots/kill', { killed }, true),

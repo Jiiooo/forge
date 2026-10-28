@@ -8,6 +8,8 @@ import { MobileNav, type MobileView } from './components/MobileNav'
 import { StatusPanel } from './components/StatusPanel'
 import { AddAccountDialog } from './accounts/AddAccountDialog'
 import { DeleteAccountDialog } from './accounts/DeleteAccountDialog'
+import { RealTradingDialog } from './accounts/RealTradingDialog'
+import { isRealMode, tradeUnlocked } from './trading/realKeys'
 import { SymbolMap } from './components/SymbolMap'
 import { SymbolSearch } from './components/SymbolSearch'
 import { Topbar } from './components/Topbar'
@@ -73,6 +75,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [hidden, setHidden] = useState<Hidden>({ drawings: false, indicators: false, positions: false })
   const [drawer, setDrawer] = useState(false)   // HP: laci alat gambar
   const [accountDlg, setAccountDlg] = useState<'add' | Account | null>(null)
+  const [realDlg, setRealDlg] = useState<Account | null>(null)
+  const reloadAccounts = () => { api.accounts().then(setAccounts, (e: Error) => setError(e.message)) }
 
   useEffect(() => {
     live.start()
@@ -146,6 +150,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const changeWatch = (list: string[]) => { setWatch(list); api.putWatchlist(accountId, list).catch((e: Error) => setError(e.message)) }
   const account = accounts.find((a) => a.id === accountId)!
   const tradeMode = health[accountId]?.trade_mode ?? null
+  const realKeys = account.real_trading ?? null
+  const unlocked = tradeUnlocked(tradeMode, realKeys)
   const moveAlert = async (line: AlertLine, price: number): Promise<string | null> => {
     try {
       await api.alerts.update(line.id, { version: line.version, price })
@@ -159,7 +165,10 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const statusPanel = (
     <>
       <StatusPanel accounts={accounts} health={health} onRetry={(id) => api.retry(id).catch(() => {})}
-                   onAdd={() => setAccountDlg('add')} onDelete={(a) => setAccountDlg(a)} />
+                   onAdd={() => setAccountDlg('add')} onDelete={(a) => setAccountDlg(a)}
+                   onAllowReal={(a) => setRealDlg(a)}
+                   onDisableReal={(a) => api.setRealTrading(a.id, false).then(reloadAccounts, (e: Error) => setError(e.message))} />
+      {realDlg && <RealTradingDialog account={realDlg} onClose={() => setRealDlg(null)} onDone={reloadAccounts} />}
       {accountDlg === 'add' && <AddAccountDialog onClose={() => setAccountDlg(null)} onAdded={() => {}} />}
       {accountDlg && accountDlg !== 'add' && <DeleteAccountDialog account={accountDlg} onClose={() => setAccountDlg(null)} onDeleted={() => {}} />}
       {accountId && <TradeSettingsForm accountId={accountId} />}
@@ -190,7 +199,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
         <main className="center">
           <LiveChart accountId={accountId} symbol={per.symbol} digits={digits(per.symbol)} tf={per.tf}
                      chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
-                     positions={trading.positions} orders={trading.orders} canTrade={ready && tradeMode === 'demo'}
+                     positions={trading.positions} orders={trading.orders} canTrade={ready && unlocked}
                      onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
                      replay={replay.source} onPickBar={replay.mode === 'pick' ? replay.pickBar : undefined}>
             <ReplayBar replay={replay} />
@@ -202,7 +211,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
             <FloatingProps drawings={drawings} onAlert={replaying ? undefined : () => setDialog('drawingalert')}>
               {drawings.selected && POSITION_TOOLS.has(drawings.selected.tool) && (
                 <PositionOrder drawing={drawings.selected} accountId={accountId} symbol={per.symbol} label={display(per.symbol)}
-                               tradeMode={tradeMode} ready={ready && !replay.source} commands={trading.commands} settings={tradeSettings}
+                               tradeMode={tradeMode} realKeys={realKeys} ready={ready && !replay.source} commands={trading.commands} settings={tradeSettings}
                                setExtra={drawings.setExtra} />
               )}
             </FloatingProps>
@@ -218,7 +227,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
             <button className={`draw-fab ${drawer ? 'open' : ''}`} aria-label="Alat gambar" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)}>✎</button>
           </LiveChart>
           <TradeTabs accountId={accountId} state={trading} digits={digits} display={display}
-                     canTrade={ready && tradeMode === 'demo'} tab={view === 'accounts' ? 'accounts' : undefined}
+                     canTrade={ready && unlocked} tab={view === 'accounts' ? 'accounts' : undefined}
                      accountsPanel={statusPanel}
                      drawingsPanel={<ObjectTree drawings={drawings} digits={digits(per.symbol)} />}
                      alertsPanel={<AlertsTab alerts={alerts.alerts} monitored={alerts.monitored} accountId={accountId} display={display}
@@ -231,12 +240,12 @@ function Main({ onLogout }: { onLogout: () => void }) {
             <button role="tab" aria-selected={sideTab === 'watch'} className={sideTab === 'watch' ? 'on' : ''} onClick={() => setSideTab('watch')}>Watchlist</button>
             <button role="tab" aria-selected={sideTab === 'bot'} className={sideTab === 'bot' ? 'on' : ''} onClick={() => setSideTab('bot')}>Bot</button>
           </div>
-          {sideTab === 'bot' ? <BotsTab accountId={accountId} symbol={per.symbol} tf={per.tf} /> : (
+          {sideTab === 'bot' ? <BotsTab accountId={accountId} symbol={per.symbol} tf={per.tf} realAccount={isRealMode(tradeMode)} /> : (
           <Watchlist accountId={accountId} symbols={watch} display={display} digits={digits}
                      available={rows.map((r) => r.name)} active={per.symbol}
                      onSelect={(symbol) => { setPer({ symbol }); setView('chart') }} onChange={changeWatch} />
           )}
-          <OrderPanel accountId={accountId} symbol={per.symbol} label={display(per.symbol)} tradeMode={tradeMode}
+          <OrderPanel accountId={accountId} symbol={per.symbol} label={display(per.symbol)} tradeMode={tradeMode} realKeys={realKeys}
                       ready={ready} commands={trading.commands} settings={tradeSettings} onSettings={changeTradeSettings}
                       lockedReason={replaying ? 'Chart sedang replay' : undefined} />
         </div>

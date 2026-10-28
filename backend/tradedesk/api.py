@@ -38,7 +38,7 @@ from .push import PushError, PushStore, Pusher, validate_subscription
 from .logging_setup import setup_logging
 from .protocol import AccountSpec, State, TIMEFRAMES
 from .registry import Registry, load_accounts_file
-from .supervisor import Supervisor
+from .supervisor import REAL_SERVER_LOCKED, Supervisor
 from .symbols import propose
 
 MAX_CANDLES = 5000
@@ -179,6 +179,17 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             bots.on_event(evt)
         hub.broadcast(evt)
 
+    def real_block(account_id: str) -> str | None:
+        if not settings.allow_real:
+            return REAL_SERVER_LOCKED
+        saved = st["registry"].real_state(account_id)
+        if saved is None:
+            return "Trading real belum dinyalakan untuk akun ini"
+        acc = st["sup"].accounts.get(account_id)
+        if acc is None or saved["login"] != acc.spec.login or saved["server"] != acc.spec.server:
+            return "Identitas akun berubah sejak trading real dinyalakan; nyalakan ulang"
+        return None
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         registry = Registry(settings.db_path)
@@ -194,8 +205,12 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         replay_store = ReplayStore(settings.db_path)
         pusher = Pusher(push_store, settings.vapid_file or settings.db_path.with_name("vapid.pem"),
                         subject=settings.vapid_subject)
+        def real_allowed(account_id: str) -> str | None:
+            """Kunci 1 (env) + kunci 2 (saklar akun terikat login/server). Satu-satunya sumber keputusan order real."""
+            return real_block(account_id)
         sup = Supervisor(specs, on_event=on_sup_event, on_offset=registry.save_offset,
-                         on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path))
+                         on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path),
+                         real_allowed=real_allowed)
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
                   store=store, backup=BackupState(), drawings=drawings, templates=templates, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
         alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
@@ -389,7 +404,52 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         deletable = st["registry"].active_count() >= 2
         return [{"id": s.id, "broker": s.broker, "login": s.login, "server": s.server,
                  "health": sup.accounts[s.id].health().to_json(), "trade_mode": sup.accounts[s.id].health().trade_mode,
-                 "deletable": deletable, "terminal_dir": str(Path(s.terminal_path).parent)} for s in list(st["specs"].values()) if s.id in sup.accounts]
+                 "deletable": deletable, "terminal_dir": str(Path(s.terminal_path).parent),
+                 "real_trading": real_keys_view(s.id)} for s in list(st["specs"].values()) if s.id in sup.accounts]
+
+    def real_keys_view(account_id: str) -> dict:
+        saved = st["registry"].real_state(account_id)
+        acc = st["sup"].accounts[account_id]
+        ident = saved is not None and saved["login"] == acc.spec.login and saved["server"] == acc.spec.server
+        return {"server_allowed": settings.allow_real, "account_enabled": saved is not None, "identity_ok": ident}
+
+    @api.post("/accounts/{account_id}/real-trading", dependencies=[Depends(require_csrf)])
+    def real_trading(account_id: str, request: Request, body: dict = Body(...)) -> dict:
+        """Kunci 2 (T7A-5). Menyalakan butuh id akun + password aplikasi; mematikan langsung."""
+        spec = account(account_id)
+        reg: Registry = st["registry"]
+        enable = body.get("enable")
+        if not isinstance(enable, bool):
+            raise HTTPException(422, "enable wajib true/false")
+        if not enable:
+            was_on = reg.real_state(account_id) is not None
+            reg.clear_real(account_id)
+            if was_on:
+                reg.add_account_event(account_id, "real_disabled", {"login": spec.login, "server": spec.server})
+            return real_keys_view(account_id)
+        mode = trade_mode_of(account_id) if account_id in st["sup"].accounts else None
+        if mode not in ("real", "contest"):
+            raise HTTPException(403, "Hanya akun REAL/CONTEST yang bisa diizinkan trading real"
+                                if mode else "Mode akun belum diketahui; tunggu akun HEALTHY")
+        confirm_id, password = body.get("confirm_id"), body.get("password")
+        if not isinstance(confirm_id, str) or confirm_id != account_id:
+            raise HTTPException(422, "Ketik id akun dengan benar untuk konfirmasi")
+        if not isinstance(password, str) or not password:
+            raise HTTPException(422, "Password wajib diisi")
+        ip = request.client.host if request.client else "?"
+        try:
+            st["auth"].reauth(password, ip)
+        except LoginError as e:
+            raise HTTPException(e.status, e.message)
+        reg.set_real(account_id, spec.login, spec.server, int(time.time() * 1000))
+        reg.add_account_event(account_id, "real_enabled", {"login": spec.login, "server": spec.server, "mode": mode,
+                                                           "server_allowed": settings.allow_real})
+        return real_keys_view(account_id)
+
+    @api.get("/accounts/{account_id}/events")
+    def account_events(account_id: str, limit: int = Query(100, ge=1, le=500)) -> dict:
+        account(account_id)
+        return {"events": st["registry"].account_events(account_id, limit)}
 
     def admin_call(exc: AdminError) -> HTTPException:
         detail: Any = {"message": exc.message, **exc.extra} if exc.extra else exc.message
@@ -613,7 +673,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     async def cockpit_row(spec: AccountSpec, idea: dict) -> dict:
         row: dict = {"account_id": spec.id, "label": cockpit_label(spec), "broker_symbol": None, "entry": None,
                      "lot": None, "risk_usd": None, "risk_pct_real": None, "margin": None,
-                     "free_margin_after": None, "spread_points": None, "blocked": None}
+                     "free_margin_after": None, "spread_points": None, "blocked": None,
+                     "mode": trade_mode_of(spec.id)}
         sup: Supervisor = st["sup"]
         block = sup.trade_block_reason(spec.id)
         if block:
@@ -807,6 +868,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         except ValidationError as e:
             raise HTTPException(422, str(e))
         if created:
+            mode = trade_mode_of(acc_id)
+            if mode != "demo":
+                st["registry"].add_account_event(acc_id, "real_order", {"client_id": cid, "kind": kind, "mode": mode,
+                                                                         "symbol": req.get("symbol"), "volume": req.get("volume")})
             sup.submit(acc_id, cid)
             on_sup_event({"type": "command", "account_id": acc_id, "client_id": cid, "status": row["status"]})
         return row, created
@@ -1141,6 +1206,17 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     @api.post("/bots/{bot_id}/pause", dependencies=[Depends(require_csrf)])
     def pause_bot(bot_id: str) -> dict:
         return {"bot": bot_call(st["bots"].pause_bot, bot_id)}
+
+    @api.put("/bots/{bot_id}/allow-real", dependencies=[Depends(require_csrf)])
+    def bot_allow_real(bot_id: str, body: dict = Body(...)) -> dict:
+        enable, confirm_id = body.get("enable"), body.get("confirm_id")
+        if not isinstance(enable, bool):
+            raise HTTPException(422, "enable wajib true/false")
+        return {"bot": bot_call(st["bots"].set_allow_real, bot_id, enable, confirm_id)}
+
+    @api.post("/bots/{bot_id}/unblock", dependencies=[Depends(require_csrf)])
+    def bot_unblock(bot_id: str) -> dict:
+        return {"bot": bot_call(st["bots"].unblock, bot_id)}
 
     @api.get("/bots/{bot_id}/events")
     def bot_events(bot_id: str, limit: int = Query(50, ge=1, le=500)) -> dict:

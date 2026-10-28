@@ -33,6 +33,7 @@ class Settings:
     vapid_file: Path | None = field(default_factory=lambda: Path(v) if (v := os.environ.get("TRADEDESK_VAPID_FILE")) else None)
     vapid_subject: str = field(default_factory=lambda: os.environ.get("TRADEDESK_VAPID_SUBJECT", "mailto:tradedesk@localhost"))
     allow_remote: bool = field(default_factory=lambda: os.environ.get("TRADEDESK_ALLOW_REMOTE") == "1")
+    allow_real: bool = field(default_factory=lambda: os.environ.get("TRADEDESK_ALLOW_REAL") == "1")   # kunci 1 (T7A-5): persis "1"
     backup_dir: Path | None = field(default_factory=lambda: Path(v) if (v := os.environ.get("TRADEDESK_BACKUP_DIR")) else None)
     backup_keep: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_BACKUP_KEEP", "14"))))
     metrics_keep_months: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_METRICS_KEEP_MONTHS", "3"))))

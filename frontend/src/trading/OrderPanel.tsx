@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   api, live, newClientId, sendCommand, type CalcResult, type Command, type OrderType, type Quote, type Side,
-  type SymbolSpec, type TradeSettings,
+  type RealKeys, type SymbolSpec, type TradeSettings,
 } from '../api'
 import { ConfirmDialog } from './ConfirmDialog'
 import { blockingCommand } from './useTrading'
+import { isRealMode, missingKeys, tradeUnlocked } from './realKeys'
 import { decimalsOf, fmt, money, parseNum, roundLot, validateDraft, type Draft } from './validate'
 
 const STATUS_TEXT: Record<string, string> = {
@@ -17,6 +18,7 @@ interface Props {
   symbol: string
   label: string
   tradeMode: string | null
+  realKeys?: RealKeys | null            // T7A-5: kunci akun real; tanpa ini hanya demo yang boleh
   ready: boolean
   commands: Command[]
   settings: TradeSettings | null
@@ -24,7 +26,7 @@ interface Props {
   lockedReason?: string                 // mis. "Chart sedang replay": tombol order nonaktif
 }
 
-export function OrderPanel({ accountId, symbol, label, tradeMode, ready, commands, settings, onSettings, lockedReason }: Props) {
+export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, ready, commands, settings, onSettings, lockedReason }: Props) {
   const [spec, setSpec] = useState<SymbolSpec | null>(null)
   const [quote, setQuote] = useState<{ bid: number; ask: number } | null>(null)
   const [type, setType] = useState<OrderType>('market')
@@ -53,6 +55,8 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, ready, command
 
   const digits = spec?.digits ?? 5
   const isDemo = tradeMode === 'demo'
+  const isReal = isRealMode(tradeMode)
+  const unlocked = tradeUnlocked(tradeMode, realKeys)
   const blocking = blockingCommand(commands, symbol)
   const lastCmd = last ? commands.find((c) => c.client_id === last.cid) : undefined
   const volume = parseNum(lot) ?? NaN
@@ -121,12 +125,12 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, ready, command
   }
 
   const spread = quote && spec ? Math.round((quote.ask - quote.bid) / spec.point) : null
-  const disabled = !ready || !spec || !quote || busy || !!blocking || !isDemo || !!lockedReason
+  const disabled = !ready || !spec || !quote || busy || !!blocking || !unlocked || !!lockedReason
   const confirmRows = useMemo(() => {
     if (!confirm) return []
     const d = confirm.draft
     return [
-      { label: 'Akun', value: <><span className={`badge ${isDemo ? 'demo' : 'real'}`}>{isDemo ? 'DEMO' : (tradeMode ?? '?').toUpperCase()}</span> {accountId}</> },
+      { label: 'Akun', value: <><span className={`badge ${isDemo ? 'demo' : 'real'}`}>{isDemo ? 'DEMO' : isReal ? 'AKUN REAL' : (tradeMode ?? '?').toUpperCase()}</span> {accountId}</> },
       { label: 'Simbol', value: label },
       { label: 'Arah', value: <span className={`side-b ${d.side}`}>{d.side.toUpperCase()} {d.type === 'market' ? 'market' : d.type}</span> },
       { label: 'Lot', value: d.volume },
@@ -134,7 +138,7 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, ready, command
       { label: 'SL / TP', value: `${d.sl ? fmt(d.sl, digits) : '—'} / ${d.tp ? fmt(d.tp, digits) : '—'}` },
       { label: 'Risiko', value: risk && d.sl ? `${money(risk.risk_money)} ${risk.currency} (${risk.risk_pct}%)` : d.sl ? '…' : 'tanpa SL' },
     ]
-  }, [confirm, risk, quote, digits, label, accountId, isDemo, tradeMode])
+  }, [confirm, risk, quote, digits, label, accountId, isDemo, isReal, tradeMode])
 
   return (
     <section className={`order-panel ${open ? 'open' : ''}`} aria-label="Panel order">
@@ -146,7 +150,12 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, ready, command
         <span className="muted small">{spread == null ? '' : `spread ${spread}`}</span>
       </div>
       {lockedReason && <p className="blocked" role="alert">{lockedReason}</p>}
-      {!isDemo && tradeMode && <p className="blocked" role="alert">Order diblokir untuk akun ini ({tradeMode.toUpperCase()})</p>}
+      {isReal && <p className="real-banner" role="status">REAL — order memakai uang sungguhan</p>}
+      {!unlocked && tradeMode && (
+        <p className="blocked" role="alert">
+          Order diblokir untuk akun ini ({tradeMode.toUpperCase()}){isReal ? `: ${missingKeys(realKeys).join('; ')}` : ''}
+        </p>
+      )}
       <div className="seg" role="tablist" aria-label="Tipe order">
         {(['market', 'limit', 'stop'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={type === t} className={type === t ? 'on' : ''} onClick={() => setType(t)}>
@@ -213,7 +222,7 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, ready, command
         </p>
       )}
       {confirm && (
-        <ConfirmDialog title="Konfirmasi order" rows={confirmRows} busy={busy} error={error}
+        <ConfirmDialog title={isReal ? 'Konfirmasi order — AKUN REAL' : 'Konfirmasi order'} rows={confirmRows} busy={busy} error={error}
                        tone={confirm.draft.side} confirmLabel={`Kirim ${confirm.draft.side.toUpperCase()}`}
                        onConfirm={() => send(confirm)} onClose={() => setConfirm(null)} />
       )}

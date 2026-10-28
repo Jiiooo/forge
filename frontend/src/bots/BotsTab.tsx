@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, type BotEvent, type BotLimits, type BotListing, type BotRow, type Tf } from '../api'
 import { ConfirmDialog } from '../trading/ConfirmDialog'
+import { Modal } from '../components/Modal'
+import { isRealMode } from '../trading/realKeys'
 
 const POLL_MS = 5000
 const STATE_TEXT: Record<string, string> = {
   STOPPED: 'Berhenti', RUNNING: 'Berjalan', PAUSED: 'Dijeda', PAUSED_UNCERTAIN: 'Dijeda: perintah tidak pasti',
-  HALTED_DAILY_LOSS: 'Berhenti: rugi harian', BLOCKED_REAL: 'Diblokir: akun bukan demo',
+  HALTED_DAILY_LOSS: 'Berhenti: rugi harian', BLOCKED_REAL: 'Diblokir: kunci trading real belum lengkap',
 }
 const STATE_CLASS: Record<string, string> = { RUNNING: 'up', HALTED_DAILY_LOSS: 'down', BLOCKED_REAL: 'down', PAUSED_UNCERTAIN: 'warn-t', PAUSED: 'warn-t' }
 const LIMIT_FIELDS: [keyof BotLimits, string][] = [
@@ -16,7 +18,8 @@ const EVENT_TEXT: Record<string, string> = {
   halted_daily_loss: 'Berhenti: rugi harian', new_broker_day_resume: 'Lanjut: hari broker baru', paused_uncertain: 'Dijeda: perintah tidak pasti',
   uncertain_cleared: 'Perintah tidak pasti selesai', resumed_after_restart: 'Dilanjutkan setelah restart', resume_blocked: 'Tidak dilanjutkan',
   strategy_error: 'Strategi error', paused_strategy_error: 'Dijeda: strategi error', blocked_real: 'Diblokir: akun bukan demo',
-  config_changed: 'Batas/parameter diubah', kill_on: 'Saklar mati: aktif', kill_off: 'Saklar mati: dilepas', close_positions: 'Tutup posisi bot',
+  paused_real_restart: 'Dijeda setelah restart (akun REAL)', unblocked: 'Blokir dibuka', bot_real_enabled: 'Saklar bot real dinyalakan',
+  bot_real_disabled: 'Saklar bot real dimatikan', config_changed: 'Batas/parameter diubah', kill_on: 'Saklar mati: aktif', kill_off: 'Saklar mati: dilepas', close_positions: 'Tutup posisi bot',
 }
 
 function eventLine(e: BotEvent): string {
@@ -83,6 +86,8 @@ function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; on
   const [editingParams, setEditingParams] = useState(false)
   const [events, setEvents] = useState<BotEvent[] | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
+  const [realDlg, setRealDlg] = useState(false)
+  const [typedId, setTypedId] = useState('')
   const [busy, setBusy] = useState(false)
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true)
@@ -97,6 +102,7 @@ function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; on
     <div className="bot-card" data-testid={`bot-${bot.id}`}>
       <div className="bot-head">
         <b>{bot.strategy}</b> · {bot.symbol} {bot.tf}
+        {isRealMode(bot.mode) && <> <span className="badge real">REAL</span></>}
         <span className="muted small"> · {bot.account_id}</span>
       </div>
       <div className={`bot-state ${STATE_CLASS[bot.state] ?? 'muted'}`}>
@@ -110,6 +116,12 @@ function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; on
       <div className="bot-actions">
         {canStart && <button disabled={busy} onClick={() => act(() => api.bots.start(bot.id))}>Mulai</button>}
         {canPause && <button disabled={busy} onClick={() => act(() => api.bots.pause(bot.id))}>Jeda</button>}
+        {bot.state === 'BLOCKED_REAL' && bot.allow_real && (
+          <button disabled={busy} onClick={() => act(() => api.bots.unblock(bot.id))}>Buka blokir</button>
+        )}
+        {isRealMode(bot.mode) && (bot.allow_real
+          ? <button disabled={busy} onClick={() => act(() => api.bots.allowReal(bot.id, false))}>Matikan bot di real</button>
+          : <button className="danger" disabled={busy} onClick={() => { setTypedId(''); setRealDlg(true) }}>Izinkan bot di real</button>)}
         <button onClick={() => setEditing((x) => !x)}>Batas</button>
         <button onClick={() => setEditingParams((x) => !x)}>Parameter</button>
         <button onClick={() => { if (events === null) loadEvents(); else setEvents(null) }}>Kejadian</button>
@@ -123,6 +135,19 @@ function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; on
           {events.length === 0 && <li className="muted">Belum ada kejadian</li>}
           {events.map((e) => <li key={e.id} className={e.kind === 'rejected' || e.kind.includes('error') ? 'warn-t' : ''}>{eventLine(e)}</li>)}
         </ul>
+      )}
+      {realDlg && (
+        <Modal title={`Izinkan bot ${bot.id} di akun REAL`} onClose={() => setRealDlg(false)}>
+          <p className="blocked" role="alert">Bot akan mengirim order sungguhan memakai uang Anda tanpa konfirmasi per order.</p>
+          <label className="field">Ketik <b>{bot.id}</b> untuk konfirmasi
+            <input value={typedId} onChange={(e) => setTypedId(e.target.value)} aria-label="Ketik id bot" autoFocus />
+          </label>
+          <div className="row-actions">
+            <button className="primary tone-sell" disabled={busy || typedId !== bot.id}
+                    onClick={() => act(async () => { await api.bots.allowReal(bot.id, true, typedId); setRealDlg(false) })}>Izinkan bot di real</button>
+            <button onClick={() => setRealDlg(false)}>Batal</button>
+          </div>
+        </Modal>
       )}
       {confirmClose && (
         <ConfirmDialog title="Tutup semua posisi bot ini?" confirmLabel="Tutup posisi" tone="sell" busy={busy}
@@ -140,8 +165,8 @@ function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; on
   )
 }
 
-function NewBot({ listing, accountId, symbol, tf, onCreated, onError }: {
-  listing: BotListing; accountId: string; symbol: string; tf: Tf; onCreated: () => void; onError: (m: string) => void
+function NewBot({ listing, accountId, symbol, tf, real, onCreated, onError }: {
+  listing: BotListing; accountId: string; symbol: string; tf: Tf; real?: boolean; onCreated: () => void; onError: (m: string) => void
 }) {
   const names = Object.keys(listing.defaults.strategies)
   const [strategy, setStrategy] = useState(names[0] ?? 'sma_cross')
@@ -157,7 +182,7 @@ function NewBot({ listing, accountId, symbol, tf, onCreated, onError }: {
   return (
     <div className="bot-new">
       <div className="small muted">
-        Bot baru untuk {symbol} {tf} di akun ini. Bawaan: lot ≤ {d.lot_max}, risiko {d.risk_pct}%/order, rugi harian {d.daily_loss_pct}%, ≤ {d.max_positions} posisi. Akun demo saja.
+        Bot baru untuk {symbol} {tf} di akun ini. Bawaan: lot ≤ {d.lot_max}, risiko {d.risk_pct}%/order, rugi harian {d.daily_loss_pct}%, ≤ {d.max_positions} posisi. {real ? 'Akun REAL: butuh kunci server + akun, lalu saklar bot.' : 'Akun demo atau real yang sudah diizinkan.'}
         {dp && <> Parameter bawaan: {dp}.</>}
       </div>
       <select value={strategy} onChange={(e) => setStrategy(e.target.value)} aria-label="Strategi">
@@ -169,7 +194,7 @@ function NewBot({ listing, accountId, symbol, tf, onCreated, onError }: {
 }
 
 /** Tab Bot (panel samping): daftar bot, state + alasan, Mulai/Jeda, batas, P/L hari ini, kejadian terakhir. */
-export function BotsTab({ accountId, symbol, tf }: { accountId: string; symbol: string; tf: Tf }) {
+export function BotsTab({ accountId, symbol, tf, realAccount }: { accountId: string; symbol: string; tf: Tf; realAccount?: boolean }) {
   const [listing, setListing] = useState<BotListing | null>(null)
   const [error, setError] = useState('')
   const load = useCallback(() => { api.bots.list().then(setListing).catch((e: Error) => setError(e.message)) }, [])
@@ -182,11 +207,12 @@ export function BotsTab({ accountId, symbol, tf }: { accountId: string; symbol: 
   if (!listing) return <div className="pad muted">{error || 'Memuat bot…'}</div>
   return (
     <div className="bots-tab">
+      {realAccount && <div className="real-banner" role="status">REAL — bot di akun ini mengirim order sungguhan bila tiga kunci terbuka</div>}
       {listing.killed && <div className="blocked" role="alert">Saklar mati aktif: semua order bot ditolak server.</div>}
       {error && <p className="error" role="alert" onClick={() => setError('')}>{error}</p>}
       {listing.bots.length === 0 && <div className="small muted pad">Belum ada bot.</div>}
       {listing.bots.map((b) => <BotCard key={b.id} bot={b} reload={load} onError={setError} />)}
-      <NewBot listing={listing} accountId={accountId} symbol={symbol} tf={tf} onCreated={load} onError={setError} />
+      <NewBot listing={listing} accountId={accountId} symbol={symbol} tf={tf} real={realAccount} onCreated={load} onError={setError} />
     </div>
   )
 }

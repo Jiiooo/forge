@@ -130,3 +130,38 @@ describe('OrderPanel', () => {
     for (let i = 0; i < 50; i++) expect(apiMod.newClientId()).toMatch(/^[a-z0-9]{8}$/)
   })
 })
+
+describe('OrderPanel akun real (T7A-5)', () => {
+  const OPEN = { server_allowed: true, account_enabled: true, identity_ok: true }
+
+  function setupReal(keys: typeof OPEN | undefined, settings = SETTINGS) {
+    vi.spyOn(live, 'subscribeQuotes').mockImplementation(() => () => {})
+    vi.spyOn(api, 'symbolInfo').mockResolvedValue(SPEC)
+    vi.spyOn(api, 'calc').mockResolvedValue({ volume: 0.1, risk_money: 80, risk_pct: 0.8, margin: 209, currency: 'USD', note: '' })
+    const create = vi.spyOn(api, 'createCommand').mockImplementation(async (cid) => ({ command: cmdOf(cid, 'QUEUED'), created: true }))
+    render(<OrderPanel accountId="ex1" symbol="XAUUSD" label="XAUUSD" tradeMode="real" realKeys={keys} ready commands={[]}
+                       settings={settings} onSettings={vi.fn()} />)
+    return { create }
+  }
+
+  it.each([
+    [undefined], [{ ...OPEN, server_allowed: false }], [{ ...OPEN, account_enabled: false }], [{ ...OPEN, identity_ok: false }],
+  ])('kunci kurang → tombol terkunci dan banner REAL tampil', async (keys) => {
+    setupReal(keys)
+    await waitFor(() => expect(api.symbolInfo).toHaveBeenCalled())
+    expect(screen.getByText(/REAL — order memakai uang sungguhan/)).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain('diblokir')
+    expect(disabled(screen.getByLabelText('BUY'))).toBe(true)
+  })
+
+  it('kunci lengkap → boleh, selalu lewat dialog "AKUN REAL" walau one-click menyala', async () => {
+    const { create } = setupReal(OPEN, { ...SETTINGS, one_click: true })
+    await waitFor(() => expect(disabled(screen.getByLabelText('BUY'))).toBe(false))
+    fireEvent.click(screen.getByLabelText('BUY'))
+    expect(create).not.toHaveBeenCalled()
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain('AKUN REAL')
+    fireEvent.click(screen.getByText('Kirim BUY'))
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+  })
+})

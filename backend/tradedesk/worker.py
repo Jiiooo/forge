@@ -385,8 +385,18 @@ class WorkerCore:
             return "Identitas terminal tidak cocok dengan registry"
         mode = ACCOUNT_TRADE_MODE.get(int(ai.trade_mode), "unknown")
         self.trade_mode = mode
-        if mode != "demo":
+        if mode == "demo":
+            return None
+        if mode not in ("real", "contest"):
             return f"Order diblokir: akun {mode.upper()}, bukan demo"
+        # T7A-5: lapis worker memeriksa sendiri kunci 1 (env) dan kunci 2 (DB terikat login/server terminal saat ini)
+        if os.environ.get("TRADEDESK_ALLOW_REAL") != "1":
+            return f"Order diblokir: akun {mode.upper()}, kunci server TRADEDESK_ALLOW_REAL belum aktif"
+        enabled_at, key_login, key_server = self.store.real_key(self.spec.id)
+        if enabled_at is None:
+            return f"Order diblokir: akun {mode.upper()}, trading real belum dinyalakan untuk akun ini"
+        if key_login != int(ai.login) or key_server != str(ai.server):
+            return f"Order diblokir: akun {mode.upper()}, identitas berubah sejak trading real dinyalakan"
         return None
 
     def _now_ms(self) -> int:

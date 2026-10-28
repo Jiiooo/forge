@@ -60,6 +60,10 @@ SCHEMA = (
     """CREATE TABLE IF NOT EXISTS watchlists (
          account_id TEXT NOT NULL, symbol TEXT NOT NULL, position INTEGER NOT NULL,
          PRIMARY KEY (account_id, symbol))""",
+    """CREATE TABLE IF NOT EXISTS account_events (
+         id INTEGER PRIMARY KEY AUTOINCREMENT, account_id TEXT NOT NULL, t INTEGER NOT NULL, kind TEXT NOT NULL,
+         detail TEXT NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS account_events_acc ON account_events (account_id, id)",
 )
 
 
@@ -82,7 +86,8 @@ class Registry:
     def _migrate_accounts(self) -> None:
         """Tambah kolom T7A-1 pada DB lama (idempoten). Dipanggil di bawah self.lock."""
         have = {r[1] for r in self.conn.execute("PRAGMA table_info(accounts)")}
-        for col, ddl in (("created_by", "TEXT NOT NULL DEFAULT 'file'"), ("label", "TEXT"), ("deleted_at", "INTEGER")):
+        for col, ddl in (("created_by", "TEXT NOT NULL DEFAULT 'file'"), ("label", "TEXT"), ("deleted_at", "INTEGER"),
+                          ("real_enabled_at", "INTEGER"), ("real_login", "INTEGER"), ("real_server", "TEXT")):
             if col not in have:
                 self.conn.execute(f"ALTER TABLE accounts ADD COLUMN {col} {ddl}")
 
@@ -249,6 +254,32 @@ class Registry:
             self.conn.execute("DELETE FROM symbol_map WHERE account_id=?", (account_id,))
             self.conn.execute("DELETE FROM settings WHERE key=?", (f"trade:{account_id}",))
             self.conn.commit()
+
+    # ---------- kunci trading real (T7A-5, kunci 2) ----------
+    def real_state(self, account_id: str) -> dict | None:
+        """Kunci akun: {enabled_at, login, server} bila menyala, None bila mati/tidak ada."""
+        rows = self._read("SELECT real_enabled_at, real_login, real_server FROM accounts WHERE id=? AND deleted_at IS NULL",
+                          (account_id,))
+        if not rows or rows[0][0] is None:
+            return None
+        return {"enabled_at": rows[0][0], "login": rows[0][1], "server": rows[0][2]}
+
+    def set_real(self, account_id: str, login: int, server: str, t_ms: int) -> None:
+        self._write("UPDATE accounts SET real_enabled_at=?, real_login=?, real_server=? WHERE id=?",
+                    (t_ms, login, server, account_id))
+
+    def clear_real(self, account_id: str) -> None:
+        self._write("UPDATE accounts SET real_enabled_at=NULL, real_login=NULL, real_server=NULL WHERE id=?", (account_id,))
+
+    def add_account_event(self, account_id: str, kind: str, detail: dict | None = None, t_ms: int | None = None) -> None:
+        self._write("INSERT INTO account_events (account_id, t, kind, detail) VALUES (?,?,?,?)",
+                    (account_id, t_ms if t_ms is not None else int(time.time() * 1000), kind,
+                     json.dumps(detail or {}, ensure_ascii=False, default=str)))
+
+    def account_events(self, account_id: str, limit: int = 100) -> list[dict]:
+        rows = self._read("SELECT id, t, kind, detail FROM account_events WHERE account_id=? ORDER BY id DESC LIMIT ?",
+                          (account_id, limit))
+        return [{"id": r[0], "t": r[1], "kind": r[2], "detail": json.loads(r[3])} for r in rows]
 
     def created_by(self, account_id: str) -> str | None:
         rows = self._read("SELECT created_by FROM accounts WHERE id=?", (account_id,))

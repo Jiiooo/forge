@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isRealMode } from '../trading/realKeys'
 import {
   api, live, newClientId, sendCommand, type CockpitIdea, type CockpitRow, type OpenRisk, type Side,
 } from '../api'
@@ -181,7 +182,7 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
                 <tr key={r.account_id} className={r.blocked ? 'blocked' : ''}>
                   <td><input type="checkbox" aria-label={`Pilih ${r.account_id}`} disabled={!!r.blocked}
                              checked={!r.blocked && checked.has(r.account_id)} onChange={() => toggle(r.account_id)} /></td>
-                  <td>{r.label}</td>
+                  <td>{r.label}{isRealMode(r.mode) && <> <span className="badge real">REAL</span></>}</td>
                   {r.blocked ? <td colSpan={7} className="muted left">Diblokir: {r.blocked}</td> : (
                     <>
                       <td>{r.broker_symbol}</td><td>{num(r.entry, 5)}</td><td>{r.lot}</td>
@@ -204,13 +205,14 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
       {confirming && idea && (
         <Modal title="Konfirmasi order ke beberapa akun" onClose={() => { if (!sending) setConfirming(false) }}>
           <div className="cockpit-confirm">
+            {selected.some((r) => isRealMode(r.mode)) && <p className="real-banner" role="status">REAL — ada akun real di daftar ini; order memakai uang sungguhan</p>}
             {selected.map((r) => {
               const res = results[r.account_id]
               const done = res?.state === 'ok' || res?.state === 'unsure'
               return (
                 <div key={r.account_id} className="cockpit-crow" data-testid={`confirm-${r.account_id}`}>
                   <div>
-                    <b>{r.label}</b> <span className={`side-b ${idea.side}`}>{idea.side.toUpperCase()}</span> {r.lot} lot {r.broker_symbol}
+                    <b>{r.label}</b>{isRealMode(r.mode) && <> <span className="badge real">AKUN REAL</span></>} <span className={`side-b ${idea.side}`}>{idea.side.toUpperCase()}</span> {r.lot} lot {r.broker_symbol}
                     <div className="muted small">
                       {idea.entry_type === 'limit' ? `limit ${idea.entry}` : `market (~${num(r.entry, 5)})`} · SL {idea.sl} · TP {idea.tp ?? '—'} · risiko {money(r.risk_usd ?? 0)}
                     </div>

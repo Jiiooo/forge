@@ -6,7 +6,7 @@ const h = vi.hoisted(() => ({
   api: {
     bots: {
       list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), start: vi.fn(), pause: vi.fn(), events: vi.fn(),
-      kill: vi.fn(), setKill: vi.fn(), closePositions: vi.fn(),
+      kill: vi.fn(), setKill: vi.fn(), closePositions: vi.fn(), allowReal: vi.fn(), unblock: vi.fn(),
     },
   },
 }))
@@ -153,5 +153,38 @@ describe('KillSwitch (Matikan semua bot)', () => {
       render(<BotsTab accountId="a1" symbol="XAUUSD" tf="M5" />)
       expect((await screen.findByText(/Parameter bawaan/)).textContent).toContain('SMA cepat 9')
     })
+  })
+})
+
+
+describe('bot di akun REAL (T7A-5)', () => {
+  it('banner REAL, saklar bot butuh ketik id', async () => {
+    h.api.bots.list.mockResolvedValue(listing([bot({ mode: 'real', allow_real: false })]))
+    h.api.bots.allowReal.mockResolvedValue({ bot: bot({ mode: 'real', allow_real: true }) })
+    render(<BotsTab accountId="a1" symbol="XAUUSD" tf="M5" realAccount />)
+    expect((await screen.findAllByText(/REAL/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Buka blokir')).toBeNull()
+    fireEvent.click(await screen.findByText('Izinkan bot di real'))
+    const go = screen.getAllByText('Izinkan bot di real').pop() as HTMLButtonElement
+    expect(go.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Ketik id bot'), { target: { value: 'abc123' } })
+    expect(go.disabled).toBe(false)
+    fireEvent.click(go)
+    await waitFor(() => expect(h.api.bots.allowReal).toHaveBeenCalledWith('abc123', true, 'abc123'))
+  })
+
+  it('bot demo tidak punya saklar real', async () => {
+    h.api.bots.list.mockResolvedValue(listing([bot({ mode: 'demo' })]))
+    render(<BotsTab accountId="a1" symbol="XAUUSD" tf="M5" />)
+    await screen.findByText('Mulai')
+    expect(screen.queryByText('Izinkan bot di real')).toBeNull()
+  })
+
+  it('BLOCKED_REAL dengan saklar menyala menampilkan Buka blokir', async () => {
+    h.api.bots.list.mockResolvedValue(listing([bot({ mode: 'real', allow_real: true, state: 'BLOCKED_REAL' })]))
+    h.api.bots.unblock.mockResolvedValue({ bot: bot() })
+    render(<BotsTab accountId="a1" symbol="XAUUSD" tf="M5" realAccount />)
+    fireEvent.click(await screen.findByText('Buka blokir'))
+    await waitFor(() => expect(h.api.bots.unblock).toHaveBeenCalledWith('abc123'))
   })
 })

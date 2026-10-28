@@ -3,7 +3,8 @@
 Aturan keras (rencana Tahap 6, 6B):
 - Bot TIDAK memanggil MT5. Satu-satunya jalur order adalah `submit_command` bersama (validasi, `max_lot`,
   `trade_block_reason`, idempotensi, rekonsiliasi sama dengan order manual).
-- Tidak ada jalur ke akun non-demo dan tidak ada `TRADEDESK_ALLOW_REAL`: akun non-demo → BLOCKED_REAL, 0 perintah.
+- Akun non-demo → BLOCKED_REAL, 0 perintah, KECUALI kunci tiga lapis T7A-5 lengkap: `TRADEDESK_ALLOW_REAL` + saklar akun
+  (keduanya lewat `sup.trade_block_reason is None`) + saklar bot `allow_real`. Bot real tidak pernah lanjut otomatis setelah restart.
 - Rem dicek di server sebelum SETIAP intent, urutan tetap: kill → demo → RUNNING → SL → lot → risiko → posisi → rugi harian.
 - Waktu "hari" = hari server broker (offset tersimpan di registry), bukan tanggal PC.
 """
@@ -25,6 +26,7 @@ from typing import Any, Awaitable, Callable
 from .alerts import TF_MS
 from .orders import comment_for
 from .protocol import TIMEFRAMES, State
+from .supervisor import KEY_BLOCK_PREFIX
 from .strategies import Context, Intent, StrategyError, make, names as strategy_names
 
 log = logging.getLogger("tradedesk.bots")
@@ -34,6 +36,7 @@ PAUSED_UNCERTAIN, HALTED, BLOCKED_REAL = "PAUSED_UNCERTAIN", "HALTED_DAILY_LOSS"
 STATES = (STOPPED, RUNNING, PAUSED, PAUSED_UNCERTAIN, HALTED, BLOCKED_REAL)
 
 KILL_KEY = "bot:kill"
+REAL_UNAVAILABLE = "Trading real tidak tersedia"
 ID_ALPHABET = string.ascii_lowercase + string.digits
 DEFAULT_LIMITS = {"lot_max": 0.10, "risk_pct": 1.0, "daily_loss_pct": 3.0, "max_positions": 3}   # D3
 HARD_RISK_PCT, HARD_DAILY_LOSS_PCT, HARD_POSITIONS = 5.0, 10.0, 10
@@ -155,6 +158,8 @@ class BotStore:
             self.conn.execute("PRAGMA busy_timeout=5000")
             for stmt in SCHEMA:
                 self.conn.execute(stmt)
+            if "allow_real" not in {r[1] for r in self.conn.execute("PRAGMA table_info(bots)")}:   # migrasi idempoten T7A-5
+                self.conn.execute("ALTER TABLE bots ADD COLUMN allow_real INTEGER NOT NULL DEFAULT 0")
 
     def close(self) -> None:
         with self.lock:
@@ -164,9 +169,11 @@ class BotStore:
     def _bot(r: tuple) -> dict:
         params = {k: v for k, v in json.loads(r[5]).items() if k != "risk_pct"}   # bot lama: kunci usang diabaikan
         return {"id": r[0], "strategy": r[1], "account_id": r[2], "symbol": r[3], "tf": r[4], "params": params,
-                "limits": json.loads(r[6]), "state": r[7], "state_reason": r[8], "halted_day": r[9], "updated_at": r[10]}
+                "limits": json.loads(r[6]), "state": r[7], "state_reason": r[8], "halted_day": r[9], "updated_at": r[10],
+                "allow_real": bool(r[11])}
 
-    COLS = "id, strategy, account_id, symbol, tf, params, limits, state, state_reason, halted_day, updated_at"
+    INSERT_COLS = "id, strategy, account_id, symbol, tf, params, limits, state, state_reason, halted_day, updated_at"
+    COLS = INSERT_COLS + ", allow_real"
 
     def list(self) -> list[dict]:
         with self.lock:
@@ -180,7 +187,7 @@ class BotStore:
     def create(self, strategy: str, account_id: str, symbol: str, tf: str, params: dict, limits: dict) -> dict:
         bot_id = "".join(secrets.choice(ID_ALPHABET) for _ in range(6))
         with self.lock:
-            self.conn.execute(f"INSERT INTO bots ({self.COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            self.conn.execute(f"INSERT INTO bots ({self.INSERT_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                               (bot_id, strategy, account_id, symbol, tf, json.dumps(params), json.dumps(limits),
                                STOPPED, "", None, self.now_ms()))
         bot = self.get(bot_id)
@@ -191,6 +198,10 @@ class BotStore:
         with self.lock:
             self.conn.execute("UPDATE bots SET state=?, state_reason=?, halted_day=?, updated_at=? WHERE id=?",
                               (state, reason, halted_day, self.now_ms(), bot_id))
+
+    def set_allow_real(self, bot_id: str, value: bool) -> None:
+        with self.lock:
+            self.conn.execute("UPDATE bots SET allow_real=?, updated_at=? WHERE id=?", (1 if value else 0, self.now_ms(), bot_id))
 
     def set_config(self, bot_id: str, params: dict, limits: dict) -> None:
         with self.lock:
@@ -396,6 +407,20 @@ class BotRunner:
         self.set_state(bot, BLOCKED_REAL, f"Akun bukan demo (mode {mode}); bot hanya bisa dihapus", "blocked_real",
                        push="akun bukan demo, bot diblokir")
 
+    def _key_block(self, account_id: str) -> str | None:
+        """Alasan kunci 1–2 belum lengkap (None = lengkap). Gagal tertutup bila supervisor tak punya pemeriksaan."""
+        fn = getattr(self.sup, "trade_block_reason", None)
+        return fn(account_id) if fn is not None else REAL_UNAVAILABLE
+
+    def real_status(self, bot: dict) -> str:
+        """Untuk akun non-demo: "ok" (tiga kunci lengkap) | "block" (kunci kurang) | "wait" (akun sementara tidak siap)."""
+        if not bot.get("allow_real"):
+            return "block"
+        why = self._key_block(bot["account_id"])
+        if why is None:
+            return "ok"
+        return "block" if why.startswith(KEY_BLOCK_PREFIX) or why == REAL_UNAVAILABLE else "wait"
+
     # ---------- rem ----------
     async def _brake(self, bot: dict, intent: Intent) -> dict:
         """Urutan tetap 1..8. Mengembalikan rencana order; melempar Rejected bila ditolak."""
@@ -406,9 +431,13 @@ class BotRunner:
         mode = self.trade_mode(acc_id)                                              # 2. akun demo
         if mode is None:
             raise Rejected("mode_unknown", "Mode akun belum diketahui")
-        if mode != "demo":
-            self.block_real(bot, mode)
-            raise Rejected("not_demo", f"Akun bukan demo ({mode})")
+        if mode != "demo":                                                          # real: tiga kunci (T7A-5)
+            rs = self.real_status(bot)
+            if rs == "wait":
+                raise Rejected("not_ready", "Akun real belum siap")
+            if rs != "ok":
+                self.block_real(bot, mode)
+                raise Rejected("not_demo", f"Akun bukan demo ({mode})")
         if bot["state"] != RUNNING or bot["id"] in self.resuming:                   # 3. state RUNNING
             raise Rejected("not_running", f"Bot berstatus {bot['state']}")
         info_reply = await self.sup.symbol_info(acc_id, bot["symbol"])
@@ -628,10 +657,16 @@ class BotRunner:
     def start(self) -> None:
         """Dipanggil sekali saat server start. Bot RUNNING menunggu syarat lanjut (D2), tidak langsung berjalan."""
         for bot in self.store.list():
-            if bot["state"] == RUNNING:
+            if bot["state"] == RUNNING and bot["allow_real"]:                      # T7A-5: bot real tidak pernah lanjut sendiri
+                self.pause_real_after_restart(bot)
+            elif bot["state"] == RUNNING:
                 self.resuming[bot["id"]] = self.now_ms() + int(self.resume_wait_s * 1000)
                 self.store.set_state(bot["id"], RUNNING, "Menunggu syarat lanjut setelah restart")
         self.sync_subscriptions()
+
+    def pause_real_after_restart(self, bot: dict) -> None:
+        self.set_state(bot, PAUSED, "Akun REAL: dijeda setelah restart; tekan Mulai bila ingin lanjut", "paused_real_restart",
+                       push=f"Bot {bot['id']} di akun REAL dijeda setelah restart; tekan Mulai bila ingin lanjut")
 
     def _uncertain(self, bot: dict) -> list[dict]:
         now = self.now_ms()
@@ -662,6 +697,9 @@ class BotRunner:
             if mode != "demo":
                 if mode is None:
                     waiting = "Menunggu mode akun"
+                elif bot["allow_real"]:
+                    self.pause_real_after_restart(bot)      # tidak pernah lanjut otomatis
+                    return
                 else:
                     self.block_real(bot, mode)
                     return
@@ -715,8 +753,12 @@ class BotRunner:
             return
         mode = self.trade_mode(bot["account_id"])
         if mode is not None and mode != "demo":
-            self.block_real(bot, mode)
-            return
+            rs = self.real_status(bot)
+            if rs == "block":
+                self.block_real(bot, mode)
+                return
+            if rs == "wait":
+                return
         if st == RUNNING and bot["id"] in self.resuming:
             await self._try_resume(bot)
         elif st == RUNNING:
@@ -744,7 +786,7 @@ class BotRunner:
         return {"id": bot["id"], "strategy": bot["strategy"], "account_id": bot["account_id"], "symbol": bot["symbol"],
                 "tf": bot["tf"], "params": bot["params"], "limits": bot["limits"], "state": bot["state"],
                 "state_reason": bot["state_reason"], "updated_at": bot["updated_at"],
-                "resuming": bot["id"] in self.resuming, "pnl_today": self.pnl_today(bot),
+                "resuming": bot["id"] in self.resuming, "allow_real": bot["allow_real"], "mode": self.trade_mode(bot["account_id"]), "pnl_today": self.pnl_today(bot),
                 "open_count": self.open_count(bot)}
 
     def listing(self) -> dict:
@@ -766,8 +808,8 @@ class BotRunner:
         if acc is None:
             raise BotError(404, f"Akun tidak dikenal: {acc_id}")
         mode = self.trade_mode(acc_id)
-        if mode is not None and mode != "demo":
-            raise BotError(403, f"Bot hanya untuk akun demo (akun ini {mode})")
+        if mode is not None and mode != "demo" and self._key_block(acc_id) is not None:
+            raise BotError(403, f"Akun {mode.upper()} belum diizinkan trading real (kunci server/akun); bot tidak bisa dibuat")
         if mode is None:
             raise BotError(409, "Mode akun belum diketahui; tunggu akun HEALTHY lalu coba lagi")
         if not isinstance(symbol, str) or not 0 < len(symbol) <= 32:
@@ -817,12 +859,47 @@ class BotRunner:
         if mode is None:
             raise BotError(409, "Mode akun belum diketahui")
         if mode != "demo":
-            self.block_real(bot, mode)
-            raise BotError(403, f"Akun bukan demo ({mode}); bot diblokir")
+            rs = self.real_status(bot)
+            if rs == "wait":
+                raise BotError(409, "Akun real belum siap; coba lagi")
+            if rs != "ok":
+                self.block_real(bot, mode)
+                raise BotError(403, f"Akun bukan demo ({mode}); bot diblokir")
         self.fails[bot_id] = 0
         self.realized.pop(bot_id, None)
         self.set_state(bot, RUNNING, "", "started")
         self.sync_subscriptions()
+        return self.view(self._get(bot_id))
+
+    def set_allow_real(self, bot_id: str, enable: bool, confirm_id: Any) -> dict:
+        """Kunci 3 (T7A-5). Menyalakan butuh ketik id bot dan kunci 1–2 lengkap; mematikan selalu boleh."""
+        bot = self._get(bot_id)
+        mode = self.trade_mode(bot["account_id"])
+        if enable:
+            if confirm_id != bot_id:
+                raise BotError(422, "Ketik id bot dengan benar untuk konfirmasi")
+            if mode is None or mode == "demo":
+                raise BotError(403, "Saklar real hanya untuk bot di akun REAL/CONTEST")
+            why = self._key_block(bot["account_id"])
+            if why is not None:
+                raise BotError(403, why)
+        if bot["allow_real"] == enable:
+            return self.view(bot)
+        self.store.set_allow_real(bot_id, enable)
+        kind = "bot_real_enabled" if enable else "bot_real_disabled"
+        self.event(bot_id, kind, {})
+        self.registry.add_account_event(bot["account_id"], kind, {"bot_id": bot_id})
+        return self.view(self._get(bot_id))
+
+    def unblock(self, bot_id: str) -> dict:
+        """BLOCKED_REAL → STOPPED, hanya bila tiga kunci lengkap."""
+        bot = self._get(bot_id)
+        if bot["state"] != BLOCKED_REAL:
+            raise BotError(409, f"Bot berstatus {bot['state']}; tidak diblokir")
+        mode = self.trade_mode(bot["account_id"])
+        if mode is None or mode == "demo" or self.real_status(bot) != "ok":
+            raise BotError(403, "Kunci server, akun, dan bot belum lengkap; blokir tidak bisa dibuka")
+        self.set_state(bot, STOPPED, "", "unblocked")
         return self.view(self._get(bot_id))
 
     def pause_bot(self, bot_id: str) -> dict:
