@@ -1,6 +1,6 @@
 # Tugas: T7A-5 — Trading di akun real dengan kunci tiga lapis
 
-Status: SELESAI (menunggu review Opus)
+Status: SELESAI (review diterima)
 Perancang: Opus · Pelaksana: Sonnet
 Wajib setelah selesai: `/review` Opus (kode order/akun) dan `/cso`.
 
@@ -105,3 +105,8 @@ Selesai 2026-10-28 (sesi Sonnet). Semua uji memakai fake; tidak ada server denga
 - Uji nyata dengan akun real sengaja tidak dilakukan; order real pertama oleh pengguna setelah `/review` + `/cso`.
 
 ## Review (diisi perancang)
+Diterima (Opus, 2026-10-28). Diperiksa: diff be592c0 (supervisor `trade_block_reason` + `real_allowed`, worker `_account_block` + `CommandStore.real_key`, route real-trading/allow-real/unblock, `auth.reauth`, rem bot 2, resume real → PAUSED, frontend gate `tradeUnlocked`, banner REAL, satu-klik hanya demo). Opus menjalankan ulang `pytest -q` (691 passed), `npm test` (291 passed), `npm run build` (OK).
+- Kode order/akun: skill `/review` tidak bisa dipakai di `main` (berhenti di Step 1, sama seperti Tahap 6), jadi review manual atas commit. Lolos: keputusan order real hanya di `trade_block_reason`; worker memeriksa sendiri env "1" + kunci DB terikat login/server terminal saat itu (keputusan "Tambahan 2026-10-28"); semua jalur kirim order di frontend (OrderPanel, PositionOrder, cockpit, LiveChart modify, TradeTabs) tetap lewat `/api/commands` → `trade_block_reason` → worker; satu-klik hanya untuk demo; env tidak ditambahkan ke skrip mana pun (`grep TRADEDESK_ALLOW_REAL backend/*.ps1` kosong). Matriks tes lengkap (`test_real_keys.py`: env × mode × kunci, HTTP, cockpit, bot rem 2, restart, buka blokir, worker 2×4×3).
+- `/cso`: run `1793148114593-4e5bf317656df045` (`--code --paths backend/tradedesk`, daily, 10 menit): status **partial**, 0 supported findings. Diperiksa lewat helper: semua route baru di bawah `require_session` + `require_csrf` (api.py:385, :416, :462-:488, :1210, :1217). Rekam cakupan OWASP/STRIDE di helper tidak diisi, jadi tercatat `not_assessed`; jangan dibaca sebagai audit penuh. Saran: jalankan `/cso --code` penuh sebelum order real pertama.
+- Catatan kecil: penghitung gagal `reauth` per IP; di balik `tailscale serve` semua permintaan tampak 127.0.0.1, jadi 5 password salah mengunci login dan reauth 5 menit (sama dengan perilaku login yang sudah ada).
+- Belum teruji nyata (sengaja): order ke akun real. Order real pertama hanya oleh pengguna.
