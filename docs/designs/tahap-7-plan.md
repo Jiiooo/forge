@@ -492,7 +492,7 @@ Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC). Urutan mengikuti D6 (bawaan A
 - [x] **T7A-5 (P0, CC: ~1,5 jam)** — kunci tiga lapis trading real 7A.7, ubah rem bot 4.2, banner/konfirmasi UI, log audit, test_real_keys.py; `/review` + `/cso` Opus wajib (A8, A9, D8)
 - [x] **T7A-4 (P1, human: ~30 menit)** — uji nyata: pengguna membuat akun demo ke-3 di broker, tambah dari UI, order demo kecil, hapus, cek terminal tertutup + launcher + akun terakhir ditolak
 - [x] **T7B-0 (P1, CC: ~30 menit + pengguna ~15 menit)** — G2: `tools/mql5/TDExportIndicators.mq5` + CSV emas
-- [ ] **T7B-1 (P1, CC: ~1,5 jam)** — skema input, dialog, banyak instance, migrasi preferensi, `rv` di candles, 10 indikator pertama (MA, EMA via MA, BB, RSI, MACD, Stochastic, ATR, Volumes, Ichimoku, Alligator) + tes emas (Q4–Q6, P1)
+- [x] **T7B-1 (P1, CC: ~1,5 jam)** — skema input, dialog, banyak instance, migrasi preferensi, `rv` di candles, 10 indikator pertama (MA, EMA via MA, BB, RSI, MACD, Stochastic, ATR, Volumes, Ichimoku, Alligator) + tes emas (Q4–Q6, P1)
 - [ ] **T7B-2 (P1, CC: ~2 jam)** — 28 indikator sisa + tes emas
 - [ ] **T7C-0 (P1, CC: ~45 menit + pengguna)** — G3 spike mesin Pine (D5), ≥10 skrip
 - [ ] **T7C-1 (P1, CC: ~1,5–5 hari tergantung D5)** — sandbox, store source, dialog Pine, pemetaan output; tes sandbox CRITICAL (A5, P2)

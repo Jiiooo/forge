@@ -67,3 +67,9 @@ Status: SELESAI. `npm test` 318 lulus (sebelumnya 291), `npm run build` lulus, `
 - **Di luar tugas / sisa:** (1) `precision` sub-pane memakai desimal simbol; label sumbu Y memakai lipat desimal bawaan library (mis. `0.0{3}60`). (2) Offset kanan hanya disetel saat daftar indikator berubah; setelah zoom lebar bar berubah jadi ruang kanan bisa kurang/lebih (kosmetik). (3) `hideIndicators` dan perubahan TF membuat chart baru, jadi `applied` direset; berjalan lewat jalur yang sudah ada. (4) Kolom `rv` backend belum ada (ditunda sesuai keputusan perancang).
 
 ## Review (diisi perancang)
+2026-10-28, Opus: **diterima.**
+- Dicek ulang: `npx vitest run` 318/318 lulus, `npm run build` OK; commit 1f265b3 hanya di Lingkup (backend dan `__golden__/` tidak berubah), ter-push.
+- Kode dibaca: `register.ts` (gambar sendiri + `convertToPixel` di luar data untuk Q6, sinkron per id dengan tanda JSON, `overrideIndicator` untuk perubahan), migrasi `store.ts` (bentuk lama → instance, `pine:*` dipertahankan, id kembar dibuat unik, batas 20), `LiveChart` (ruang kanan dari `maxHorizon`). Sesuai desain.
+- Temuan semantik dari emas diterima (golden menentukan): ATR = SMA dari True Range (bukan Wilder seperti tulisan tugas), warna Volumes sama → warna sebelumnya, Stochastic memakai metode MA input untuk %D.
+- Sisa risiko (tidak memblokir T7B-2): (1) belum dicoba di aplikasi penuh dengan bar live, ganti simbol/TF, replay, dan HP, jadi pengguna perlu cek visual; (2) setiap update data semua instance dihitung ulang penuh (±12 ms untuk 20 × 5000 bar di PC), jadi di HP bisa beberapa kali lebih lambat; bila terasa berat, pertimbangkan hitung inkremental di T7B-2 atau T7-Z; (3) ruang kanan tidak disetel ulang saat zoom (kosmetik).
+
