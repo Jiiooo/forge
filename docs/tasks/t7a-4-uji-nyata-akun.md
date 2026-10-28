@@ -1,6 +1,6 @@
 # Tugas: T7A-4 — Uji nyata Tambah/Hapus akun bersama pengguna (akun demo)
 
-Status: SELESAI (menunggu review)
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet (memandu pengguna)
 
 ## Tujuan
@@ -63,3 +63,10 @@ Tanggal 2026-10-28. Semua langkah 1–9 selesai di server pengguna; tidak ada pe
 Kriteria selesai: semua tercapai kecuali butir "akun lama tidak terganggu" yang dibuktikan lewat PID terminal dan `healthy` saja (bukan angka restarts).
 
 ## Review (diisi perancang)
+2026-10-28, Opus: **diterima.** Laporan dicek terhadap kriteria selesai; tidak ada perubahan kode (commit 0b3f80f hanya file tugas).
+- Tambah tanpa restart: lulus (148 dtk termasuk login manual; PID terminal exness-demo-1/2 tetap; `healthy:3`). Bukti "akun lama tidak terganggu" lewat PID + health, bukan angka `restarts`; cukup untuk gerbang ini.
+- Order demo buka/tutup FILLED; restart server → akun baru jalan otomatis (DB otoritatif terbukti nyata); launcher DryRun ikut menambah dan membuang; hapus: folder hilang, folder lain utuh, backup dibuat, 5 baris `commands` tetap.
+- Akun terakhir: hanya lewat tes (sesuai tugas, tidak menghapus akun lama).
+- Temuan A (Algo Trading mati di terminal salinan → 10027) dan B (autostart tanpa fallback saat Tailscale belum siap) dicatat di TODOS.md; tidak memblokir 7B. C diterima.
+- Gelombang 7A selesai untuk demo. Trading real tetap tugas pengguna setelah `/cso --code` penuh.
+

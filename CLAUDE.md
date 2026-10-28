@@ -84,7 +84,7 @@ un-tailscale.ps1` (Tailscale PC `jiiooo-1`). Server bind `127.0.0.1`; `tailscale
 ## Alur dua model (Opus merancang, Sonnet mengerjakan)
 - **Sesi Opus = koordinator.** Menulis rencana ke `docs/tasks/<nama>.md` (salin dari `docs/tasks/_template.md`), lalu memulai sesi anak Sonnet (`start_session`, `model: sonnet`, context `fresh`) yang briefnya menunjuk file itu. Sesi Opus tidak mengubah kode saat sesi anak bekerja. Saat laporan sesi anak masuk, Opus mereview `git diff`/tes terhadap kriteria selesai, lalu mencatat hasilnya di bagian "Review" file tugas.
 - **Sesi Sonnet = pelaksana.** Hanya mengerjakan isi file tugas, tidak menambah lingkup. Berhenti dan lapor bila: kriteria selesai tercapai (tes lulus + commit), rencana tidak jelas atau bertentangan dengan kode, atau perlu keputusan pengguna. Isi bagian "Laporan" di file tugas sebelum berhenti.
-- Satu penulis kode dalam satu waktu. Commit sebelum serah terima. Keputusan penting ditulis ke file, bukan hanya di chat.
+- Satu penulis kode dalam satu waktu. Commit sebelum serah terima, lalu **langsung `git push origin main`** setelah setiap commit (permintaan pengguna 2026-10-28). Keputusan penting ditulis ke file, bukan hanya di chat.
 - Kode order/akun: sesi Opus wajib `/review` sebelum dianggap selesai.
 
 ## Batasan yang perlu diingat

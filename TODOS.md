@@ -130,3 +130,19 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Depends on:** Tailscale PC tersambung
 
 **Selesai:** lulus di gerbang G1 Tahap 5, 2026-10-19 (docs/designs/tahap-5-plan.md, "Hasil gerbang G1").
+
+### T7A-4 temuan A: Algo Trading mati di terminal hasil salinan
+
+**What:** Terminal baru dari `D:\MT5\_template` punya tombol Algo Trading mati, sehingga order pertama akun baru REJECTED 10027. Pilihan: nyalakan Algo Trading di `_template` (lalu cek `make-terminal-template.ps1` mempertahankannya), tambah petunjuk di dialog Tambah akun, dan/atau pesan order 10027 yang menunjuk tombol Algo Trading.
+
+**Why:** Ditemukan di uji nyata T7A-4 (docs/tasks/t7a-4-uji-nyata-akun.md); tiap akun baru akan gagal order pertama sampai pengguna menyalakannya.
+
+**Effort:** S · **Priority:** P2 (sebelum menambah akun berikutnya) · **Depends on:** —
+
+### T7A-4 temuan B: autostart tanpa fallback saat Tailscale belum tersambung
+
+**What:** `restart-server.ps1`/autostart (`run-tailscale.ps1`) keluar kode 1 bila Tailscale NoState; watchdog mengulang tiap 15 menit tanpa server berjalan. Launcher desktop punya mode PC, jalur autostart tidak. Putuskan: tetap HTTPS-only (D5) dan beri notifikasi/log jelas, atau fallback bind 127.0.0.1 tanpa akses HP.
+
+**Why:** Uji T7A-4 2026-10-28: server mati sejak 07:09 sampai pengguna membuka ikon TradeDesk.
+
+**Effort:** S · **Priority:** P2 · **Depends on:** keputusan pengguna
