@@ -51,5 +51,16 @@ Acuan: docs/designs/tahap-7-plan.md bagian "Gerbang" (G2), 7B.2 (daftar 38), 7B.
 - Pengguna tidak bisa compile/menjalankan skrip, atau terminal yang tersedia bukan demo
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI (menunggu review).
+
+- **Simbol:** terminal exness-demo-1 (Exness-MT5Trial7) memakai `EURUSD` dan `XAUUSD` tanpa akhiran (dari folder `Bases\...\history`), bukan `...m`. Default input skrip sudah memakai nama itu.
+- **Skrip:** `tools/mql5/TDExportIndicators.mq5` + `README.md`. Compile lewat MetaEditor CLI: **0 error, 0 warning** [measured]. Grep `OrderSend|CTrade|PositionClose|PositionOpen|OrderCheck|PositionModify|OrderDelete|Trade.mqh` di skrip: **tidak ada hasil** (baca-saja).
+- **Dijalankan** pengguna di exness-demo-1 (12:37 waktu PC, ±25 dtk untuk 6 file). 6 CSV + `manifest.json`, 38 indikator (MA 4 metode = 4 variant), 65 kolom indikator per file (semua buffer termasuk buffer warna Gator/Volumes/AO/AC/BWMFI), 2000 bar tertutup, `real_volume` = 0 di semua file (jadi set alt memakai volume Tick; tes VOLUME_REAL tidak terwakili). Build terminal 6230.
+- **Golden:** `frontend/src/indicators/mt5/__golden__/` berisi 6 `*.csv.gz` (semua > 1 MB mentah, ±2,3 MB) + `manifest.json`; total **5,8 MB** [measured].
+- **Pemeriksa:** `backend/scripts/t7b0_check.py <folder>` **LULUS**: 2000 baris, kolom = manifest, waktu naik tegas, tidak ada kolom kosong total setelah 300 bar; satu-satunya sel kosong sebagian = `ICHIMOKU_*_CHIKOU` (25 bar terakhir kosong).
+- **Kalibrasi [measured]** (1000 bar terakhir, set bawaan, 4 kombinasi): SMA(14) max|Δ| ≤ 3,6e-11, relatif ≤ 1e-14; EMA(14) (bibit SMA) max|Δ| ≤ 1,8e-12, relatif ≤ 6e-16; RSI(14) Wilder max|Δ| = 2,8e-14, relatif ≤ 9e-16. Artinya penjajaran bar dan presisi benar; **toleransi 7B.5 dapat diperketat dari 1e-6 menjadi sekitar 1e-9 relatif** untuk indikator rekursif sederhana setelah pemanasan (indikator yang bibitnya beda, mis. FrAMA/VIDYA/AMA, perlu pemanasan lebih panjang; ditetapkan T7B-1/2).
+- **Shift [measured]:** nilai di baris t = yang digambar MT5 pada bar t. Chikou di baris t = close baris t+26 (kosong di 25 bar terakhir karena bar 0 tidak diekspor); Senkou A/B tidak kosong sama sekali (sudah digeser ke depan oleh MT5, tampil di bar t dari bar t-26). Shift lain (Alligator/Gator, MA/Envelopes/Bands/AMA/FrAMA/VIDYA alt) tercatat per kolom di `manifest.json` (`params`, `shift`).
+- **Tes:** `pytest -q` 691 passed. `npm test` 291 passed.
+- **Di luar tugas:** tidak ada. `compile.log` dan `.ex5` hanya di folder terminal demo, tidak disalin.
 
 ## Review (diisi perancang)
