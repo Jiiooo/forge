@@ -1,0 +1,58 @@
+# Tugas: T7C-0: Gerbang G3, spike mesin Pine (PineTS) di sandbox
+
+Status: SIAP
+Perancang: Opus · Pelaksana: Sonnet (pengguna memberi 1–3 skrip pilihan + cek visual di TradingView)
+
+## Tujuan
+Menjawab dengan bukti apakah PineTS (pilihan D5 = A) layak dipakai untuk T7C-1. Ada empat syarat: (1) menjalankan ≥ 10 skrip Pine v5/v6 dengan benar, (2) berjalan di iframe `sandbox="allow-scripts"` tanpa akses ke sesi/API aplikasi dan tanpa akses jaringan, (3) cukup cepat, (4) lisensi dan rantai pasoknya jelas. Tugas ini **tidak** mengubah kode aplikasi.
+
+Acuan: docs/designs/tahap-7-plan.md bagian 7C (cakupan subset, tabel D5, 7C.1–7C.3), G3, R5, A5; kerangka indikator di `frontend/src/indicators/mt5/` (untuk memahami bentuk output yang nanti dipetakan).
+
+## Lingkup
+- Boleh dibuat: folder terpisah `spikes/t7c0-pine/` dengan `package.json` sendiri (PineTS **tidak** dipasang ke `frontend/`), skrip uji, halaman HTML uji, folder `spikes/t7c0-pine/scripts/*.pine`, serta `README.md` berisi hasil.
+- TIDAK boleh disentuh: `frontend/`, `backend/`, data emas (hanya dibaca), password/DB pengguna.
+
+## Aturan
+- **Rantai pasok:** sebelum memasang, cek bahwa paket npm benar milik LuxAlgo (repo `github.com/LuxAlgo/PineTS`, nama paket, maintainer, tanggal rilis, jumlah dependensi, ada tidaknya skrip `postinstall`). Kunci versi persis (tanpa `^`). Pasang dengan `npm install --ignore-scripts`. Catat semuanya di Laporan. Bila ada yang mencurigakan, berhenti dan lapor.
+- **Lisensi:** catat lisensi persis (AGPL-3.0?) dari file LICENSE paket yang terpasang, beserta dampaknya. Rencana sudah mencatat: aman untuk pemakaian pribadi; bila TradeDesk dibagikan atau dijual, source harus dibuka atau beli lisensi.
+- **Skrip Pine:** tulis sendiri skrip uji yang mencakup fitur subset 7C. Jangan menyalin skrip TradingView milik orang lain ke repo. Skrip pilihan pengguna hanya disimpan bila pengguna mengizinkan; bila tidak, simpan hasilnya saja.
+- **Sandbox:** iframe `sandbox="allow-scripts"` (tanpa `allow-same-origin`), `srcdoc` dengan CSP `default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'` (tambahkan `blob:` bila PineTS memerlukannya, catat alasannya). Data bar masuk lewat `postMessage`, hasil keluar lewat `postMessage`. Penyedia data jaringan bawaan PineTS (mis. Binance) **tidak boleh** dipakai; hanya data array.
+- Uji isolasi ke server memakai server uji (`TRADEDESK_DB=<file lain>`, password uji sendiri, port lain mis. 8011), bukan server pengguna. Jangan menimpa password aplikasi pengguna.
+
+## Langkah
+1. **Riset + pasang:** cek paket sesuai Aturan, lalu pasang di `spikes/t7c0-pine/`. Catat ukuran bundle (minified + gzip) bila dibundel untuk browser, dan apakah PineTS memakai `eval`/`new Function`.
+2. **10+ skrip uji** di `scripts/` (v5, dan ≥ 2 skrip v6), yang mencakup: `input.*` (int/float/bool/string options/source/color), `var`/`:=`, if/ternary/for/while/switch, fungsi buatan pengguna, `x[n]`, `na/nz/fixnan`, `ta.sma/ema/rma/wma/rsi/macd/stoch/atr/bb/cci/mfi/obv/highest/lowest/crossover/crossunder/valuewhen/barssince/pivothigh/pivotlow/linreg/sar/supertrend/dmi/stdev/cum`, `math.*`, output `plot` (line/histogram/circles/columns/step), `hline`, `fill`, `bgcolor`, `plotshape`/`plotchar`. Ditambah **3 skrip penolakan**: `strategy()`, `request.security`, `line.new`. Catat bagaimana PineTS memperlakukannya (error, diabaikan, atau jalan) supaya T7C-1 tahu apa yang harus ditolak sendiri.
+3. **Kebenaran:**
+   - (a) Untuk fungsi `ta.*` yang setara MT5 (sma, ema, rsi, atr, macd, stoch, bb, cci, mfi, wma, stdev), jalankan di PineTS dengan OHLCV dari CSV emas `frontend/src/indicators/mt5/__golden__/` (data identik). Bandingkan dengan kolom MT5 pada 1000 bar terakhir. Catat `max|Δ|` relatif. Perbedaan definisi (mis. bibit EMA, ATR Pine = RMA vs MT5 = SMA, stdev populasi vs sampel) harus dijelaskan, bukan dianggap gagal.
+   - (b) Untuk fitur bahasa (var, loop, switch, riwayat, na, fungsi), tiap skrip punya hitungan pembanding di JS/TS tes (Node) pada data emas. Hasil wajib identik.
+   - (c) **TradingView:** feed data TradingView berbeda dari Exness, jadi nilai persis tidak bisa dibandingkan. Minta pengguna memberi 1–3 skrip pilihan. Pengguna membuka skrip itu di TradingView (mis. OANDA:EURUSD H1), lalu bersama Anda membandingkan **bentuk** plot dan sinyal (crossover, plotshape) di rentang waktu yang sama dengan tangkapan layar halaman uji. Hasilnya dicatat sebagai pembanding visual, bukan angka.
+4. **Sandbox (CRITICAL, A5):** halaman uji menjalankan PineTS di iframe sesuai Aturan. Dari dalam iframe, buktikan bahwa semua ini gagal, dengan pesan error tercatat:
+   - `fetch('http://127.0.0.1:8011/api/me', {credentials:'include'})` saat browser sudah login ke server uji
+   - `POST /api/commands`
+   - `document.cookie`, `parent.document`, `localStorage`
+   - `fetch('https://api.binance.com')`
+
+   Pemanggilan hanya lewat `postMessage`; halaman induk memeriksa `event.source` dan menolak pesan dari sumber lain.
+5. **Kinerja:** di iframe (Chrome), hitung ulang penuh 1000 dan 5000 bar untuk 3 skrip (ringan, sedang, dan berat dengan loop). Catat median/maks. Cek apakah PineTS mendukung hitung inkremental bar baru dan berapa biayanya. Target 7C.3: ≤ 50 ms untuk 1000 bar di PC [estimated]. Ukur juga di emulasi HP bila bisa; bila tidak, tandai sebagai belum diukur.
+6. **Pemetaan output:** dokumentasikan bentuk keluaran PineTS (plot, warna per bar, hline, fill, shape) dan usul pemetaannya ke `IndicatorSpec`/`register.ts` T7B (kolom → buffer, gaya → `BufferDef`, `overlay` → pane main/sub, `input.*` → `InputDef`). Cukup sebagai catatan desain untuk T7C-1; jangan menulis kode aplikasi.
+7. **Putusan G3** di `spikes/t7c0-pine/README.md` dan Laporan: **LULUS** bila ≥ 8 dari 10 skrip benar, (a) cocok atau perbedaannya terjelaskan, sandbox terbukti terisolasi, dan kinerja dalam target. Bila tidak, tulis **GAGAL** dengan alasannya. Opsi B tidak dipilih otomatis; keputusan kembali ke pengguna.
+8. Commit `spikes/t7c0-pine/` (tanpa `node_modules`, tambahkan `.gitignore`) + file tugas ini, lalu **`git push origin main`**.
+
+## Kriteria selesai
+- [ ] Cek rantai pasok + lisensi tercatat; versi dikunci; terpasang dengan `--ignore-scripts`
+- [ ] ≥ 10 skrip + 3 skrip penolakan dijalankan; hasil per skrip tercatat
+- [ ] Perbandingan `ta.*` vs emas MT5 tercatat dengan penjelasan perbedaan definisi
+- [ ] Isolasi sandbox terbukti untuk kelima percobaan di langkah 4
+- [ ] Angka kinerja 1000/5000 bar tercatat
+- [ ] Catatan pemetaan output untuk T7C-1
+- [ ] Putusan G3 tertulis; `frontend`/`backend` tidak berubah; tes lama tetap lulus; commit + push
+
+## Berhenti dan lapor bila
+- Paket npm tidak jelas asalnya, punya `postinstall` mencurigakan, atau lisensinya bukan seperti yang dicatat
+- PineTS tidak bisa berjalan tanpa `allow-same-origin` atau tanpa akses jaringan
+- Ada percobaan isolasi yang berhasil menembus (mis. `/api/me` membalas data dengan cookie pengguna)
+- Kurang dari 8 skrip berjalan benar
+
+## Laporan (diisi pelaksana)
+
+## Review (diisi perancang)
