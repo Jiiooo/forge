@@ -1,6 +1,6 @@
 # Tugas: T7B-2a — Pastikan aturan shift Gator dengan ekspor emas khusus
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet (memandu pengguna menjalankan skrip di terminal demo)
 
 ## Tujuan
@@ -48,5 +48,24 @@ Acuan: Laporan + Review di docs/tasks/t7b-2-indikator-mt5-sisa.md (bagian "MASAL
 - Pengguna tidak bisa menjalankan skrip atau terminal yang tersedia bukan demo
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI. Aturan lama `gatorShifts` ternyata **sudah benar** untuk ketujuh set; yang berubah hanya komentar (bukti) dan tes emas baru.
+
+- **Skrip:** `TDExportIndicators.mq5` + input `GatorOnly` (bawaan false; ekspor lama tidak berubah). Compile MetaEditor CLI: **0 error, 0 warning**. Grep `OrderSend|CTrade|PositionClose|PositionOpen|OrderCheck|PositionModify|OrderDelete|Trade.mqh`: kosong (baca-saja). Dijalankan pengguna di exness-demo-1: `GATOR_EURUSD_H1.csv` (2000 bar, 57 kolom = 7 set × 7 buffer + dasar) + `gator_manifest.json`, build terminal 6230. Disalin ke `__golden__/` sebagai `GATOR_EURUSD_H1.csv.gz` (541 KB). File lama tidak berubah.
+- **Shift efektif [measured]** (MA hitung sendiri, cocok dalam 1e-9 relatif pada 1000 bar terakhir; pencarian shift 0–39 tanpa asumsi aturan):
+
+| Set | Input shift (J,T,L) | Alligator MT5 (J,T,L) | Gator efektif (J,T,L) |
+|---|---|---|---|
+| A | 8,5,3 | 8,5,3 | 8,5,3 |
+| B | 13,8,5 | 13,8,5 | 10,5,2 |
+| C | 0,0,0 | 0,0,0 | 5,5,5 |
+| D (EMA Close) | 8,5,3 | 8,5,3 | 8,5,3 |
+| E | 12,7,1 | 12,7,1 | 10,5,−1 (Lips negatif; tidak ketemu di rentang ≥0, terbukti lewat tes) |
+| F | 3,8,5 | 3,8,5 | 0,5,2 |
+| G | 10,5,5 | 10,5,5 | 10,5,5 |
+
+- **Aturan:** Alligator MT5 memakai shift input apa adanya; Gator MT5 memakai Teeth = 5 selalu, Jaw = 5 + (js − ts), Lips = 5 − (ts − ls). Cocok dengan 7 set (seperti `gatorShifts` yang sudah ada), jadi kode aturan tidak diganti; komentarnya diperbarui dengan bukti 7 set.
+- **Tes:** `golden.test.ts` + `loadGatorGolden()` (golden.ts): 7 set × 7 buffer (Jaw/Teeth/Lips Alligator, Upper/Lower Gator, kedua warna) pada 1000 bar terakhir, toleransi global 1e-9. Satu pengecualian terukur: set E, baris terakhir buffer LOWER kosong di aplikasi karena Lips[t+1] butuh bar 0 yang tidak diekspor (pola Chikou). Tes Gator di 6 file lama tetap lulus.
+- **Hasil tes:** `npm test` 370 lulus, `npm run build` ok, `pytest -q` 691 lulus.
+- **Sisa:** tidak ada untuk Gator. Verifikasi hanya EURUSD H1 (satu simbol/TF); aturan tidak bergantung simbol/TF dari sisi rumus.
 
 ## Review (diisi perancang)

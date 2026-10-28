@@ -13,6 +13,7 @@ input string InpSymbols  = "EURUSD,XAUUSD";        // simbol (pisah koma)
 input string InpAltPairs = "EURUSD:H1,XAUUSD:M15"; // pasangan simbol:TF yang juga diekspor set alternatif
 input int    InpBars     = 2000;                   // jumlah bar tertutup
 input int    InpWaitSec  = 60;                     // batas tunggu perhitungan tiap indikator
+input bool   GatorOnly   = false;                  // true: hanya ekspor 7 set Gator+Alligator (EURUSD H1) -> GATOR_EURUSD_H1.csv
 
 #define NIND 41
 const string DIR = "tdexport";
@@ -239,10 +240,112 @@ bool ExportCombo(const string s,const ENUM_TIMEFRAMES tf,const bool alt)
    return true;
   }
 
+//+------------------------------------------------------------------+
+//| Mode GatorOnly (T7B-2a): 7 set parameter Gator + Alligator sama  |
+//| pada EURUSD H1 -> GATOR_EURUSD_H1.csv + gator_manifest.json      |
+//+------------------------------------------------------------------+
+const string GSET[7]   = {"A","B","C","D","E","F","G"};
+const int    GJP[7]    = {13,21,13,13,13,13,30};
+const int    GJS[7]    = {8,13,0,8,12,3,10};
+const int    GTP[7]    = {8,13,8,8,8,8,20};
+const int    GTS[7]    = {5,8,0,5,7,8,5};
+const int    GLP[7]    = {5,8,5,5,5,5,10};
+const int    GLS[7]    = {3,5,0,3,1,5,5};
+const int    GMM[7]    = {MODE_SMMA,MODE_SMMA,MODE_SMMA,MODE_EMA,MODE_SMMA,MODE_SMMA,MODE_SMMA};
+const int    GAP[7]    = {PRICE_MEDIAN,PRICE_MEDIAN,PRICE_MEDIAN,PRICE_CLOSE,PRICE_MEDIAN,PRICE_MEDIAN,PRICE_MEDIAN};
+
+bool GatorGrab(const int h,const string setname,const string ind,const string bufs,const string prm,const int shift,const int n)
+  {
+   uint t0=GetTickCount();
+   int total=Bars("EURUSD",PERIOD_H1);
+   while(BarsCalculated(h)<total && (GetTickCount()-t0)<(uint)(InpWaitSec*1000)) Sleep(100);
+   if(BarsCalculated(h)<total) { PrintFormat("TDEXPORT ERROR gator %s %s BarsCalculated=%d < %d",setname,ind,BarsCalculated(h),total); return false; }
+   string parts[];
+   int nb=StringSplit(bufs,'|',parts);
+   for(int b=0;b<nb;b++)
+     {
+      double buf[];
+      ArraySetAsSeries(buf,false);
+      int c=CopyBuffer(h,b,1,n,buf);
+      if(c!=n) { PrintFormat("TDEXPORT ERROR gator %s %s buffer %d CopyBuffer=%d (err %d)",setname,ind,b,c,GetLastError()); return false; }
+      AddCol(StringFormat("%s_%s_%s",setname,ind,parts[b]),ind,parts[b],b,prm,shift,buf,n);
+     }
+   return true;
+  }
+
+bool ExportGator()
+  {
+   const string s="EURUSD";
+   const ENUM_TIMEFRAMES tf=PERIOD_H1;
+   const int N=InpBars;
+   ncol=0;
+   ArrayResize(c_name,0); ArrayResize(c_ind,0); ArrayResize(c_buf,0); ArrayResize(c_prm,0);
+   ArrayResize(c_idx,0); ArrayResize(c_shift,0); ArrayResize(c_data,0);
+   string fname="GATOR_EURUSD_H1.csv";
+   if(!SymbolSelect(s,true)) { PrintFormat("TDEXPORT ERROR simbol %s tidak ada",s); return false; }
+   MqlRates r[];
+   ArraySetAsSeries(r,false);
+   int got=CopyRates(s,tf,1,N,r);
+   if(got!=N) { PrintFormat("TDEXPORT ERROR %s: CopyRates dapat %d dari %d bar tertutup",fname,got,N); return false; }
+
+   for(int k=0;k<7;k++)
+     {
+      int m=GMM[k], ap=GAP[k];
+      string prm=StringFormat("jaw_period=%d;jaw_shift=%d;teeth_period=%d;teeth_shift=%d;lips_period=%d;lips_shift=%d;ma_method=%s;applied=%s",
+                              GJP[k],GJS[k],GTP[k],GTS[k],GLP[k],GLS[k],MMn(m),APn(ap));
+      int h=iAlligator(s,tf,GJP[k],GJS[k],GTP[k],GTS[k],GLP[k],GLS[k],(ENUM_MA_METHOD)m,ap);
+      if(h==INVALID_HANDLE) { PrintFormat("TDEXPORT ERROR gator %s: iAlligator gagal (err %d)",GSET[k],GetLastError()); return false; }
+      bool ok=GatorGrab(h,GSET[k],"ALLIGATOR","JAW|TEETH|LIPS",prm,GJS[k],N);
+      IndicatorRelease(h);
+      if(!ok) return false;
+      h=iGator(s,tf,GJP[k],GJS[k],GTP[k],GTS[k],GLP[k],GLS[k],(ENUM_MA_METHOD)m,ap);
+      if(h==INVALID_HANDLE) { PrintFormat("TDEXPORT ERROR gator %s: iGator gagal (err %d)",GSET[k],GetLastError()); return false; }
+      ok=GatorGrab(h,GSET[k],"GATOR","UPPER|UPPER_COLOR|LOWER|LOWER_COLOR",prm,GJS[k],N);
+      IndicatorRelease(h);
+      if(!ok) return false;
+     }
+
+   int fh=FileOpen(DIR+"\\"+fname,FILE_WRITE|FILE_ANSI|FILE_BIN);
+   if(fh==INVALID_HANDLE) { PrintFormat("TDEXPORT ERROR %s: FileOpen err %d",fname,GetLastError()); return false; }
+   string head="time,open,high,low,close,tick_volume,real_volume,spread";
+   for(int c=0;c<ncol;c++) head+=","+c_name[c];
+   FileWriteString(fh,head+"\n");
+   for(int i=0;i<N;i++)
+     {
+      string line=StringFormat("%I64d,%s,%s,%s,%s,%I64d,%I64d,%d",(long)r[i].time,
+                               Num(r[i].open),Num(r[i].high),Num(r[i].low),Num(r[i].close),
+                               r[i].tick_volume,r[i].real_volume,r[i].spread);
+      for(int c=0;c<ncol;c++) line+=","+Num(c_data[c*N+i]);
+      FileWriteString(fh,line+"\n");
+     }
+   FileClose(fh);
+
+   string mj="{\n  \"generated_server_time\":"+IntegerToString((long)TimeTradeServer())+
+             ",\"terminal_build\":"+IntegerToString(TerminalInfoInteger(TERMINAL_BUILD))+
+             ",\"bars\":"+IntegerToString(N)+
+             ",\n  \"file\":\""+fname+"\",\"symbol\":\""+s+"\",\"timeframe\":\"H1\",\"first_time\":"+IntegerToString((long)r[0].time)+
+             ",\"last_time\":"+IntegerToString((long)r[N-1].time)+",\n  \"columns\":[\n";
+   for(int c=0;c<ncol;c++)
+      mj+="    {\"name\":\""+JS(c_name[c])+"\",\"indicator\":\""+c_ind[c]+"\",\"buffer\":\""+c_buf[c]+"\",\"buffer_index\":"+IntegerToString(c_idx[c])+
+          ",\"params\":\""+JS(c_prm[c])+"\",\"shift\":"+IntegerToString(c_shift[c])+"}"+(c<ncol-1?",":"")+"\n";
+   mj+="  ]\n}\n";
+   fh=FileOpen(DIR+"\\gator_manifest.json",FILE_WRITE|FILE_ANSI|FILE_BIN);
+   if(fh==INVALID_HANDLE) { PrintFormat("TDEXPORT ERROR gator_manifest.json: FileOpen err %d",GetLastError()); return false; }
+   FileWriteString(fh,mj); FileClose(fh);
+   PrintFormat("TDEXPORT OK %s: %d kolom, %d baris",fname,ncol,N);
+   return true;
+  }
+
 void OnStart()
   {
    uint t0=GetTickCount();
    FolderCreate(DIR);
+   if(GatorOnly)
+     {
+      bool g=ExportGator();
+      PrintFormat("TDEXPORT SELESAI (GatorOnly): %s, %u ms",g?"ok":"GAGAL",GetTickCount()-t0);
+      return;
+     }
    string syms[]; int ns=StringSplit(InpSymbols,',',syms);
    string alts[]; int na=StringSplit(InpAltPairs,',',alts);
    ENUM_TIMEFRAMES tfs[2]={PERIOD_M15,PERIOD_H1};

@@ -1,6 +1,6 @@
 // Tes emas (D7/7B.5): buffer hasil hitung = CSV dari terminal MT5 demo (G2) pada 1000 bar terakhir tiap file.
 import { describe, expect, it } from 'vitest'
-import { loadGolden, type GoldenColumn } from './golden'
+import { loadGatorGolden, loadGolden, type GoldenColumn } from './golden'
 import { specOf } from './specs'
 import type { Inputs } from './types'
 
@@ -112,6 +112,40 @@ describe('indikator MT5 cocok dengan CSV emas', () => {
         }
         // Chikou: baris n-kijun memakai close bar 0 (belum tertutup, tidak diekspor), jadi satu baris boleh kosong
         if (missing > (c.indicator === 'ICHIMOKU' && c.buffer === 'CHIKOU' ? 1 : 0)) bad.push(`${c.name}: ${missing} bar MT5 ada nilai, hitung kosong`)
+      }
+      expect(bad.slice(0, 10)).toEqual([])
+    })
+  }
+})
+
+// T7B-2a: 7 set parameter Gator + Alligator (EURUSD H1, ekspor khusus GatorOnly). Aturan shift efektif Gator
+// (gatorShifts di billwilliams.ts) harus cocok dengan semua buffer, termasuk warna.
+describe('Gator MT5 cocok dengan ekspor emas khusus (7 set)', () => {
+  const g = loadGatorGolden()
+  const sets = [...new Set(g.columns.map((c) => c.name.split('_')[0]))]
+  it('memuat 7 set × 2000 bar', () => {
+    expect(sets).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G'])
+    expect(g.bars).toHaveLength(2000)
+  })
+  for (const set of sets) {
+    it(`set ${set}`, () => {
+      const cols = g.columns.filter((c) => c.name.startsWith(`${set}_`))
+      expect(cols.length).toBe(7)
+      const bad: string[] = []
+      for (const c of cols) {
+        const { type, inputs } = FAMILY[c.indicator](c.params)
+        const mine = specOf(type)!.compute(g.bars, inputs)[c.buffer]
+        expect(mine, `${c.name}`).toBeDefined()
+        const gold = g.values[c.name]
+        const n = gold.length
+        for (let t = n - CHECK_LAST; t < n; t++) {
+          const gv = gold[t], m = mine[t] ?? null
+          if (gv === null) { if (m !== null) bad.push(`${c.name} t=${t}: MT5 kosong, hitung ${m}`); continue }
+          // set E: Lips digeser −1 (baris t = Lips[t+1]); baris terakhir butuh bar 0 (belum tertutup, tidak diekspor), seperti Chikou
+          if (m === null && t === n - 1 && set === 'E' && c.buffer.startsWith('LOWER')) continue
+          if (m === null) { bad.push(`${c.name} t=${t}: MT5 ${gv}, hitung kosong`); continue }
+          if (Math.abs(m - gv) > TOL * Math.max(1, Math.abs(gv))) bad.push(`${c.name} t=${t}: MT5 ${gv}, hitung ${m}`)
+        }
       }
       expect(bad.slice(0, 10)).toEqual([])
     })

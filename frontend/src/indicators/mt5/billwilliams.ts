@@ -128,8 +128,13 @@ export const MT5_GATOR: IndicatorSpec = {
 
 /**
  * Shift efektif Jaw/Teeth/Lips pada Gator. Dari data emas (bukan dokumentasi): selisih relatif sesuai input
- * (Jaw−Teeth = jawShift−teethShift, Teeth−Lips = teethShift−lipsShift), tetapi shift mutlak Teeth selalu 5:
- * set bawaan (8,5,3) → (8,5,3), set alt (13,8,5) → (10,5,2). Hanya dua titik data; set input lain belum terbukti.
+ * (Jaw−Teeth = jawShift−teethShift, Teeth−Lips = teethShift−lipsShift), tetapi shift mutlak Teeth selalu 5,
+ * apa pun input. Aturan: (5 + js − ts, 5, 5 − (ts − ls)).
+ * Bukti (T7B-2a, ekspor GatorOnly EURUSD H1, 7 set; input shift → efektif):
+ *   A (8,5,3)→(8,5,3)  B (13,8,5)→(10,5,2)  C (0,0,0)→(5,5,5)  D (8,5,3 EMA Close)→(8,5,3)
+ *   E (12,7,1)→(10,5,−1)  F (3,8,5)→(0,5,2)  G (10,5,5)→(10,5,5)
+ * Pencarian tak bergantung aturan: shift efektif diukur per set dari selisih MA terhadap buffer Gator MT5
+ * (buffer Alligator MT5 sendiri memakai shift input apa adanya, jadi Gator ≠ Alligator pada shift mutlak).
  */
 function gatorShifts(i: Inputs): [number, number, number] {
   const js = num(i, 'jawShift'), ts = num(i, 'teethShift'), ls = num(i, 'lipsShift')
