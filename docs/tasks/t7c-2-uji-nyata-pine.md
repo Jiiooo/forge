@@ -61,4 +61,30 @@ Tampilkan waktu hitung Pine terakhir per instance, di daftar instance dialog ata
 
 ## Laporan (diisi pelaksana)
 
+Status: **SEBAGIAN**. Dikerjakan: perubahan kode, isolasi di HTTPS PC, cek 7B di PC. **Tertunda atas permintaan pengguna:** semua uji HP (probe isolasi HP, skrip loop, waktu hitung 3 skrip) dan pembanding TradingView (fixture s01/s05/s10 sudah diberikan ke pengguna untuk dicoba sendiri; hasil belum dilaporkan).
+
+**Perubahan kode:** `frontend/src/pine/scheduler.ts` (Snapshot.stat: ms, jumlah bar, mode) dan `IndicatorDialog.tsx` (daftar Aktif menampilkan "dihitung N ms, M bar (penuh/bar baru/tick)", `formatPineStat`) + 1 tes. npm test 471 lulus, build berhasil. Commit db1f735, sudah di-push. Catatan: ms = waktu dinding (kirim ke sandbox + hitung + terima hasil).
+
+**Setup:** Tailscale tersambung, server dijalankan lewat `run-tailscale.ps1` (HTTPS `https://pc.tailnet.ts.net`, serve ke 127.0.0.1:8000, health 2 akun sehat). Server lama dimatikan dengan `restart-server.ps1 -NoTask` setelah pengguna menjawab "ya".
+
+**Isolasi di HTTPS PC (LULUS) [measured]:** probe `//@PineTS` (docs/tasks/t7c-2-bukti/probe-simpan.js) disimpan pengguna lewat konsol dan dipasang di chart. Hasil dari dalam iframe:
+- `fetch('/api/me')`: gagal, konsol Chrome: "Refused to connect because it violates the document's Content Security Policy" (jadi CSP yang menahan, bukan aturan jaringan lokal)
+- `PUT /api/custom-indicators/probe-iso`: gagal, alasan sama (CSP)
+- `parent.document`: SecurityError (frame lintas-origin)
+- `document.cookie`: SecurityError ("The document is sandboxed")
+- `location.origin` = `null`
+- DB: `probe-iso` tetap versi 1 dengan source asli (1333 karakter), bukan `x`. Log server (`backend/data/logs/server-2026-10-28.log`): setelah login hanya satu `PUT …/probe-iso 200` (dari tempelan pengguna, 18:07:04) dan `GET /api/custom-indicators`; tidak ada `GET /api/me` dari iframe (satu `GET /api/me 401` pukul 18:05:53 terjadi sebelum login). Probe dihapus (`DELETE`), tabel `custom_indicators` kosong (diperiksa langsung di DB).
+- **Temuan untuk Opus:** probe terhitung ±1000 kali (1000 baris "HASIL PROBE" dan ±1001 galat konsol) dalam beberapa menit. Skrip yang galat tampaknya dijalankan ulang terus-menerus. Bisa jadi akibat balasan `{id, ok:false}` palsu dari probe (menebak id 1..30), tetapi belum diselidiki. Perlu dicek: apakah skrip yang galat murni dihitung ulang tiap pemicu (CPU) di jalur normal.
+
+**Cek 7B di PC [measured] (panel Browser, 127.0.0.1:8000, XAUUSD/EURUSD, akun demo Exness):** terpasang 2 MA (periode 14 dan 50), Ichimoku, Alligator, MACD, Volumes. Semua tergambar dan tooltip tampil.
+- Bar baru + indikator bergerak: LULUS (M1 EURUSD, bar 18:23 → 18:24, volume 30 → 8, nilai indikator di header ikut berubah).
+- Ganti simbol (XAUUSD → EURUSD) dan TF (M5 → H1 → M1): LULUS, semua indikator dihitung ulang, tidak ada yang hilang.
+- Replay: LULUS (replay M1 ke 18:02, indikator mengikuti bar replay; keluar replay kembali ke live).
+- "Sembunyikan indikator" (toolbar kiri → Sembunyikan): LULUS (semua indikator hilang, tampil lagi saat dimatikan).
+- Migrasi preferensi lama + catatan MACD tampil sekali: **TIDAK TERUJI**. Panel Browser memakai sesi baru tanpa indikator lama ("Belum ada indikator"). Dicakup tes unit saja.
+- Konsol: tidak ada galat selain 401 sebelum login.
+- Efek samping: indikator uji tersimpan di preferensi UI server (bila prefs disimpan server); pengguna bisa menghapusnya.
+
+**Sisa:** uji HP (probe + loop + waktu hitung), pembanding TradingView, migrasi preferensi di browser pengguna.
+
 ## Review (diisi perancang)
