@@ -1,6 +1,6 @@
 # Rencana Tahap 7 — Kelola akun dari aplikasi, indikator MT5, indikator kustom Pine
 
-Status: APPROVED oleh pengguna (2026-10-27); implementasi lewat docs/tasks/ mulai T7A-0 (docs/tasks/t7a-0-spike-terminal.md)
+Status: **SELESAI di PC (2026-10-28)**. APPROVED 2026-10-27; semua tugas T7A-0..T7-Z selesai (lihat docs/tasks/t7*). Sisa uji pengguna (HP Pine, TradingView, trading real pertama) ada di TODOS.md.
 Dasar:
 - permintaan pengguna 2026-10-27 (diteruskan sesi koordinator): (1) tambah/hapus akun dari aplikasi, terminal portable disalin otomatis, login tetap di terminal, minimal satu akun tersisa; (2) semua indikator bawaan MT5 dengan input seperti di MT5; (3) tombol "Tambah indikator kustom" dari source Pine Script TradingView;
 - CLAUDE.md "Aturan kerja": hanya akun demo untuk order, password broker tidak pernah disimpan, cek `account_info().login/server` setelah setiap initialize, mode akun dibaca dari `trade_mode`;
@@ -496,8 +496,8 @@ Asumsi effort: fitur ~30x, tes ~50x (human ÷ CC). Urutan mengikuti D6 (bawaan A
 - [x] **T7B-2 (P1, CC: ~2 jam)** — 28 indikator sisa + tes emas
 - [x] **T7C-0 (P1, CC: ~45 menit + pengguna)** — G3 spike mesin Pine (D5), ≥10 skrip
 - [x] **T7C-1 (P1, CC: ~1,5–5 hari tergantung D5)** — sandbox, store source, dialog Pine, pemetaan output; tes sandbox CRITICAL (A5, P2)
-- [ ] **T7C-2 (P1, human: ~30 menit)** — uji nyata skrip pengguna di PC + HP
-- [ ] **T7-Z (P2, CC: ~15 menit)** — CLAUDE.md status + aturan akun real (7A.7.7), foundation tabel tahapan baris 7, catat keputusan bot real (membalik Tahap 6), TODOS
+- [x] **T7C-2 (P1, human: ~30 menit)** — uji nyata skrip pengguna di PC + HP
+- [x] **T7-Z (P2, CC: ~15 menit)** — CLAUDE.md status + aturan akun real (7A.7.7), foundation tabel tahapan baris 7, catat keputusan bot real (membalik Tahap 6), TODOS
 
 Urutan: T7A-0 → T7A-1 → T7A-2 → T7A-3 → T7A-5 → T7A-4 (uji demo; trading real oleh pengguna setelahnya) → T7B-0 → T7B-1 → T7B-2 → T7C-0 → T7C-1 → T7C-2 → T7-Z.
 

@@ -12,6 +12,7 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 - **Tahap 3 dan 4 selesai di PC** (Tahap 4: replay + replay trading + alert server + Web Push, uji nyata T6 2026-10-19). Rencana, review, dan hasil uji ada di [docs/designs/tahap-4-plan.md](docs/designs/tahap-4-plan.md).
 - **Tahap 5 selesai di PC (2026-10-20)**: HTTPS-only lewat Tailscale, PWA, backup harian, template gambar, volume profile tick, alert gambar/indikator, risk cockpit multi-akun (uji nyata 2 akun demo Exness). Gerbang G1 (uji HP fisik) lulus. G2/T7 (broker kedua) **dilewati atas pilihan pengguna**, jadi peta simbol lintas-broker belum teruji (sisa risiko di TODOS). Rencana, review, dan hasil uji ada di [docs/designs/tahap-5-plan.md](docs/designs/tahap-5-plan.md). Temuan alert indikator T9a #4 selesai di T5-10 (jam broker Exness ±4,7 dtk lebih cepat dari PC). Masih terbuka: uji HP fitur baru (PWA install, cockpit, template) sebagai tugas pengguna.
 - **Tahap 6 (2026-10-20)**: autostart PC (T6-1) dan bot demo-only (T6-2..T6-4c) selesai di PC; T6-4 uji 1 hari masih berjalan. Uji HP (PWA, cockpit, template), uji tutup posisi bot, dan rugi harian masih tertunda. VPS ditunda pengguna (docs/vps-checklist.md). Rencana: docs/designs/tahap-6-plan.md.
+- **Tahap 7 selesai di PC (2026-10-28)**: tambah/hapus akun dari UI (uji nyata akun demo ke-3), trading real dengan kunci tiga lapis (belum pernah dipakai; order real pertama oleh pengguna setelah `/cso --code` penuh), 38 indikator MT5 cocok CSV emas MT5 (`tools/mql5/TDExportIndicators.mq5`, `frontend/src/indicators/mt5/`), indikator Pine lewat PineTS 0.13.1 (AGPL-3.0, `THIRD_PARTY_NOTICES.md`) di iframe sandbox (`frontend/src/pine/`, isolasi terbukti di HTTPS PC). Tertunda (TODOS): uji HP Pine (loop, isolasi, waktu), pembanding TradingView. Rencana: docs/designs/tahap-7-plan.md, tugas docs/tasks/t7*.
 - Setiap tahap berikutnya: **wajib `/plan-eng-review` sendiri sebelum dibangun**. Jangan eksekusi tahap berikutnya sebelum pengguna menyetujui.
 - Uji di luar database pengguna: jalankan server dengan `TRADEDESK_DB=<file lain>` dan password uji sendiri. Jangan pernah menimpa password aplikasi pengguna.
 
@@ -26,6 +27,7 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 | 4 | Replay & alert | Replay + replay trading simulasi, alert di backend + notifikasi |
 | 5 | HP, keamanan, multi-akun lanjutan | PWA, backup, chart lanjutan, risk cockpit (rencana: docs/designs/tahap-5-plan.md) |
 | 6 | VPS, EA & bot | VPS + autostart (D2 Tahap 5), lalu EA & bot setelah tahap 0–5 stabil |
+| 7 | Akun, indikator MT5, Pine | Tambah/hapus akun dari UI, kunci tiga lapis trading real, 38 indikator MT5 (CSV emas), Pine di sandbox (rencana: docs/designs/tahap-7-plan.md) |
 
 ## Arsitektur (Tahap 1a)
 ```
@@ -46,7 +48,9 @@ backend/   pyproject.toml, .venv (Python 3.14)
   tradedesk/  config, registry, protocol, mt5gw, worker, supervisor, api, metrics
   tests/      fake_mt5.py + test_*.py (pytest, tanpa MT5 nyata)
   scripts/    tahap0_check.py (uji nyata dengan terminal demo)
-frontend/  Vite React-TS + KLineChart + Vitest (src/App, LiveChart, HealthBadge, api)
+frontend/  Vite React-TS + KLineChart + Vitest (src/App, LiveChart, HealthBadge, api; indicators/mt5 = 38 indikator MT5 + CSV emas; pine = Pine di sandbox)
+tools/mql5/ skrip MQL5 baca-saja untuk ekspor CSV emas
+spikes/    spike lepas (t7c0-pine), tidak dipakai aplikasi
 mockup/    mockup interaktif (acuan)
 docs/designs/  dokumen desain + laporan review
 ```
@@ -68,7 +72,7 @@ un-tailscale.ps1` (Tailscale PC `jiiooo-1`). Server bind `127.0.0.1`; `tailscale
 - Uji nyata: `backend/.venv/Scripts/python backend/scripts/tahap0_check.py` dengan terminal demo portable.
 
 ## Aturan kerja (wajib)
-- Semua pengujian di akun **demo**. Jangan pernah mengirim order ke akun real. Akun real diblokir di server sampai `TRADEDESK_ALLOW_REAL=1` **dan** flag per akun (Tahap 2+).
+- Semua pengujian di akun **demo**. Sesi AI **tidak pernah** mengirim order ke akun real, tidak menyetel `TRADEDESK_ALLOW_REAL`, dan tidak menyalakan saklar real akun/bot. Pengguna sendiri boleh membuka trading real lewat kunci tiga lapis Tahap 7 (7A.7): env `TRADEDESK_ALLOW_REAL=1` + saklar per akun (re-auth) + saklar per bot; `contest` diperlakukan sebagai real.
 - Password broker **tidak pernah** disimpan aplikasi. Login dilakukan pengguna di terminal; fitur "Save password" milik terminal boleh dipakai.
 - Hanya jalur resmi (terminal MT5 + paket `MetaTrader5`). Tidak ada klien tiruan atau layanan cloud penyimpan kredensial.
 - Worker wajib cek `account_info().login/server` setelah setiap initialize/reconnect. Mode akun dibaca dari `trade_mode`, bukan diketik.

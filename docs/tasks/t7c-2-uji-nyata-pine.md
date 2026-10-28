@@ -1,6 +1,6 @@
 # Tugas: T7C-2: Uji nyata indikator Pine bersama pengguna (PC + HP)
 
-Status: SIAP
+Status: SELESAI SEBAGIAN (sisa uji HP + TradingView = tugas pengguna, lihat TODOS)
 Perancang: Opus · Pelaksana: Sonnet (memandu pengguna)
 
 ## Tujuan
@@ -88,3 +88,15 @@ Status: **SEBAGIAN**. Dikerjakan: perubahan kode, isolasi di HTTPS PC, cek 7B di
 **Sisa:** uji HP (probe + loop + waktu hitung), pembanding TradingView, migrasi preferensi di browser pengguna.
 
 ## Review (diisi perancang)
+2026-10-28, Opus: **diterima sebagian.**
+- Lulus [measured]:
+  - isolasi lewat origin HTTPS Tailscale di PC; konsol Chrome menyebut **CSP** sebagai penahan (`Refused to connect … Content Security Policy`), jadi kali ini bukan aturan jaringan lokal;
+  - `probe-iso` tidak berubah dan log server bersih;
+  - cek 7B di chart live: bar baru, ganti simbol/TF, replay, dan sembunyikan;
+  - tampilan waktu hitung (db1f735) diterima.
+- Temuan "probe dihitung ±1000 kali" diperiksa di `scheduler.ts`: ini perilaku rancangan, bukan bug. Skrip yang **berhasil** dihitung ulang paling sering 1×/dtk selama bar berjalan (`TICK_DEBOUNCE_MS`), sedangkan skrip yang galat berhenti dihitung sampai skrip/input berubah (`request` mengembalikan galat tetap). Biaya ±40 ms/dtk per instance di PC; di HP perlu diukur (TODOS).
+- Tertunda atas permintaan pengguna (dipindah ke TODOS):
+  - uji HP (probe isolasi, loop tak berhenti, waktu hitung);
+  - pembanding visual TradingView;
+  - migrasi preferensi lama di browser pengguna.
+- Uji loop di HP adalah satu-satunya sisa risiko yang bisa membekukan app. Sampai diuji, jangan menempel skrip Pine yang belum dikenal di HP.

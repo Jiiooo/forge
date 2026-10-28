@@ -146,3 +146,37 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **Why:** Uji T7A-4 2026-10-28: server mati sejak 07:09 sampai pengguna membuka ikon TradeDesk.
 
 **Effort:** S · **Priority:** P2 · **Depends on:** keputusan pengguna
+
+### Tahap 7: uji pengguna yang tertunda
+
+**What:**
+1. **Pine di HP** (docs/tasks/t7c-2-uji-nyata-pine.md langkah 3):
+   - probe isolasi lewat HTTPS;
+   - skrip loop tak berhenti (`while true`): aplikasi harus tetap responsif dan menampilkan galat batas waktu ±3 dtk;
+   - waktu hitung 3 skrip `frontend/src/pine/__fixtures__/` s01/s05/s10, yang tampil di dialog.
+2. **Pembanding TradingView:** 1–3 skrip Pine pilihan pengguna, bandingkan bentuk dan sinyalnya.
+3. **Migrasi preferensi** indikator lama di browser pengguna, termasuk catatan MACD yang tampil sekali.
+4. **Kinerja indikator MT5 di HP:** 20 instance; di PC ±12–19 ms per update.
+
+**Why:** Ditunda pengguna di T7C-2 (2026-10-28). Loop di HP satu-satunya sisa risiko yang bisa membekukan app. Bila beku, Opus menulis tugas: PineTS dipindah ke Web Worker di dalam iframe (`worker-src blob:`).
+
+**Effort:** S (human: ~30 menit) · **Priority:** P1 sebelum memakai Pine di HP · **Depends on:** Tailscale tersambung
+
+### Tahap 7: sebelum order real pertama
+
+**What:** Jalankan `/cso --code` penuh (bukan `--paths` sebagian seperti di T7A-5) dan `/review` atas jalur kunci tiga lapis. Setelah itu baru pengguna sendiri menyetel `TRADEDESK_ALLOW_REAL=1` dan menyalakan saklar akun.
+
+**Why:** Review T7A-5 menjalankan /cso partial. Counter gagal reauth per IP di belakang tailscale efektif satu bucket 127.0.0.1.
+
+**Effort:** S · **Priority:** P1 sebelum trading real · **Depends on:** —
+
+### Tahap 7: perbaikan kecil Pine (P3)
+
+**What:**
+- Host menolak source `//@PineTS` sebelum menjalankan (lapis kedua; sandbox sudah terbukti sebagai penahan utama).
+- `overlay` berupa variabel dianggap false.
+- Presisi pane bawah Pine tetap 4 desimal.
+- Ruang kanan indikator MT5 tidak disetel ulang saat zoom.
+- Label sumbu Y memakai lipat desimal bawaan library.
+
+**Why:** Catatan review T7B-1, T7C-1. **Effort:** S · **Priority:** P3

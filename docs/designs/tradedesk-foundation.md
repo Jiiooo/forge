@@ -73,7 +73,7 @@ Supervisor (FastAPI app, 1 proses)
 ### Pengaman wajib (berlaku sejak kode pertama)
 1. **Verifikasi identitas terminal.** Setelah `initialize(path=...)` dan setelah setiap reconnect, worker membandingkan `account_info().login` dan `.server` dengan baris registry. Jika berbeda: status `IDENTITY_MISMATCH`, worker tidak melaporkan sehat dan menolak semua perintah (data maupun order). Pemeriksaan ini juga ada di skrip uji Tahap 0 dan menjadi kriteria lulus Tahap 1a.
 2. **Mode akun dibaca dari terminal, bukan diketik.** Worker membaca `account_info().trade_mode` (demo/contest/real). Kolom `type` di registry ditimpa nilai terminal; bila berbeda dengan input pengguna, akun ditandai dan UI menampilkan peringatan.
-3. **Akun real diblokir di server selama pengembangan.** `order_send` (dan modify/close) ditolak di backend untuk akun yang `trade_mode`-nya bukan demo, kecuali dua kunci terbuka bersamaan: variabel lingkungan `TRADEDESK_ALLOW_REAL=1` **dan** flag `real_trading_enabled` pada akun tersebut yang diaktifkan pengguna lewat dialog konfirmasi. Keduanya bawaan mati dan baru dibahas setelah Tahap 2 lulus di demo.
+3. **Akun real diblokir di server selama pengembangan.** `order_send` (dan modify/close) ditolak di backend untuk akun yang `trade_mode`-nya bukan demo, kecuali dua kunci terbuka bersamaan: variabel lingkungan `TRADEDESK_ALLOW_REAL=1` **dan** flag `real_trading_enabled` pada akun tersebut yang diaktifkan pengguna lewat dialog konfirmasi. Keduanya bawaan mati dan baru dibahas setelah Tahap 2 lulus di demo. **Diperbarui Tahap 7 (7A.7, D8):** kunci jadi tiga lapis (env yang disetel pengguna sendiri, saklar per akun dengan re-auth password aplikasi terikat login+server, saklar per bot), dicek di supervisor dan lagi di worker; `contest` = real; sesi AI tidak pernah menyalakannya.
 4. **Siklus hidup order lintas restart.** Setiap perintah order punya `client_id` (8 karakter acak). Worker **tidak pernah mengirim ulang** otomatis setelah mati/di-restart.
 
    **Status yang dicatat di DB (satu-satunya daftar):**
@@ -135,7 +135,8 @@ Tabel ini **menggantikan** penomoran di halaman Rencana mockup dan di CLAUDE.md;
 | 3 | Alat gambar | Spike KLineChart dulu, lalu batch alat sesuai Rencana |
 | 4 | Replay & alert | Replay + replay trading simulasi, alert di backend + notifikasi |
 | 5 | HP, keamanan, VPS, multi-akun lanjutan | PWA, backup, risk cockpit (VPS dipindah ke Tahap 6, keputusan D2 2026-10-19) (perbandingan risiko per akun; kirim order ke banyak akun hanya untuk demo sampai teruji, konfirmasi per akun) |
-| 6 | VPS, EA & bot | VPS + autostart (D2 Tahap 5), lalu EA & bot setelah tahap 0–5 stabil |
+| 6 | VPS, EA & bot | VPS + autostart (D2 Tahap 5), lalu EA & bot setelah tahap 0–5 stabil (bot demo-only; dibuka untuk real lewat kunci tiga lapis Tahap 7, D8) |
+| 7 | Kelola akun, indikator MT5, Pine | Tambah/hapus akun dari UI (salin terminal, login di terminal), trading real dengan kunci tiga lapis (env + saklar akun + saklar bot), 38 indikator MT5 terverifikasi CSV emas, indikator Pine (PineTS di iframe sandbox). Rencana: docs/designs/tahap-7-plan.md |
 
 ### Uji beban Tahap 1a
 - Spike boleh dibangun kapan saja, tetapi **uji 48 jam dijalankan pada hari pasar buka** (Senin–Jumat, minimal 40 jam saat pasar forex buka). Simbol: `XAUUSD` dan `EURUSD` di setiap akun. `BTCUSD` dipakai sebagai cek tambahan di akhir pekan saja.
