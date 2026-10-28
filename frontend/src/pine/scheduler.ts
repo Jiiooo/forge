@@ -12,7 +12,7 @@ export const TICK_DEBOUNCE_MS = 1000
 export type Mode = 'tick' | 'tail' | 'full'
 const RANK: Record<Mode, number> = { tick: 0, tail: 1, full: 2 }
 
-export interface Snapshot { result: PineResult | null; times: number[]; error: string | null }
+export interface Snapshot { result: PineResult | null; times: number[]; error: string | null; stat?: { ms: number; bars: number; mode: Mode } }
 export interface Runner { run(req: { src: string; bars: PineBar[]; inputs: Record<string, number | string | boolean> }): Promise<PineResult> }
 export interface JobSpec { src: string; inputs: Record<string, number | string | boolean>; sig: string }
 
@@ -23,6 +23,7 @@ interface State {
   latest: { spec: JobSpec; bars: PineBar[] } | null
   waiters: ((s: Snapshot) => void)[]
   lastMs: number
+  stat: { ms: number; bars: number; mode: Mode } | null
 }
 
 const indexOfTime = (times: number[], t: number): number => {
@@ -69,7 +70,7 @@ export class PineScheduler {
 
   state(id: string): Snapshot | null {
     const s = this.st.get(id)
-    return s ? { result: s.result, times: s.times, error: s.error } : null
+    return s ? { result: s.result, times: s.times, error: s.error, ...(s.stat ? { stat: s.stat } : {}) } : null
   }
 
   dispose(id: string): void {
@@ -82,7 +83,7 @@ export class PineScheduler {
   request(id: string, spec: JobSpec, bars: PineBar[]): Promise<Snapshot> {
     let s = this.st.get(id)
     if (!s) {
-      s = { sig: '', result: null, times: [], error: null, lastRun: 0, running: false, mode: null, timer: null, latest: null, waiters: [], lastMs: 0 }
+      s = { sig: '', result: null, times: [], error: null, lastRun: 0, running: false, mode: null, timer: null, latest: null, waiters: [], lastMs: 0, stat: null }
       this.st.set(id, s)
     }
     s.latest = { spec, bars }
@@ -135,7 +136,8 @@ export class PineScheduler {
     s.running = false
     s.lastRun = this.now()
     s.lastMs = s.lastRun - t0
-    const snap: Snapshot = { result: s.result, times: s.times, error: s.error }
+    s.stat = { ms: s.lastMs, bars: slice.length, mode }   // waktu dinding: kirim ke sandbox + hitung + terima hasil
+    const snap: Snapshot = { result: s.result, times: s.times, error: s.error, stat: s.stat }
     waiters.forEach((w) => w(snap))
     if (s.mode && this.st.get(id) === s) this.schedule(id, s)
     else if (s.waiters.length && this.st.get(id) === s) { s.mode = s.mode ?? 'tick'; this.schedule(id, s) }

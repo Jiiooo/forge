@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { api } from '../api'
 import { scriptsStore } from '../pine/scripts'
-import { IndicatorDialog } from './IndicatorDialog'
+import { formatPineStat, IndicatorDialog } from './IndicatorDialog'
 import { makeInstance } from '../indicators/mt5/specs'
 import { MAX_INSTANCES, type IndicatorInstance } from '../indicators/mt5/types'
 
@@ -16,6 +16,14 @@ function Host({ initial = [], note, onNoteSeen }: { initial?: IndicatorInstance[
   return <IndicatorDialog value={v} onChange={setV} onClose={() => {}} note={note} onNoteSeen={onNoteSeen} />
 }
 const setPeriod = (n: string) => fireEvent.change(screen.getByLabelText('Periode'), { target: { value: n } })
+
+describe('formatPineStat (T7C-2)', () => {
+  it('menampilkan ms, jumlah bar, dan mode hitung; kosong bila belum dihitung', () => {
+    expect(formatPineStat({ ms: 42.6, bars: 1000, mode: 'tail' })).toBe('dihitung 43 ms, 1000 bar (bar baru)')
+    expect(formatPineStat({ ms: 180, bars: 5000, mode: 'full' })).toBe('dihitung 180 ms, 5000 bar (penuh)')
+    expect(formatPineStat(undefined)).toBe('')
+  })
+})
 
 describe('IndicatorDialog', () => {
   it('menambah dua MA dengan periode berbeda, mengubah input, lalu menghapus', () => {

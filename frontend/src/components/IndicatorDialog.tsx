@@ -119,6 +119,12 @@ const summary = (inst: IndicatorInstance, spec: IndicatorSpec): string =>
     return d.type === 'enum' ? (d.options?.find((o) => o.value === v)?.label ?? String(v)).split(' ')[0] : String(v)
   }).join(', ')
 
+const MODE_LABEL = { full: 'penuh', tail: 'bar baru', tick: 'tick' } as const
+/** waktu hitung Pine terakhir per instance, mis. "dihitung 43 ms, 1000 bar (bar baru)" */
+export const formatPineStat = (st: { ms: number; bars: number; mode: keyof typeof MODE_LABEL } | undefined): string =>
+  st ? `dihitung ${Math.round(st.ms)} ms, ${st.bars} bar (${MODE_LABEL[st.mode]})` : ''
+const pineStat = (id: string): string => formatPineStat(pineSnapshot(id)?.stat)
+
 export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: {
   value: IndicatorInstance[]; onChange: (v: IndicatorInstance[]) => void; onClose: () => void
   note?: 'macd'; onNoteSeen?: () => void
@@ -179,6 +185,7 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: 
               <div key={inst.id} className="ind-row">
                 <span className={`ind-name${inst.visible ? '' : ' off'}`}>
                   <b>{name}</b>{spec && <span className="muted"> ({summary(inst, spec)})</span>}
+                  {pineStat(inst.id) && <span className="muted small pine-stat"> · {pineStat(inst.id)}</span>}
                 </span>
                 <span className="ind-actions">
                   <button onClick={() => patch({ ...inst, visible: !inst.visible })} aria-label={`${inst.visible ? 'Sembunyikan' : 'Tampilkan'} ${name}`}>{inst.visible ? '👁' : '—'}</button>
