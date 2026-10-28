@@ -116,3 +116,20 @@ Selesai 2026-10-28 (Sonnet). Commit: `1285367` (backend), `c233be5` (frontend + 
 - Sisa untuk T7C-2: uji isolasi di HTTPS Tailscale (HP), pembanding visual TradingView (skrip pengguna), pengukuran HP, `input.color` tipe `color.new(...)`/ekspresi tampil nonaktif (sengaja).
 
 ## Review (diisi perancang)
+2026-10-28, Opus: **diterima.**
+- Dicek ulang: `npx vitest run` 470/470, `npm run build` OK, `pytest -q` 704 lulus; ketiga commit (1285367, c233be5, 04d6e9b) ada di origin.
+- Kode sandbox dibaca baris per baris (`host.ts`, `runner-src.ts`, `bundle.ts`):
+  - iframe `sandbox="allow-scripts"` tanpa `allow-same-origin`, CSP di `srcdoc`, `</script` di bundel di-escape;
+  - induk hanya menerima pesan dari `contentWindow` iframe dengan id yang dikenal;
+  - hasil dari iframe dianggap tidak dipercaya (`sanitizeResult`: jenis plot, panjang = bar, warna regex hex, teks dipotong, ≤ 64 plot);
+  - tidak ada `innerHTML`/`dangerouslySetInnerHTML` di `pine/` maupun dialog;
+  - bundel lazy (+13,6 KB gzip di chunk utama).
+- Backend hanya menyimpan source (batas 64 KB/60/50, CSRF, 409); source berisi `<script>`/`//@PineTS` dikembalikan apa adanya, dan tidak ada eksekusi.
+- Bukti isolasi di app nyata (`t7c-1-bukti/isolasi-probe.md`): 7 percobaan gagal, log server tidak mencatat `/api/me`/`/api/commands` dari iframe, dan kontrol positif dari induk tercatat.
+- **Uji tambahan Opus [measured]:** loop sibuk 4 dtk di iframe sandbox ber-CSP (halaman uji terpisah, Chromium desktop) **tidak membekukan** halaman induk. Jeda timer induk maks 1000 ms, dan itu throttling tab latar, bukan blokir 4 dtk. Artinya di desktop iframe sandbox berjalan di proses/thread terpisah, sehingga batas waktu 3 dtk bisa bekerja. **Belum terbukti di Chrome Android.** Bila di HP loop membekukan app, PineTS harus dipindah ke Web Worker di dalam iframe (`worker-src blob:`).
+- Sisa risiko / catatan:
+  1. Satu iframe dipakai bersama semua skrip, jadi skrip jahat bisa memalsukan hasil skrip lain (hanya salah gambar, tetap disaring). Diterima karena semua skrip milik pengguna sendiri.
+  2. Usul lapis kedua (host menolak `//@PineTS` sebelum menjalankan) ditunda ke T7-Z, karena sandbox sudah terbukti sebagai penahan.
+  3. `overlay` berupa variabel dianggap false.
+- **T7C-2 wajib memuat:** uji isolasi di HTTPS Tailscale (HP), uji loop tak berhenti di HP, waktu hitung di HP, dan pembanding visual TradingView dengan skrip pengguna.
+
