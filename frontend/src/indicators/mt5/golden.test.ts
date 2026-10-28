@@ -4,7 +4,21 @@ import { loadGolden, type GoldenColumn } from './golden'
 import { specOf } from './specs'
 import type { Inputs } from './types'
 
-const TOL = 1e-9          // |Δ| ≤ TOL × max(1, |nilai MT5|); tidak ada pengecualian per indikator (lihat Laporan T7B-1)
+const TOL = 1e-9          // |Δ| ≤ TOL × max(1, |nilai MT5|); toleransi global tidak dilonggarkan
+/** Pengecualian per indikator (T7B-2), selalu dengan alasan terukur; semua selain ini memakai TOL. */
+const TOL_BY: Record<string, number> = {
+  // MT5 menjumlah SMA berjalan sepanjang seluruh riwayat (bukan jendela 2000 bar); selisih pembulatan ±4e-9 diperkuat
+  // pembagi kecil (0,015 × deviasi rata-rata) saat nilai CCI mendekati 0. Terukur: terburuk 3,9e-9.
+  CCI: 1e-8,
+  // Chaikin = selisih MA(AD); AD MT5 berawal di seluruh riwayat (level beda ±3,6e6), LWMA inkremental di nilai sebesar itu
+  // menyisakan galat ±1,6e-4 (naik pelan). EMA/SMA/SMMA tidak terpengaruh. Terukur: terburuk 5,2e-5 relatif.
+  CHAIKIN: 5e-4,
+  // StdDev dengan MA LWMA: MT5 memakai LWMA inkremental pada harga ±4000 (XAU); selisih urutan penjumlahan ±1e-8. Terukur: terburuk 9,8e-9.
+  STDDEV: 2e-8,
+}
+/** Kumulatif: MT5 mulai dari awal seluruh riwayat, aplikasi dari bar pertama yang dimuat, jadi levelnya beda konstanta.
+ *  Dites sebagai bentuk: selisih terhadap MT5 harus konstan (diratakan di bar pertama yang dicek). */
+const OFFSET_INVARIANT = new Set(['AD', 'OBV'])
 const CHECK_LAST = 1000
 
 const num = (s: string) => Number(s)
@@ -15,6 +29,41 @@ const FAMILY: Record<string, (p: GoldenColumn['params']) => { type: string; inpu
   MACD: (p) => ({ type: 'MT5_MACD', inputs: { fast: num(p.fast), slow: num(p.slow), signal: num(p.signal), price: p.applied } }),
   STOCH: (p) => ({ type: 'MT5_STOCH', inputs: { k: num(p.k), d: num(p.d), slowing: num(p.slowing), method: p.ma_method, field: p.price_field } }),
   ATR: (p) => ({ type: 'MT5_ATR', inputs: { period: num(p.period) } }),
+  BEARS: (p) => ({ type: 'MT5_BEARS', inputs: { period: num(p.period) } }),
+  BULLS: (p) => ({ type: 'MT5_BULLS', inputs: { period: num(p.period) } }),
+  CHAIKIN: (p) => ({ type: 'MT5_CHAIKIN', inputs: { fast: num(p.fast), slow: num(p.slow), method: p.ma_method, volume: p.volume } }),
+  CCI: (p) => ({ type: 'MT5_CCI', inputs: { period: num(p.period), price: p.applied } }),
+  DEMARKER: (p) => ({ type: 'MT5_DEMARKER', inputs: { period: num(p.period) } }),
+  FORCE: (p) => ({ type: 'MT5_FORCE', inputs: { period: num(p.period), method: p.ma_method, volume: p.volume } }),
+  MOMENTUM: (p) => ({ type: 'MT5_MOMENTUM', inputs: { period: num(p.period), price: p.applied } }),
+  OSMA: (p) => ({ type: 'MT5_OSMA', inputs: { fast: num(p.fast), slow: num(p.slow), signal: num(p.signal), price: p.applied } }),
+  RVI: (p) => ({ type: 'MT5_RVI', inputs: { period: num(p.period) } }),
+  TRIX: (p) => ({ type: 'MT5_TRIX', inputs: { period: num(p.period), price: p.applied } }),
+  WPR: (p) => ({ type: 'MT5_WPR', inputs: { period: num(p.period) } }),
+  AD: (p) => ({ type: 'MT5_AD', inputs: { volume: p.volume } }),
+  MFI: (p) => ({ type: 'MT5_MFI', inputs: { period: num(p.period), volume: p.volume } }),
+  OBV: (p) => ({ type: 'MT5_OBV', inputs: { volume: p.volume } }),
+  AO: () => ({ type: 'MT5_AO', inputs: {} }),
+  AC: () => ({ type: 'MT5_AC', inputs: {} }),
+  FRACTALS: () => ({ type: 'MT5_FRACTALS', inputs: {} }),
+  BWMFI: (p) => ({ type: 'MT5_BWMFI', inputs: { volume: p.volume } }),
+  GATOR: (p) => ({
+    type: 'MT5_GATOR',
+    inputs: {
+      jawPeriod: num(p.jaw_period), jawShift: num(p.jaw_shift), teethPeriod: num(p.teeth_period), teethShift: num(p.teeth_shift),
+      lipsPeriod: num(p.lips_period), lipsShift: num(p.lips_shift), method: p.ma_method, price: p.applied,
+    },
+  }),
+  AMA: (p) => ({ type: 'MT5_AMA', inputs: { period: num(p.ama_period), fast: num(p.fast), slow: num(p.slow), shift: num(p.shift), price: p.applied } }),
+  ADX: (p) => ({ type: 'MT5_ADX', inputs: { period: num(p.period) } }),
+  ADXW: (p) => ({ type: 'MT5_ADXW', inputs: { period: num(p.period) } }),
+  DEMA: (p) => ({ type: 'MT5_DEMA', inputs: { period: num(p.period), shift: num(p.shift), price: p.applied } }),
+  TEMA: (p) => ({ type: 'MT5_TEMA', inputs: { period: num(p.period), shift: num(p.shift), price: p.applied } }),
+  ENVELOPES: (p) => ({ type: 'MT5_ENVELOPES', inputs: { period: num(p.ma_period), shift: num(p.ma_shift), method: p.ma_method, price: p.applied, deviation: num(p.deviation) } }),
+  FRAMA: (p) => ({ type: 'MT5_FRAMA', inputs: { period: num(p.ma_period), shift: num(p.ma_shift), price: p.applied } }),
+  VIDYA: (p) => ({ type: 'MT5_VIDYA', inputs: { cmo: num(p.cmo_period), ema: num(p.ema_period), shift: num(p.ma_shift), price: p.applied } }),
+  STDDEV: (p) => ({ type: 'MT5_STDDEV', inputs: { period: num(p.ma_period), shift: num(p.ma_shift), method: p.ma_method, price: p.applied } }),
+  SAR: (p) => ({ type: 'MT5_SAR', inputs: { step: num(p.step), maximum: num(p.maximum) } }),
   VOLUMES: (p) => ({ type: 'MT5_VOLUMES', inputs: { volume: p.volume } }),
   ICHIMOKU: (p) => ({ type: 'MT5_ICHIMOKU', inputs: { tenkan: num(p.tenkan), kijun: num(p.kijun), senkouB: num(p.senkou_b) } }),
   ALLIGATOR: (p) => ({
@@ -31,7 +80,7 @@ function maOf(p: GoldenColumn['params'], method: string) {
 
 const files = loadGolden()
 
-describe('indikator MT5 batch 1 cocok dengan CSV emas', () => {
+describe('indikator MT5 cocok dengan CSV emas', () => {
   it('memuat 6 file × 2000 bar', () => {
     expect(files).toHaveLength(6)
     for (const f of files) expect(f.bars).toHaveLength(2000)
@@ -53,11 +102,13 @@ describe('indikator MT5 batch 1 cocok dengan CSV emas', () => {
         const gold = f.values[c.name]
         const n = gold.length
         let missing = 0
+        const tol = TOL_BY[c.indicator] ?? TOL
+        const off = OFFSET_INVARIANT.has(c.indicator) ? (gold[n - CHECK_LAST] as number) - (mine[n - CHECK_LAST] as number) : 0
         for (let t = n - CHECK_LAST; t < n; t++) {
-          const g = gold[t], m = mine[t]
+          const g = gold[t], m = mine[t] === null || mine[t] === undefined ? mine[t] : (mine[t] as number) + off
           if (g === null) { if (m !== null) bad.push(`${c.name} t=${t}: MT5 kosong, hitung ${m}`); continue }
           if (m === null || m === undefined) { missing++; continue }
-          if (Math.abs(m - g) > TOL * Math.max(1, Math.abs(g))) bad.push(`${c.name} t=${t}: MT5 ${g}, hitung ${m}, Δ ${m - g}`)
+          if (Math.abs(m - g) > tol * Math.max(1, OFFSET_INVARIANT.has(c.indicator) ? Math.abs(m) : Math.abs(g))) bad.push(`${c.name} t=${t}: MT5 ${g}, hitung ${m}, Δ ${m - g}`)
         }
         // Chikou: baris n-kijun memakai close bar 0 (belum tertutup, tidak diekspor), jadi satu baris boleh kosong
         if (missing > (c.indicator === 'ICHIMOKU' && c.buffer === 'CHIKOU' ? 1 : 0)) bad.push(`${c.name}: ${missing} bar MT5 ada nilai, hitung kosong`)

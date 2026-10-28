@@ -103,4 +103,20 @@ describe('IndicatorDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hapus pine:abc' }))
     expect(latest).toEqual([])
   })
+  it('memuat 38 indikator MT5: Trend 13, Oscillator 15, Volume 4, Bill Williams 6', () => {
+    render(<Host />)
+    const count = (title: string) => {
+      const group = screen.getByText(title).closest('.ind-group') as HTMLElement
+      return within(group).getAllByRole('button').filter((b) => b.className === 'ind-add').length
+    }
+    expect([count('Trend'), count('Oscillator'), count('Volume'), count('Bill Williams')]).toEqual([13, 15, 4, 6])
+  })
+
+  it('cari "fractal" menemukan Fractals', () => {
+    render(<Host />)
+    fireEvent.change(screen.getByLabelText('Cari indikator'), { target: { value: 'fractal' } })
+    const add = screen.getAllByRole('button').filter((b) => b.className === 'ind-add')
+    // "Fractal Adaptive Moving Average" ikut cocok; keduanya harus muncul
+    expect(add.map((b) => b.textContent)).toEqual([expect.stringContaining('Fractal Adaptive'), expect.stringContaining('Fractals')])
+  })
 })

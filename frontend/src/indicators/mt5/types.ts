@@ -24,7 +24,9 @@ export interface BufferDef {
   style: BufferStyle
   /** histogram berwarna: buffer lain (nilai 0/1) memilih salah satu dari `palette` */
   colorFrom?: string
-  palette?: [string, string]
+  palette?: string[]
+  /** style 'arrow': arah panah (tip ke atas di atas nilai / ke bawah di bawah nilai); kosong = segitiga biasa */
+  arrow?: 'up' | 'down'
 }
 
 export type Group = 'trend' | 'oscillator' | 'volume' | 'billwilliams'

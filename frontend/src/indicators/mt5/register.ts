@@ -49,7 +49,7 @@ function drawBuffer(ctx: CanvasRenderingContext2D, def: BufferDef, st: Style['bu
     for (let i = from; i <= to && i < s.length; i++) {
       const v = s[i]
       if (v === null || v === undefined) continue
-      if (colors && def.palette) ctx.fillStyle = def.palette[(colors[i] as number) === 1 ? 1 : 0]
+      if (colors && def.palette) ctx.fillStyle = def.palette[Math.min(def.palette.length - 1, Math.max(0, (colors[i] as number) | 0))]
       const yy = y(v)
       ctx.fillRect(Math.round(x(i) - w / 2), Math.min(yy, y0), w, Math.max(1, Math.abs(y0 - yy)))
     }
@@ -59,7 +59,12 @@ function drawBuffer(ctx: CanvasRenderingContext2D, def: BufferDef, st: Style['bu
       const v = s[i]
       if (v === null || v === undefined) continue
       ctx.beginPath()
-      if (st.style === 'arrow') { const cx = x(i), cy = y(v); ctx.moveTo(cx, cy - r * 2); ctx.lineTo(cx - r * 1.5, cy); ctx.lineTo(cx + r * 1.5, cy); ctx.closePath() }
+      if (st.style === 'arrow' && def.arrow) {
+        // panah di luar bar: 'up' duduk di atas nilai (tip ke atas), 'down' di bawah nilai (tip ke bawah)
+        const cx = x(i), cy = y(v), s = def.arrow === 'up' ? -1 : 1, base = s * r * 1.5, tip = s * r * 4.5
+        ctx.moveTo(cx, cy + tip); ctx.lineTo(cx - r * 1.8, cy + base); ctx.lineTo(cx + r * 1.8, cy + base); ctx.closePath()
+      }
+      else if (st.style === 'arrow') { const cx = x(i), cy = y(v); ctx.moveTo(cx, cy - r * 2); ctx.lineTo(cx - r * 1.5, cy); ctx.lineTo(cx + r * 1.5, cy); ctx.closePath() }
       else ctx.arc(x(i), y(v), r, 0, Math.PI * 2)
       ctx.fill()
     }

@@ -1,15 +1,23 @@
 // Daftar spesifikasi indikator MT5 (batch 1) + nilai bawaan / validasi input dari skema.
 import type { BufferStyle, IndicatorInstance, IndicatorSpec, InputDef, Inputs, InputValue } from './types'
-import { MT5_BANDS, MT5_ICHIMOKU, MT5_MA } from './trend'
-import { MT5_ATR, MT5_MACD, MT5_RSI, MT5_STOCH } from './oscillator'
-import { MT5_VOLUMES } from './volume'
-import { MT5_ALLIGATOR } from './billwilliams'
+import {
+  MT5_ADX, MT5_ADXW, MT5_AMA, MT5_BANDS, MT5_DEMA, MT5_ENVELOPES, MT5_FRAMA, MT5_ICHIMOKU, MT5_MA, MT5_SAR, MT5_STDDEV,
+  MT5_TEMA, MT5_VIDYA,
+} from './trend'
+import {
+  MT5_ATR, MT5_BEARS, MT5_BULLS, MT5_CCI, MT5_CHAIKIN, MT5_DEMARKER, MT5_FORCE, MT5_MACD, MT5_MOMENTUM, MT5_OSMA,
+  MT5_RSI, MT5_RVI, MT5_STOCH, MT5_TRIX, MT5_WPR,
+} from './oscillator'
+import { MT5_AD, MT5_MFI, MT5_OBV, MT5_VOLUMES } from './volume'
+import { MT5_AC, MT5_ALLIGATOR, MT5_AO, MT5_BWMFI, MT5_FRACTALS, MT5_GATOR } from './billwilliams'
 
 export const SPECS: IndicatorSpec[] = [
   MT5_MA, MT5_BANDS, MT5_ICHIMOKU,
+  MT5_AMA, MT5_ADX, MT5_ADXW, MT5_DEMA, MT5_ENVELOPES, MT5_FRAMA, MT5_SAR, MT5_STDDEV, MT5_TEMA, MT5_VIDYA,
   MT5_RSI, MT5_MACD, MT5_STOCH, MT5_ATR,
-  MT5_VOLUMES,
-  MT5_ALLIGATOR,
+  MT5_BEARS, MT5_BULLS, MT5_CHAIKIN, MT5_CCI, MT5_DEMARKER, MT5_FORCE, MT5_MOMENTUM, MT5_OSMA, MT5_RVI, MT5_TRIX, MT5_WPR,
+  MT5_VOLUMES, MT5_AD, MT5_MFI, MT5_OBV,
+  MT5_ALLIGATOR, MT5_AO, MT5_AC, MT5_FRACTALS, MT5_GATOR, MT5_BWMFI,
 ]
 const BY_TYPE = new Map(SPECS.map((s) => [s.type, s]))
 export const specOf = (type: string): IndicatorSpec | undefined => BY_TYPE.get(type)
