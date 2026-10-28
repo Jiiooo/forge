@@ -67,3 +67,13 @@ Selesai 2026-10-28. Semua bukti di `spikes/t7c0-pine/README.md` dan `spikes/t7c0
 - Server uji (8011) dan server statis (8012) sudah dimatikan.
 
 ## Review (diisi perancang)
+2026-10-28, Opus: **diterima. G3 LULUS dengan catatan.**
+- Dicek: commit 3aef38e hanya `spikes/t7c0-pine/` + file tugas (frontend/backend tidak berubah); `pinets` dikunci 0.13.1 di package.json; README berisi tabel isolasi lengkap dengan kontrol positif (cookie terkirim dari induk), dan pesan error per percobaan.
+- Pembanding visual TradingView dipindah ke **T7C-2** (uji nyata skrip pengguna), tidak memblokir T7C-1.
+- **Syarat wajib T7C-1** (dari temuan spike):
+  1. Tolak source yang tidak diawali `//@version=5|6`, termasuk awalan `//@PineTS` yang menjalankan JS bebas, serta `strategy(`, `request.*`, `line.new/label.new/box.new/table.*/polyline`, dengan pesan + nomor baris (PineTS tidak menolaknya sendiri). Penolakan ini hanya untuk UX; sandbox tetap jadi penahan keamanan.
+  2. Iframe `sandbox="allow-scripts"` tanpa `allow-same-origin` + CSP `default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'`; induk memeriksa `event.source`; bundel PineTS (214 KB gzip) hanya dimuat di iframe dan secara lazy.
+  3. Kinerja: 1000 bar ±40 ms di PC, sehingga di HP perkiraannya beberapa kali lebih lambat. Jangan hitung ulang per tick: hitung ulang saat bar baru tertutup dan saat input berubah, debounce ≥ 1 dtk untuk bar berjalan, cukup 1000 bar terakhir, batas waktu 3 dtk per hitung (7C.1).
+  4. Uji isolasi diulang di origin HTTPS Tailscale (HP) di T7C-2, karena di sana aturan jaringan lokal Chrome tidak ikut menahan.
+- SAR Pine berbeda dari MT5 di bar pembalikan. Bukan masalah, karena skrip Pine mengikuti TradingView, bukan MT5; dicek visual di T7C-2.
+
