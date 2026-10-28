@@ -72,3 +72,9 @@ Status: SELESAI. `npm test` **362** lulus (sebelumnya 318), `npm run build` lulu
 - **Di luar tugas / sisa:** (1) Gator seperti di atas. (2) `_Point` BW MFI hasil tebakan dari data; bila 500 bar terakhir semua berharga bulat, titik bisa terlalu besar (sangat jarang). (3) Real volume masih dihitung sebagai Tick.
 
 ## Review (diisi perancang)
+2026-10-28, Opus: **diterima. Gelombang 7B selesai (38 indikator).**
+- Dicek ulang: `npx vitest run` 362/362 lulus; commit 8bf2559 hanya di Lingkup; ter-push.
+- Pengecualian toleransi diterima karena masing-masing beralasan terukur dan sempit: CCI 1e-8, StdDev 2e-8 (urutan penjumlahan), Chaikin 5e-4 hanya set LWMA (offset AD seluruh riwayat lalu galat pembulatan di level ±3,6e6; secara matematis offset hilang di selisih MA). AD/OBV dites bentuknya, bukan levelnya. Ini batas yang memang tidak bisa dihindari: MT5 mengakumulasi dari awal seluruh riwayat broker. Akibatnya angka AD/OBV di aplikasi berbeda dari MT5 walau bentuk grafiknya sama.
+- Gator: skrip ekspor sudah dicek (baris 148 memanggil `iGator` dengan param manifest yang benar), jadi shift efektif (10,5,2) pada set alt adalah perilaku MT5, bukan salah ekspor. Aturan `gatorShifts` cocok dengan 2 titik data tetapi **belum terbukti** untuk input lain. Usul perbaikan: T7B-2a, ekspor emas khusus Gator dengan beberapa set shift lalu cocokkan aturannya. Sebelum itu Gator dengan input non-bawaan dianggap belum terverifikasi.
+- Sisa risiko yang dibawa ke T7-Z: belum dicek di aplikasi penuh (bar live, ganti simbol/TF, replay) dan di HP; `_Point` BW MFI ditebak dari harga.
+
