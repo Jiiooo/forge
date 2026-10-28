@@ -130,7 +130,7 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: 
   const scriptsVersion = useSyncExternalStore(scriptsStore.subscribe, scriptsStore.getVersion)
   const [, setTick] = useState(0)
   useEffect(() => subscribePine(() => setTick((n) => n + 1)), [])
-  useEffect(() => { void scriptsStore.load() }, [])
+  useEffect(() => { void scriptsStore.load(true) }, [])   // segarkan tiap dialog dibuka: skrip dari perangkat lain
   const [showNote, setShowNote] = useState(note === 'macd')   // catatan sekali tampil: penanda di prefs dihapus saat dialog dibuka
   useEffect(() => { if (note) onNoteSeen?.() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
 

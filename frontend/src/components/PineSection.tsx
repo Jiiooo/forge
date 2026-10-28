@@ -24,7 +24,7 @@ export function PineSection({ scripts, loaded, value, onChange, onEdit, onMsg }:
   const [err, setErr] = useState('')
   const [confirmDel, setConfirmDel] = useState<string | null>(null)
 
-  const useCount = (id: string) => value.filter((v) => scriptIdOf(v.type) === id).length
+  const countUsing = (id: string) => value.filter((v) => scriptIdOf(v.type) === id).length
   const check = (d: Draft): PineIssue[] => {
     const found = validatePine(d.source)
     if (new TextEncoder().encode(d.source).length > MAX_SOURCE) found.push({ line: 1, message: 'Source melebihi 64 KB' })
@@ -101,7 +101,7 @@ export function PineSection({ scripts, loaded, value, onChange, onEdit, onMsg }:
             <button onClick={() => { setErr(''); setIssues(null); setDraft({ id: s.id, name: s.name, source: s.source }) }} aria-label={`Ubah skrip ${s.name}`}>✎</button>
             {confirmDel === s.id ? (
               <>
-                <span className="small">{useCount(s.id) > 0 ? `Dipakai ${useCount(s.id)} indikator, ikut dihapus.` : 'Hapus skrip?'}</span>
+                <span className="small">{countUsing(s.id) > 0 ? `Dipakai ${countUsing(s.id)} indikator, ikut dihapus.` : 'Hapus skrip?'}</span>
                 <button onClick={() => void remove(s)} aria-label={`Ya, hapus ${s.name}`}>Ya</button>
                 <button onClick={() => setConfirmDel(null)} aria-label="Batal hapus">Batal</button>
               </>

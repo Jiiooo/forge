@@ -1,6 +1,6 @@
 # Tugas: T7C-1: indikator Pine di aplikasi (simpan source, sandbox, dialog, pemetaan output)
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -90,5 +90,29 @@ Acuan (wajib dibaca):
 - Perlu mengubah kode order/akun atau rumus MT5
 
 ## Laporan (diisi pelaksana)
+Selesai 2026-10-28 (Sonnet). Commit: `1285367` (backend), `c233be5` (frontend + notices) dan commit akhir ini (perbaikan kecil + laporan + bukti), semuanya sudah di-push ke `origin/main`.
+
+**Yang dibangun**
+- Backend: `backend/tradedesk/custom_indicators.py` (+ route `GET/PUT/DELETE /api/custom-indicators` di `api.py`, CSRF, 409 versi, batas 64 KB / 60 karakter / 50 skrip, `ID_RE`). Server hanya menyimpan: tes membuktikan source berisi `<script>` dan `//@PineTS` dikembalikan apa adanya. Tabel di DB utama (ikut backup).
+- Frontend `frontend/src/pine/`: `scan.ts` (tokenizer: komentar dan isi string dikosongkan), `validate.ts` (versi 5/6, tolak `//@PineTS` di baris mana pun, `indicator(` wajib, tolak `strategy(`, `library(`, `request.`, `line.new`, `label.new`, `box.new`, `table.`, `polyline.`, `varip`, `import`, `type`/`method`; pesan + nomor baris), `inputs.ts` (pindai `input.int/float/bool/string/source/color`; yang tak terbaca tampil nonaktif dan tidak dikirim), `host.ts` + `runner-src.ts` (iframe `sandbox="allow-scripts"` tanpa `allow-same-origin`, CSP, bundel inline, cek `event.source` + id dikenal, batas waktu 3 dtk lalu iframe dibuang/dibuat ulang, hasil divalidasi: ≤ 64 plot, panjang = jumlah bar, warna disaring), `bundle.ts` (import dinamis `?raw`, chunk terpisah), `scheduler.ts` (jadwal hitung), `chart.ts` (template KLineChart `PINE`, calc async, gambar plot/step/titik/histogram, `hline`, `fill`, `bgcolor`, `plotshape`/`plotchar`, tooltip), `spec.ts` (IndicatorSpec sintetis agar dialog memakai form skema 7B yang sama), `scripts.ts` (store skrip).
+- UI: tab "MT5 / Pine" di `IndicatorDialog` + `PineSection.tsx` (skrip baru/ubah, Periksa per baris, Simpan, Pasang berkali-kali dengan input berbeda, Hapus dengan konfirmasi; hapus skrip yang dipakai ikut menghapus instance; instance tanpa skrip tampil "Pine: skrip tidak ditemukan" dan tetap di prefs). Teks "Mesin Pine: PineTS 0.13.1 (AGPL-3.0)". `LiveChart.tsx` memanggil `syncPineIndicators`.
+- `THIRD_PARTY_NOTICES.md` (PineTS 0.13.1, AGPL-3.0). `pinets` dikunci persis `0.13.1` (devDependency, `--ignore-scripts`).
+- Perubahan kecil di kerangka 7B (hanya penyambung): `InputDef.type` ditambah `'string' | 'color'` dan `disabled?`; `coerceInput` mengenal dua tipe itu. Tes lama `IndicatorDialog.test.tsx` "instance pine:*" diperbarui karena label instance tanpa skrip kini "Pine: skrip tidak ditemukan" (perilaku memang berubah oleh tugas ini).
+
+**Jadwal hitung (syarat 3)**: penuh saat dipasang / input / skrip / simbol-TF berubah / riwayat lebih lama dimuat (≤ 5000 bar); bar baru tertutup → 1000 bar terakhir digabung ke hasil lama; tick bar berjalan → debounce ≥ 1 dtk, tidak per tick; galat bersifat tetap sampai skrip/input berubah (tidak mengulang skrip yang kena batas waktu tiap permintaan). Pine yang belum selesai tidak memblokir chart (calc async; indikator kosong dulu).
+
+**Uji**
+- `npm test`: 47 file / 470 tes lulus (baru: validate 40, inputs 16, extract 12 memakai PineTS asli dari fixture s01/s03/s06/s10/r3 + tes input mengganti literal, host 9 (jsdom: protokol, sumber asing ditolak, id palsu, batas waktu → iframe dibuat ulang), scheduler 10, lazy 3, dialog Pine 10). `tsc -b` bersih. `pytest -q`: 704 lulus (custom_indicators 13 tes baru). `npm run build` lulus.
+- **Ukuran chunk utama**: sebelum 683.051 B (197,6 KB gzip) → sesudah 716.240 B (211,2 KB gzip), **+13,6 KB gzip** (< batas 50 KB). Bundel PineTS di chunk terpisah `pinets.min.browser-*.js` 818 KB / 218 KB gzip, hanya diunduh ketika ada instance Pine; `lazy.test.ts` menjaga tidak ada impor statis.
+- **Uji browser** (server uji 8011, FakeMT5, DB/password uji sendiri; password aplikasi pengguna tidak disentuh; server uji sudah dimatikan): login, tempel `s01` lewat UI (Simpan + Pasang + ganti Length/Mult), `s10` (bgcolor, fill, warna per bar, plotshape label B/S, step) dan `s05` (panel bawah + hline) terpasang dan tergambar bersamaan dengan 4 MA MT5. Tangkapan layar: `docs/tasks/t7c-1-bukti/pc-800x600.jpg` dan `hp-375.jpg` (lebar 375 px).
+- **Isolasi (4 percobaan wajib + 3 tambahan) terhadap iframe aplikasi yang sebenarnya: semua gagal**; log server tidak mencatat `/api/me` maupun `/api/commands` dari iframe; kontrol positif dari halaman induk tercatat. Rincian: `docs/tasks/t7c-1-bukti/isolasi-probe.md`.
+- **Waktu hitung 1000 bar di app (PC, iframe)**: hitung penuh pertama 43 ms; empat hitung ulang berikutnya (ganti Length) 20–24 ms; hitung ekor 1000 bar saat bar baru M1 tertutup: 35, 44, 29, 6 ms (S01, S10, S05, JAHAT). Dalam 63 dtk pada M1: tepat 4 hitung (satu per instance, di batas menit), nol hitung di antaranya. HP belum diukur (tugas T7C-2).
+
+**Catatan / keputusan kecil**
+- Dialog memuat ulang daftar skrip dari server tiap dibuka (skrip dari perangkat lain). Nama label `useCount` diganti `countUsing` karena lint mengira hook.
+- Validasi di UI hanya untuk UX; host tidak memvalidasi ulang sebelum menjalankan (agar sandbox yang diuji, bukan validator). Sandbox tetap penahan keamanan; skrip yang masuk lewat API dengan `//@PineTS` berjalan di iframe terkurung (terbukti di atas). Bila pengguna mau pertahanan berlapis, menambah penolakan saat hitung adalah perubahan satu baris di `chart.ts` (usul, tidak dikerjakan).
+- Pane Pine bawah memakai presisi 4 desimal (tetap, belum dari skrip). Pane ditentukan dari `indicator(overlay=...)` hasil pindaian source (bukan hasil hitung), jadi `overlay` berupa variabel dianggap false.
+- Server HTTP statis mengirim `index.html` tanpa pengendali cache sehingga browser sempat memakai bundel lama saat uji; bukan bagian tugas ini (tidak diubah).
+- Sisa untuk T7C-2: uji isolasi di HTTPS Tailscale (HP), pembanding visual TradingView (skrip pengguna), pengukuran HP, `input.color` tipe `color.new(...)`/ekspresi tampil nonaktif (sengaja).
 
 ## Review (diisi perancang)
