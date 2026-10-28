@@ -69,3 +69,8 @@ Status: SELESAI. Aturan lama `gatorShifts` ternyata **sudah benar** untuk ketuju
 - **Sisa:** tidak ada untuk Gator. Verifikasi hanya EURUSD H1 (satu simbol/TF); aturan tidak bergantung simbol/TF dari sisi rumus.
 
 ## Review (diisi perancang)
+2026-10-28, Opus: **diterima. Shift Gator terbukti untuk 7 set.**
+- Dicek ulang: commit 4aec9d0 hanya di Lingkup; di `__golden__/` hanya file baru yang ditambah, file lama tidak diubah; grep fungsi trading di skrip kosong; tes indikator 58/58 lulus; ter-push.
+- Temuan diterima: Alligator MT5 memakai shift input apa adanya, sedangkan Gator MT5 memaku Teeth = 5 dan memakai selisih input untuk Jaw/Lips (set C: input 0,0,0 → efektif 5,5,5). Aturan `gatorShifts` tetap; komentar memuat bukti tujuh set. Pengecualian satu baris di set E (Lips negatif butuh bar 0) mengikuti pola Chikou.
+- Catatan untuk pengguna: setelan shift Gator di dialog tidak berarti sama seperti di Alligator; perilakunya mengikuti MT5. Sisa risiko Gator dari review T7B-2 ditutup.
+
