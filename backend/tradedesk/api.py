@@ -31,6 +31,7 @@ from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
 from .templates_store import TemplateConflict, TemplateError, TemplateStore
+from .custom_indicators import CustomIndicatorStore, IndicatorConflict, IndicatorError
 from .metrics import MetricsLogger
 from .orders import KINDS, CommandStore, ConflictError, ValidationError, canonical_request, validate
 from .replay_store import ReplayConflict, ReplayError, ReplayStore, validate as validate_replay
@@ -200,6 +201,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         store = CommandStore(settings.db_path)
         drawings = DrawingStore(settings.db_path)
         templates = TemplateStore(settings.db_path)
+        custom_indicators = CustomIndicatorStore(settings.db_path)
         alert_store = AlertStore(settings.db_path)
         push_store = PushStore(settings.db_path)
         replay_store = ReplayStore(settings.db_path)
@@ -212,7 +214,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path),
                          real_allowed=real_allowed)
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
-                  store=store, backup=BackupState(), drawings=drawings, templates=templates, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
+                  store=store, backup=BackupState(), drawings=drawings, templates=templates, custom_indicators=custom_indicators, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
         alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
                               notify=notify or pusher.notify)
         st["alerts"] = app.state.alerts = alerts
@@ -253,6 +255,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             bot_store.close()
             drawings.close()
             templates.close()
+            custom_indicators.close()
             pusher.close()
             push_store.close()
             replay_store.close()
@@ -1029,6 +1032,27 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     @api.delete("/drawing-templates/{template_id}", dependencies=[Depends(require_csrf)])
     def delete_template(template_id: str) -> dict:
         return {"deleted": st["templates"].delete(template_id)}
+
+    # ---------- skrip indikator kustom (Tahap 7, T7C-1): hanya disimpan, tidak pernah dijalankan di server ----------
+    @api.get("/custom-indicators")
+    def list_custom_indicators() -> dict:
+        return {"scripts": st["custom_indicators"].list()}
+
+    @api.put("/custom-indicators/{script_id}", dependencies=[Depends(require_csrf)])
+    def put_custom_indicator(script_id: str, body: dict = Body(...)) -> dict:
+        version = body.get("version")
+        if version is not None and (not isinstance(version, int) or isinstance(version, bool)):
+            raise HTTPException(422, "version harus bilangan bulat")
+        try:
+            return st["custom_indicators"].save(script_id, body, version)
+        except IndicatorError as e:
+            raise HTTPException(422, str(e))
+        except IndicatorConflict as e:
+            raise HTTPException(409, str(e))
+
+    @api.delete("/custom-indicators/{script_id}", dependencies=[Depends(require_csrf)])
+    def delete_custom_indicator(script_id: str) -> dict:
+        return {"deleted": st["custom_indicators"].delete(script_id)}
 
     # ---------- alert harga (Tahap 4) ----------
     def alerts_changed(account_id: str) -> None:
