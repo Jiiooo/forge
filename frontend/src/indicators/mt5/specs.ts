@@ -30,6 +30,8 @@ export const GROUP_LABEL: Record<IndicatorSpec['group'], string> = {
 export function coerceInput(def: InputDef, v: unknown): InputValue {
   switch (def.type) {
     case 'bool': return typeof v === 'boolean' ? v : (def.default as boolean)
+    case 'string': return typeof v === 'string' && v.length <= 200 ? v : def.default
+    case 'color': return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : def.default
     case 'enum': return typeof v === 'string' && def.options?.some((o) => o.value === v) ? v : def.default
     default: {
       if (typeof v !== 'number' || !Number.isFinite(v)) return def.default

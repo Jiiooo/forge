@@ -1,0 +1,12 @@
+//@version=5
+indicator("S10 visual", overlay=true)
+fastL = ta.ema(close, 9)
+slowL = ta.ema(close, 21)
+bull = fastL > slowL
+bgcolor(bull ? color.new(color.green, 90) : color.new(color.red, 90))
+p1 = plot(fastL, "fast", color=bull ? color.green : color.red)
+p2 = plot(slowL, "slow")
+fill(p1, p2, color=color.new(color.blue, 85))
+plotshape(ta.crossover(fastL, slowL), "buy", shape.labelup, location.belowbar, color.green, text="B")
+plotshape(ta.crossunder(fastL, slowL), "sell", shape.labeldown, location.abovebar, color.red, text="S")
+plot(ta.highest(close, 10), "hi", style=plot.style_stepline)

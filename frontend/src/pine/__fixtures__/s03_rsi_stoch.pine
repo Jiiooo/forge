@@ -1,0 +1,11 @@
+//@version=5
+indicator("S03 RSI + Stoch", overlay=false)
+r = ta.rsi(close, 14)
+k = ta.sma(ta.stoch(close, high, low, 5), 3)
+d = ta.sma(k, 3)
+p1 = plot(r, "RSI")
+h1 = hline(70)
+h2 = hline(30)
+plot(k, "K", style=plot.style_stepline)
+plot(d, "D", style=plot.style_circles)
+fill(h1, h2, color=color.new(color.purple, 90))

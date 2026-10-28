@@ -1,0 +1,13 @@
+//@version=5
+indicator("S01 inputs + MA", overlay=true)
+len   = input.int(14, "Length", minval=1)
+mult  = input.float(1.5, "Mult", step=0.1)
+useEma = input.bool(true, "Use EMA")
+kind  = input.string("close", "Kind", options=["close", "hl2", "ohlc4"])
+src   = input.source(close, "Source")
+col   = input.color(color.orange, "Color")
+base  = kind == "close" ? src : kind == "hl2" ? hl2 : ohlc4
+ma    = useEma ? ta.ema(base, len) : ta.sma(base, len)
+plot(ma, "MA", color=col, linewidth=2)
+plot(ma * mult, "MAx", color=color.blue)
+plot(ta.wma(base, len), "WMA")

@@ -23,5 +23,6 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src"],
-  "exclude": ["src/indicators/mt5/golden.ts", "src/indicators/mt5/golden.test.ts", "src/indicators/mt5/perf.test.ts"]
+  "exclude": ["src/indicators/mt5/golden.ts", "src/indicators/mt5/golden.test.ts", "src/indicators/mt5/perf.test.ts",
+    "src/pine/validate.test.ts", "src/pine/inputs.test.ts", "src/pine/extract.test.ts", "src/pine/lazy.test.ts", "src/components/PineSection.test.tsx"]
 }

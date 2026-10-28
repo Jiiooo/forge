@@ -423,3 +423,11 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
   .ind-field { grid-template-columns: 1fr; gap: 2px; }
   .ind-field .field-err { grid-column: 1; }
 }
+.ind-tabs { display: flex; gap: 4px; margin: 10px 0 4px; }
+.ind-tabs button { min-height: 34px; padding: 0 14px; cursor: pointer; background: var(--panel2); border: 1px solid var(--border); color: inherit; border-radius: 6px; }
+.ind-tabs button.on { border-color: var(--accent, #2962ff); font-weight: 600; }
+.pine-source { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-height: 220px; box-sizing: border-box; }
+.pine-actions { display: flex; gap: 8px; margin: 8px 0; }
+.pine-actions button { min-height: 34px; padding: 0 14px; cursor: pointer; }
+.pine-issues { margin: 6px 0; padding-left: 18px; color: #f23645; font-size: 13px; }
+.pine-draft { display: grid; gap: 8px; }

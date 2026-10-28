@@ -31,6 +31,10 @@ export interface PendingIdentity { login: number; server: string; company: strin
 export interface PendingAccount { id: string; state: PendingState; attempts: number; detail: string; identity?: PendingIdentity }
 export interface DeleteResult { ok: boolean; folder_deleted: boolean; folder_detail: string; from_file: boolean }
 export interface AccountsChanged { type: 'accounts_changed' }
+export interface CustomIndicator {
+  id: string; name: string; source: string; engine: string; engine_version: string
+  version: number; created_at: number; updated_at: number
+}
 export interface Bar { t: number; o: number; h: number; l: number; c: number; v: number }
 export interface SymbolRow {
   name: string; description: string; digits: number; visible: boolean
@@ -323,6 +327,11 @@ export const api = {
   putDrawingTemplate: (id: string, t: { tool: string; name: string; style: Record<string, unknown>; is_default: boolean }, version: number | null) =>
     req<DrawingTemplate>('PUT', `/drawing-templates/${q(id)}`, { ...t, version }, true),
   deleteDrawingTemplate: (id: string) => req<{ deleted: boolean }>('DELETE', `/drawing-templates/${q(id)}`, undefined, true),
+  // ---- skrip indikator kustom / Pine (T7C-1): server hanya menyimpan ----
+  customIndicators: () => req<{ scripts: CustomIndicator[] }>('GET', '/custom-indicators'),
+  putCustomIndicator: (id: string, t: { name: string; source: string; engine: string; engine_version: string }, version: number | null) =>
+    req<CustomIndicator>('PUT', `/custom-indicators/${q(id)}`, { ...t, version }, true),
+  deleteCustomIndicator: (id: string) => req<{ deleted: boolean }>('DELETE', `/custom-indicators/${q(id)}`, undefined, true),
 }
 
 /** Kirim perintah. Bila jaringan putus sebelum ada jawaban, kirim ulang dengan client_id yang SAMA:

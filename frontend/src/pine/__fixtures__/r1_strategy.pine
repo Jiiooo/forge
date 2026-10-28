@@ -1,0 +1,5 @@
+//@version=5
+strategy("R1 strategy", overlay=true)
+if ta.crossover(close, ta.sma(close, 14))
+    strategy.entry("L", strategy.long)
+plot(ta.sma(close, 14))

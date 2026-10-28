@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { dispose, init, type Chart, type KLineData, type OverlayEvent, type Period } from 'klinecharts'
 import { api, live, newClientId, sendCommand, type Bar, type Health, type PendingOrder, type Position, type Tf } from '../api'
 import type { ChartType, IndicatorInstance } from '../store'
 import { maxHorizon, syncMt5Indicators } from '../indicators/mt5/register'
+import { syncPineIndicators } from '../pine/chart'
+import { scriptIdOf, scriptsStore } from '../pine/scripts'
 import { TradeLineChip, type PendingMove } from '../chart/TradeLineChip'
 import {
   GROUP_ID, LONG_PRESS_MS, OVERLAY_NAME, linesFor, linesKey, modifyRequest, plSign, registerTradeLineOverlay,
@@ -26,6 +28,7 @@ const toK = (b: Bar): KLineData => ({ timestamp: b.t, open: b.o, high: b.h, low:
 /** Sinkronkan indikator MT5 ke chart; ruang kanan bar terakhir disesuaikan agar nilai masa depan (shift) terlihat. */
 function applyIndicators(chart: Chart, prefs: IndicatorInstance[], applied: Map<string, string>) {
   syncMt5Indicators(chart, prefs, applied)
+  syncPineIndicators(chart, prefs, applied)
   const bar = chart.getBarSpace().bar
   chart.setOffsetRightDistance(Math.max(RIGHT_MARGIN_PX, (maxHorizon(prefs) + 2) * bar))
 }
@@ -64,6 +67,9 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   const replayRef = useRef(replay)
   replayRef.current = replay
   const resetSeen = useRef(-1)
+  const scriptsVersion = useSyncExternalStore(scriptsStore.subscribe, scriptsStore.getVersion)   // skrip Pine termuat/berubah → sinkron ulang
+  const hasPine = shownIndicators.some((i) => scriptIdOf(i.type) !== null)
+  useEffect(() => { if (hasPine) void scriptsStore.load() }, [hasPine])
   const appliedRef = useRef(new Map<string, string>())   // id instance → tanda terakhir yang diterapkan ke chart
   const latest = useRef({ chartType, indicators: shownIndicators })
   latest.current = { chartType, indicators: shownIndicators }
@@ -178,7 +184,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   }, [dataReady, digits])
 
   useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
-  useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, shownIndicators, appliedRef.current) }, [shownIndicators])
+  useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, shownIndicators, appliedRef.current) }, [shownIndicators, scriptsVersion])
 
   // lapisan gambar mendapat chart setelah data awal masuk (overlay butuh bar untuk memetakan waktu)
   const onChartRef = useRef(onChart)

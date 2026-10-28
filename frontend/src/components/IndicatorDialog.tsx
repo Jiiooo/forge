@@ -1,7 +1,11 @@
 // Dialog indikator MT5: daftar per kelompok + cari, daftar instance aktif, form Parameter/Gaya dibangun dari skema.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Modal } from './Modal'
 import { GROUP_LABEL, makeInstance, normalizeInputs, specOf, SPECS } from '../indicators/mt5/specs'
+import { PineSection } from './PineSection'
+import { pineSnapshot, subscribePine } from '../pine/chart'
+import { scriptIdOf, scriptsStore } from '../pine/scripts'
+import { pineSpec, withPlotStyles } from '../pine/spec'
 import { MAX_INSTANCES, type BufferStyle, type IndicatorInstance, type IndicatorSpec, type InputDef, type InputValue } from '../indicators/mt5/types'
 
 const GROUPS: IndicatorSpec['group'][] = ['trend', 'oscillator', 'volume', 'billwilliams']
@@ -32,17 +36,25 @@ function NumberField({ def, value, onCommit }: { def: InputDef; value: number; o
 }
 
 function InputField({ def, value, onChange }: { def: InputDef; value: InputValue; onChange: (v: InputValue) => void }) {
+  const off = def.disabled === true   // input Pine yang tidak terbaca pemindai: tampil dengan nilai bawaan, tidak bisa diubah
   if (def.type === 'bool') {
-    return <input type="checkbox" aria-label={def.label} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+    return <input type="checkbox" aria-label={def.label} checked={value === true} disabled={off} onChange={(e) => onChange(e.target.checked)} />
+  }
+  if (def.type === 'color') {
+    return <input type="color" aria-label={def.label} value={String(value)} disabled={off} onChange={(e) => onChange(e.target.value)} />
+  }
+  if (def.type === 'string') {
+    return <input type="text" aria-label={def.label} value={String(value)} disabled={off} maxLength={200} onChange={(e) => onChange(e.target.value)} />
   }
   if (def.type === 'enum') {
     const opts = (def.options ?? []).filter((o) => !o.hidden || o.value === value)   // mis. volume Real disembunyikan
     return (
-      <select aria-label={def.label} value={String(value)} onChange={(e) => onChange(e.target.value)}>
+      <select aria-label={def.label} value={String(value)} disabled={off} onChange={(e) => onChange(e.target.value)}>
         {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     )
   }
+  if (off) return <input type="text" aria-label={def.label} value={String(value)} disabled />
   return <NumberField def={def} value={value as number} onCommit={onChange} />
 }
 
@@ -114,6 +126,11 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: 
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [msg, setMsg] = useState('')
+  const [pineTab, setPineTab] = useState(false)
+  const scriptsVersion = useSyncExternalStore(scriptsStore.subscribe, scriptsStore.getVersion)
+  const [, setTick] = useState(0)
+  useEffect(() => subscribePine(() => setTick((n) => n + 1)), [])
+  useEffect(() => { void scriptsStore.load() }, [])
   const [showNote, setShowNote] = useState(note === 'macd')   // catatan sekali tampil: penanda di prefs dihapus saat dialog dibuka
   useEffect(() => { if (note) onNoteSeen?.() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -127,8 +144,19 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: 
   }
   const patch = (inst: IndicatorInstance) => onChange(value.map((v) => (v.id === inst.id ? inst : v)))
   const q = query.trim().toLowerCase()
-  const cur = editing ? value.find((v) => v.id === editing) : undefined
-  const curSpec = cur ? specOf(cur.type) : undefined
+  /** spec instance: MT5 dari daftar; Pine dari skrip tersimpan (null = skrip belum termuat / sudah terhapus) */
+  const specFor = (inst: IndicatorInstance): IndicatorSpec | undefined => {
+    const sid = scriptIdOf(inst.type)
+    if (sid === null) return specOf(inst.type)
+    const sc = scriptsStore.get(sid)
+    return sc ? pineSpec(sc, pineSnapshot(inst.id)?.result?.plots) : undefined
+  }
+  const pineMissing = (): string =>
+    scriptsStore.isLoaded() ? 'Pine: skrip tidak ditemukan' : 'Pine: memuat skrip…'
+  const cur0 = editing ? value.find((v) => v.id === editing) : undefined
+  const curSpec = cur0 ? specFor(cur0) : undefined
+  const cur = cur0 && curSpec && scriptIdOf(cur0.type) !== null ? withPlotStyles({ ...cur0, inputs: normalizeInputs(curSpec, cur0.inputs) }, curSpec) : cur0
+  void scriptsVersion
 
   return (
     <Modal title="Indikator" onClose={onClose}>
@@ -145,8 +173,8 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: 
           <h4>Aktif ({value.length}/{MAX_INSTANCES})</h4>
           {value.length === 0 && <p className="muted small">Belum ada indikator.</p>}
           {value.map((inst) => {
-            const spec = specOf(inst.type)
-            const name = spec ? spec.label : inst.type
+            const spec = specFor(inst)
+            const name = spec ? spec.label : scriptIdOf(inst.type) !== null ? pineMissing() : inst.type
             return (
               <div key={inst.id} className="ind-row">
                 <span className={`ind-name${inst.visible ? '' : ' off'}`}>
@@ -161,6 +189,12 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: 
             )
           })}
           {msg && <p className="field-err" role="alert">{msg}</p>}
+          <div className="ind-tabs" role="tablist">
+            <button role="tab" aria-selected={!pineTab} className={pineTab ? '' : 'on'} onClick={() => setPineTab(false)}>MT5</button>
+            <button role="tab" aria-selected={pineTab} className={pineTab ? 'on' : ''} onClick={() => setPineTab(true)}>Pine</button>
+          </div>
+          {pineTab && <PineSection scripts={scriptsStore.list()} loaded={scriptsStore.isLoaded()} value={value} onChange={onChange} onEdit={setEditing} onMsg={setMsg} />}
+          {!pineTab && <>
           <h4>Tambah</h4>
           <input className="ind-search" placeholder="Cari indikator…" aria-label="Cari indikator" value={query} onChange={(e) => setQuery(e.target.value)} />
           {GROUPS.map((g) => {
@@ -177,6 +211,7 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: 
               </div>
             )
           })}
+          </>}
         </>
       )}
     </Modal>

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { api } from '../api'
+import { scriptsStore } from '../pine/scripts'
 import { IndicatorDialog } from './IndicatorDialog'
 import { makeInstance } from '../indicators/mt5/specs'
 import { MAX_INSTANCES, type IndicatorInstance } from '../indicators/mt5/types'
@@ -96,11 +98,14 @@ describe('IndicatorDialog', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('instance pine:* tampil dan bisa dihapus, tanpa tombol ubah', () => {
+  it('instance pine:* tanpa skrip tampil "skrip tidak ditemukan" dan bisa dihapus, tanpa tombol ubah (T7C-1)', async () => {
+    vi.spyOn(api, 'customIndicators').mockResolvedValue({ scripts: [] })
+    scriptsStore._reset()
     const pine = { id: 'p', type: 'pine:abc', inputs: {}, style: { buffers: {} }, visible: true } as IndicatorInstance
     render(<Host initial={[pine]} />)
+    await screen.findByText('Pine: skrip tidak ditemukan')
     expect(screen.queryByRole('button', { name: /^Ubah/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Hapus pine:abc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus Pine: skrip tidak ditemukan' }))
     expect(latest).toEqual([])
   })
   it('memuat 38 indikator MT5: Trend 13, Oscillator 15, Volume 4, Bill Williams 6', () => {

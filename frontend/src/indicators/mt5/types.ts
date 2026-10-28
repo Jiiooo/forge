@@ -8,7 +8,9 @@ export interface EnumOption { value: string; label: string; hidden?: boolean }
 export interface InputDef {
   key: string
   label: string
-  type: 'int' | 'float' | 'enum' | 'bool'
+  type: 'int' | 'float' | 'enum' | 'bool' | 'string' | 'color'   // string/color dipakai input Pine (T7C-1)
+  /** input yang tidak terbaca pemindai: tampil dengan nilai bawaan, tidak bisa diubah (Pine) */
+  disabled?: boolean
   default: InputValue
   min?: number
   max?: number
