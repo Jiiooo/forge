@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import indicators, mt5ind
-from .bar_history import HIST_BARS, TF_MS, BarHistory
+from .bar_history import HIST_KEEP, MT5_WINDOW, TF_MS, BarHistory
 
 log = logging.getLogger("tradedesk.alerts")
 
@@ -32,7 +32,7 @@ KINDS = ("price", "drawing", "indicator")
 DRAWING_TOOLS = ("hline", "hray", "trendline", "ray", "parallel")
 DRAWING_LINES = ("main", "upper", "lower")
 MIN_N, MAX_N = 2, 500
-HIST_LIMIT = HIST_BARS                 # bar tutup per (akun, simbol, tf), dipegang bar_history (R5: 2000)
+HIST_LIMIT = HIST_KEEP                 # simpanan bar tutup (5000): alert gambar + indikator lama seperti sebelum T8B-0 (R7)
 MAX_MT5_PER_ACCOUNT = 100              # T8B-0: alert indikator MT5 aktif per akun
 GIL_SWITCH_S = 0.0005                  # G2: hitung indikator Python di thread; interval ganti GIL kecil menjaga lag loop event (<50 ms)
 MT5_TIMEOUT_S = 5.0                    # R4: batas hitung indikator per kunci bar
@@ -798,7 +798,7 @@ class AlertChecker:
         if not rows:
             self._eval_ok(key)
             return []
-        bars = self.history.closed(key)
+        bars = self.history.closed(key, MT5_WINDOW)          # R5: jendela hitung 2000 bar tutup
         specs = self._needed_specs([r["ref"] for r in rows])
         try:
             results = await self._run_compute(bars, specs)
@@ -848,7 +848,7 @@ class AlertChecker:
     async def ref_side_for_new_mt5(self, ref: dict, account_id: str, symbol: str) -> int:
         """ref_side alert MT5 baru dari bar tutup terakhir (cross_*); op lain tidak memakainya. Dihitung di executor."""
         key = (account_id, symbol, ref["tf"])
-        bars = self.history.closed(key)
+        bars = self.history.closed(key, MT5_WINDOW)
         if len(bars) < 3:
             raise AlertError("Data bar belum cukup untuk indikator ini")
         specs = self._needed_specs([ref])

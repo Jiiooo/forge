@@ -570,7 +570,7 @@ class BotRunner:
         h = self.hist.get(key)
         if h is None:
             return
-        closed = list(h["bars"])
+        closed = list(h["bars"][-HIST_BARS:])                      # R5: jendela bot 2000 bar tutup
         for bot in self.store.list():
             if (bot["account_id"], bot["symbol"], bot["tf"]) != key or bot["state"] != RUNNING or bot["id"] in self.resuming:
                 continue

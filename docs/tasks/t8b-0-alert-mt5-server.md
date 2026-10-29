@@ -119,4 +119,11 @@ Tidak ada. `test_alerts.py`, `test_alerts_t56.py`, `test_bots.py`, `test_bot_lim
 ### Pemeriksaan
 `backend/.venv/Scripts/python -m pytest -q`: 891 lulus; `npm test`: 525 lulus. File terlarang (`indicators.py`, `mt5ind/`, frontend, `shared/`, jalur order/rem bot) tidak berubah.
 
+### Perbaikan review T8B-0a
+- `bar_history.py`: `HIST_KEEP = 5000` (simpanan; memuat `candles(5001)`), `MT5_WINDOW = 2000`, `HIST_BARS = MT5_WINDOW`. `BarHistory.closed(key, window)` mengembalikan slice N terakhir.
+- Alert gambar dan alert indikator lama (`ind`) memakai seluruh simpanan (`alerts.HIST_LIMIT = 5000` lagi), sama seperti sebelum T8B-0 (R7). `evaluate_mt5`, `ref_side_for_new_mt5`, dan `BotRunner._evaluate` memakai slice 2000 bar tutup (R5). Keputusan kecil #5 di atas dicabut.
+- Tes baru `tests/test_hist_window.py` (5): (a) jangkar gambar 3000 bar lalu memakai indeks bar asli (data dengan celah akhir pekan, hasil ≠ jendela 2000); (b) RSI lama dari seluruh riwayat (> 2000 bar); (c) `compute` MT5 dan `on_bar` bot menerima tepat 2000 bar dari riwayat 3500/4000; konstanta 5000/2000.
+- Tes lama lulus tanpa diubah.
+- G2 diulang dengan simpanan 5000 [measured]: jalan 30 gelombang pertama median 133 ms, maks 140 ms, lag 15.9 ms (LULUS); jalan kedua median 136 ms, maks 230 ms (satu pencilan di atas 200), lag 15.6 ms. Median dan lag stabil; pencilan maks terjadi sesekali (sebelumnya 208 ms), kemungkinan beban lain di PC, belum diselidiki.
+
 ## Review (diisi perancang)

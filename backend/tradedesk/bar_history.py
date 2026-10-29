@@ -17,7 +17,9 @@ from typing import Any, Awaitable, Callable
 
 log = logging.getLogger("tradedesk.bars")
 
-HIST_BARS = 2000                      # bar tutup yang disimpan per kunci (R5)
+HIST_KEEP = 5000                      # bar tutup yang disimpan per kunci: alert gambar + indikator lama memakai semuanya (R7)
+MT5_WINDOW = 2000                     # jendela hitung alert MT5 dan bot: slice bar tutup terakhir (R5)
+HIST_BARS = MT5_WINDOW
 TF_MS = {"M1": 60_000, "M5": 300_000, "M15": 900_000, "M30": 1_800_000, "H1": 3_600_000, "H4": 14_400_000,
          "D1": 86_400_000, "W1": 604_800_000, "MN1": 2_678_400_000}
 
@@ -36,7 +38,7 @@ def norm_bar(b: dict) -> dict:
 
 class BarHistory:
     def __init__(self, *, subscribe: Callable[[str, str, str], Any], unsubscribe: Callable[[str, str, str], Any],
-                 fetch: Callable[..., Awaitable[Any]] | None = None, limit: int = HIST_BARS) -> None:
+                 fetch: Callable[..., Awaitable[Any]] | None = None, limit: int = HIST_KEEP) -> None:
         self._subscribe, self._unsubscribe, self._fetch = subscribe, unsubscribe, fetch
         self.limit = limit
         self.lock = threading.RLock()
@@ -83,11 +85,13 @@ class BarHistory:
             return [k for k in sorted(self.owners) if k not in self.hist]
 
     # ---------- baca ----------
-    def closed(self, key: Key) -> list[dict]:
-        """Salinan dangkal bar tutup (≤ limit). Kosong bila belum dimuat."""
+    def closed(self, key: Key, window: int | None = None) -> list[dict]:
+        """Salinan dangkal bar tutup; `window` = hanya N terakhir (MT5_WINDOW untuk alert MT5 dan bot). Kosong bila belum dimuat."""
         with self.lock:
             h = self.hist.get(key)
-            return list(h["bars"]) if h else []
+            if not h:
+                return []
+            return list(h["bars"][-window:]) if window else list(h["bars"])
 
     def times(self, key: Key) -> list[int] | None:
         """Waktu semua bar termasuk bar berjalan (naik); dipakai alert gambar."""

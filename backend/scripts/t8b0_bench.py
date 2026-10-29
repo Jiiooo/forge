@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tradedesk import alerts as al                      # noqa: E402
 from tradedesk import mt5ind                            # noqa: E402
 from tradedesk.alerts import AlertChecker, AlertStore   # noqa: E402
-from tradedesk.bar_history import HIST_BARS, TF_MS, BarHistory   # noqa: E402
+from tradedesk.bar_history import HIST_KEEP, MT5_WINDOW, TF_MS, BarHistory   # noqa: E402
 from tradedesk.strategies import Context, make          # noqa: E402
 
 ACCOUNTS = ("ex1", "ex2")
@@ -70,7 +70,7 @@ def alert_refs() -> list[dict]:
 async def main() -> int:
     sys.setswitchinterval(al.GIL_SWITCH_S)          # sama dengan api.py
     tmp = Path(tempfile.mkdtemp(prefix="t8b0-"))
-    bars_by_key = {k: synth(HIST_BARS + 1, k[2], hash(k) & 0xFFFF, T0 + 10_000_000_000) for k in KEYS}
+    bars_by_key = {k: synth(HIST_KEEP + 1, k[2], hash(k) & 0xFFFF, T0 + 10_000_000_000) for k in KEYS}
 
     async def fetch(acc, sym, tf, limit, to):
         return SimpleNamespace(ok=True, error="", data={"bars": bars_by_key[(acc, sym, tf)][-limit:]})
@@ -141,7 +141,7 @@ async def main() -> int:
     for k, pl in notes:
         print("  notify:", k, pl)
     med, mx = statistics.median(waves), max(waves)
-    print(f"gelombang={WAVES} alert=50 bot=5 kunci={len(KEYS)} bar={HIST_BARS}")
+    print(f"gelombang={WAVES} alert=50 bot=5 kunci={len(KEYS)} simpanan={HIST_KEEP} jendela={MT5_WINDOW}")
     print(f"waktu per gelombang bar tutup: median {med:.0f} ms, maks {mx:.0f} ms (target <= {TARGET_WAVE_MS:.0f})")
     print(f"lag loop event maks: {lag_max:.1f} ms (target <= {TARGET_LAG_MS:.0f})")
     print(f"eval_error: {errs or 'tidak ada'}; notifikasi: {len(notes)}; tembakan: {[n for n in store.active() if False] or 0}")
