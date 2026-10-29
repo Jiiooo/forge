@@ -79,7 +79,7 @@ un-tailscale.ps1` (Tailscale PC `jiiooo-1`). Server bind `127.0.0.1`; `tailscale
 - Tiap tahap selesai dengan uji coba dan demo ke pengguna sebelum lanjut.
 - Komunikasi dengan pengguna dalam **Bahasa Indonesia**.
 
-## gstack (terpasang 2026-10-16, kini v1.91.143.0)
+## gstack (terpasang 2026-10-16, kini v1.91.293.0, auto-upgrade aktif)
 - Lokasi: `~/.claude/skills/gstack`. Di Windows memakai file copy, jadi jalankan ulang `./setup` setelah `git pull` atau pakai `/gstack-upgrade`.
 - Bun ada di `C:/Users/HP/AppData/Local/Microsoft/WinGet/Links`; tambahkan ke PATH di Git Bash bila perlu.
 - Pengaturan: review Codex **dimatikan**, telemetry anonim, saran proaktif aktif. `/cso` memakai workload C++ VS 2022 (sudah terpasang 2026-10-19).
