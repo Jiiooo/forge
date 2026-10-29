@@ -1,6 +1,6 @@
 # Rencana Tahap 8: Alert dan bot memakai indikator MT5
 
-Status: DIREVIEW (`/plan-eng-review` 2026-10-29, keputusan D1–D10 dijawab pengguna). Menunggu persetujuan pengguna untuk mulai implementasi. Belum ada kode yang dibangun.
+Status: **APPROVED oleh pengguna (2026-10-29)** setelah `/plan-eng-review` (D1–D10). Implementasi lewat docs/tasks/ mulai T8A-0.
 
 Catatan pemilihan: pengguna tidak memilih isi Tahap 8 (pertanyaan 2026-10-28, jawaban "tanpa preferensi"). Opus memilih kandidat ini karena paling dekat dengan hasil Tahap 7, risikonya rendah (bot diuji di demo), dan tidak butuh VPS atau akun broker baru. Kandidat lain (backtest, VPS, broker kedua) tetap di daftar "Belum termasuk".
 
