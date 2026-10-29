@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from .alerts import TF_MS
+from .bar_history import HIST_BARS, BarHistory, HistoryError  # noqa: F401  (HIST_BARS: R5, 2000 bar)
 from .orders import comment_for
 from .protocol import TIMEFRAMES, State
 from .supervisor import KEY_BLOCK_PREFIX
@@ -46,7 +46,6 @@ REALIZED_REFRESH_S = 60
 STRATEGY_TIMEOUT_S = 2.0
 STRATEGY_MAX_FAILS = 3
 RESUME_WAIT_S = 120
-HIST_BARS = 600
 OPEN_STATUSES = ("FILLED", "PLACED", "DONE")
 TERMINAL_ACCOUNT_STATES = (State.IDENTITY_MISMATCH, State.NEEDS_LOGIN, State.FAILED)
 EPS = 1e-9
@@ -253,13 +252,16 @@ class BotRunner:
                  submit: Callable[..., Awaitable[tuple[dict, bool]]], offset_s: Callable[[str], int | None],
                  max_lot: Callable[[str], float], notify: Callable[[str, dict], Any] = lambda k, p: None,
                  now_ms: Callable[[], int] = lambda: int(time.time() * 1000),
-                 resume_wait_s: float = RESUME_WAIT_S, strategy_timeout_s: float = STRATEGY_TIMEOUT_S) -> None:
+                 resume_wait_s: float = RESUME_WAIT_S, strategy_timeout_s: float = STRATEGY_TIMEOUT_S,
+                 history: BarHistory | None = None) -> None:
         self.store, self.sup, self.cmds, self.registry, self.snapshots = store, sup, cmd_store, registry, snapshots
         self.submit, self.offset_s, self.max_lot, self._notify = submit, offset_s, max_lot, notify
         self.now_ms = now_ms
         self.resume_wait_s, self.strategy_timeout_s = resume_wait_s, strategy_timeout_s
         self.pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="bot")
-        self.hist: dict[tuple[str, str, str], dict] = {}
+        # T8B-0 (R8): riwayat bar OHLCV dipegang BarHistory bersama alert; di sini hanya kunci yang dipakai bot
+        self.history = history or BarHistory(subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, fetch=sup.candles)
+        self.history.add_listener(self._on_history)
         self.hist_loading: set[tuple[str, str, str]] = set()
         self.subscribed: set[tuple[str, str, str]] = set()
         self.realized: dict[str, dict] = {}              # bot_id -> {day, value, at_ms}
@@ -268,6 +270,10 @@ class BotRunner:
         self.locks: dict[str, asyncio.Lock] = {}
         self._tasks: set[asyncio.Task] = set()
         self._last_refresh: dict[str, float] = {}
+
+    @property
+    def hist(self) -> dict[tuple[str, str, str], dict]:
+        return self.history.hist
 
     # ---------- util ----------
     def killed(self) -> bool:
@@ -605,25 +611,14 @@ class BotRunner:
                     self._spawn(self.refresh_realized(bot))
 
     def _on_bar(self, evt: dict) -> None:
-        key = (evt["account_id"], evt["symbol"], evt["tf"])
-        h = self.hist.get(key)
-        if h is None or key not in self.subscribed:
-            return
-        bar = {k: evt[k] for k in ("t", "o", "h", "l", "c", "v")}
-        cur = h["cur"]
-        if bar["t"] < cur["t"]:
-            return
-        if bar["t"] == cur["t"]:
-            h["cur"] = bar
-            return
-        gap = bar["t"] - cur["t"] > TF_MS.get(key[2], 0)
-        h["bars"].append(cur)
-        del h["bars"][:-HIST_BARS]
-        h["cur"] = bar
-        if gap:
-            self.hist.pop(key, None)             # bar terlewat: muat ulang, tanpa evaluasi
-            return
-        self._spawn(self._evaluate(key))
+        """Fasad: di server, api.py memanggil `history.on_bar` sekali untuk alert dan bot."""
+        if (evt["account_id"], evt["symbol"], evt["tf"]) in self.subscribed:
+            self.history.on_bar(evt)
+
+    def _on_history(self, key: tuple[str, str, str], reason: str) -> None:
+        """Bar tutup baru → evaluasi strategi. Riwayat yang baru dimuat tidak memicu bot (perilaku sebelumnya)."""
+        if reason == "bar" and key in self.subscribed:
+            self._spawn(self._evaluate(key))
 
     # ---------- langganan + riwayat ----------
     def _wanted_keys(self) -> set[tuple[str, str, str]]:
@@ -632,22 +627,17 @@ class BotRunner:
     def sync_subscriptions(self) -> None:
         wanted = self._wanted_keys()
         for key in sorted(wanted - self.subscribed):
-            try:
-                self.sup.subscribe(*key)
-            except KeyError:
-                continue
-            self.subscribed.add(key)
+            if self.history.acquire(key, "bots"):
+                self.subscribed.add(key)
         for key in sorted(self.subscribed - wanted):
-            self.sup.unsubscribe(*key)
+            self.history.release(key, "bots")
             self.subscribed.discard(key)
-            self.hist.pop(key, None)
 
     async def _load_history(self, key: tuple[str, str, str]) -> None:
         try:
-            reply = await self.sup.candles(key[0], key[1], key[2], HIST_BARS, None)
-            if reply.ok and reply.data.get("bars"):
-                bars = [{k: b[k] for k in ("t", "o", "h", "l", "c", "v")} for b in reply.data["bars"]]
-                self.hist[key] = {"bars": bars[:-1], "cur": bars[-1]}     # bar terakhir = bar berjalan
+            await self.history.ensure(key)
+        except HistoryError:
+            pass                                    # akun belum siap / belum ada data: dicoba lagi pada tick berikutnya
         except Exception:
             log.exception("Muat riwayat bot gagal %s", key)
         finally:

@@ -21,9 +21,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, HIST_LIMIT, ID_RE as ALERT_ID_RE,
-                     KINDS as ALERT_KINDS, drawing_ref, ref_side_for, validate_cond, validate_message, validate_price,
-                     validate_ref_indicator)
+from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, ID_RE as ALERT_ID_RE,
+                     KINDS as ALERT_KINDS, drawing_ref, is_mt5_ref, ref_side_for, validate_cond, validate_message,
+                     validate_price, validate_ref_indicator, validate_ref_mt5)
+from .bar_history import BarHistory, HistoryError
 from .account_admin import AccountAdmin, AdminError
 from .bots import BotError, BotRunner, BotStore
 from .backup import BackupState, due as backup_due, run_once as backup_once, INTERVAL_S as BACKUP_INTERVAL_S
@@ -171,12 +172,12 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if alerts is not None:
             if t == "tick":
                 alerts.on_tick(evt["account_id"], evt["symbol"], evt["bid"])
-            elif t == "bar":
-                alerts.on_bar(evt)
             elif t == "health":
                 alerts.on_health(evt)
+        if t == "bar" and st.get("history") is not None:
+            st["history"].on_bar(evt)           # T8B-0: satu riwayat bar untuk alert (executor) dan bot
         bots = st.get("bots")
-        if bots is not None and t in ("bar", "command"):
+        if bots is not None and t == "command":
             bots.on_event(evt)
         hub.broadcast(evt)
 
@@ -215,8 +216,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                          real_allowed=real_allowed)
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
                   store=store, backup=BackupState(), drawings=drawings, templates=templates, custom_indicators=custom_indicators, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
+        history = BarHistory(subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, fetch=sup.candles)
+        st["history"] = history
         alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
-                              notify=notify or pusher.notify)
+                              notify=notify or pusher.notify, history=history)
         st["alerts"] = app.state.alerts = alerts
         app.state.sup = sup
         app.state.submit_command = st["submit_command"]
@@ -227,7 +230,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             return rows[0].offset_s if rows else None
         bots = BotRunner(bot_store, sup=sup, cmd_store=store, registry=registry, snapshots=snapshots,
                          submit=st["submit_command"], offset_s=offset_of,
-                         max_lot=lambda acc_id: float(trade_settings(acc_id)["max_lot"]), notify=notify or pusher.notify)
+                         max_lot=lambda acc_id: float(trade_settings(acc_id)["max_lot"]), notify=notify or pusher.notify,
+                         history=history)
         st["bots"] = app.state.bots = bots
         st["admin"] = app.state.admin = AccountAdmin(settings=settings, st=st, snapshots=snapshots, broadcast=hub.broadcast,
                                                       probe_spawn=probe_spawn, ops=terminal_ops, now=now)
@@ -249,6 +253,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             backup_task.cancel()
             bot_task.cancel()
             bots.close()
+            await alerts.wait_idle()
+            alerts.pool.shutdown(wait=False)
             await sup.stop()
             metrics.flush()
             store.close()
@@ -283,13 +289,11 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     history_loading: set[tuple[str, str, str]] = set()
 
     async def ensure_history(key: tuple[str, str, str]) -> None:
-        """Muat riwayat bar (waktu + close) untuk alert gambar/indikator bila belum ada; gagal → 503."""
-        if key in st["alerts"].hist:
-            return
-        reply = await st["sup"].candles(key[0], key[1], key[2], HIST_LIMIT, None)
-        if not reply.ok or not reply.data.get("bars"):
-            raise HTTPException(503, reply.error or "Belum ada data bar", headers={"Retry-After": "2"})
-        st["alerts"].set_history(key, [{"t": b["t"], "c": b["c"]} for b in reply.data["bars"]])
+        """Muat riwayat bar bersama (alert + bot) bila belum ada; gagal → 503."""
+        try:
+            await st["history"].ensure(key)
+        except HistoryError as e:
+            raise HTTPException(503, str(e), headers={"Retry-After": "2"})
 
     async def _load_history(key: tuple[str, str, str]) -> None:
         try:
@@ -1068,7 +1072,15 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     @api.get("/alerts")
     def list_alerts(account_id: str) -> dict:
         account(account_id)
-        return {"alerts": st["alert_store"].list(account_id), "monitored": st["alerts"].monitored(account_id)}
+        checker = st["alerts"]
+        rows = st["alert_store"].list(account_id)
+        for r in rows:
+            ref = r.get("ref")
+            if r["kind"] == "indicator" and is_mt5_ref(ref):
+                err = checker.eval_error.get((account_id, r["symbol"], ref["tf"]))
+                if err and r["status"] == "active":
+                    r["eval_error"] = err
+        return {"alerts": rows, "monitored": checker.monitored(account_id)}
 
     async def build_alert_ref(kind: str, acc_id: str, symbol: str, ref_in: Any, cond: str,
                               price_in: Any) -> tuple[float, dict | None]:
@@ -1078,7 +1090,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if not isinstance(ref_in, dict):
             raise AlertError("ref wajib objek")
         if kind == "indicator":
-            ref = validate_ref_indicator(ref_in, cond)
+            ref = validate_ref_mt5(ref_in, cond) if is_mt5_ref(ref_in) else validate_ref_indicator(ref_in, cond)
         else:
             did = ref_in.get("drawing_id")
             drawing = st["drawings"].get(did) if isinstance(did, str) else None
@@ -1114,7 +1126,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                 else:
                     if kind == "drawing":
                         last_bid(acc_id, symbol)
-                    side = st["alerts"].ref_side_for_new(kind, ref, price, acc_id, symbol)
+                    if kind == "indicator" and is_mt5_ref(ref):
+                        side = await st["alerts"].ref_side_for_new_mt5(ref, acc_id, symbol)
+                    else:
+                        side = st["alerts"].ref_side_for_new(kind, ref, price, acc_id, symbol)
             row, created = st["alert_store"].create(aid, acc_id, symbol, cond, price, side, message, kind, ref)
         except AlertError as e:
             raise HTTPException(422, str(e))
@@ -1168,7 +1183,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                     if kind == "drawing":
                         last_bid(row["account_id"], row["symbol"])
                     await ensure_history((row["account_id"], row["symbol"], ref_now["tf"]))
-                    ref = st["alerts"].ref_side_for_new(kind, ref_now, 0.0, row["account_id"], row["symbol"])
+                    if kind == "indicator" and is_mt5_ref(ref_now):
+                        ref = await st["alerts"].ref_side_for_new_mt5(ref_now, row["account_id"], row["symbol"])
+                    else:
+                        ref = st["alerts"].ref_side_for_new(kind, ref_now, 0.0, row["account_id"], row["symbol"])
             new = st["alert_store"].update(alert_id, version, changes, ref, reactivate)
         except AlertError as e:
             raise HTTPException(422, str(e))

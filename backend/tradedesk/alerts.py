@@ -6,6 +6,7 @@ active→fired memakai CAS pada `version`: dua tick cepat hanya menghasilkan sat
 """
 from __future__ import annotations
 
+import asyncio
 import bisect
 import json
 import logging
@@ -14,10 +15,12 @@ import re
 import sqlite3
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
-from . import indicators
+from . import indicators, mt5ind
+from .bar_history import HIST_BARS, TF_MS, BarHistory
 
 log = logging.getLogger("tradedesk.alerts")
 
@@ -29,9 +32,12 @@ KINDS = ("price", "drawing", "indicator")
 DRAWING_TOOLS = ("hline", "hray", "trendline", "ray", "parallel")
 DRAWING_LINES = ("main", "upper", "lower")
 MIN_N, MAX_N = 2, 500
-HIST_LIMIT = 5000                      # bar yang dimuat per (akun, simbol, tf): indeks bar + riwayat close indikator
-TF_MS = {"M1": 60_000, "M5": 300_000, "M15": 900_000, "M30": 1_800_000, "H1": 3_600_000, "H4": 14_400_000,
-         "D1": 86_400_000, "W1": 604_800_000, "MN1": 2_678_400_000}
+HIST_LIMIT = HIST_BARS                 # bar tutup per (akun, simbol, tf), dipegang bar_history (R5: 2000)
+MAX_MT5_PER_ACCOUNT = 100              # T8B-0: alert indikator MT5 aktif per akun
+MT5_TIMEOUT_S = 5.0                    # R4: batas hitung indikator per kunci bar
+MT5_OPS = ("cross_value", "cross_buffer", "color_change", "direction_change")
+ABSOLUTE_LEVEL_TYPES = ("MT5_AD", "MT5_OBV")      # R6: level bergantung bar pertama
+ABSOLUTE_MSG = "Level AD/OBV bergantung bar pertama; gunakan perpotongan atau perubahan arah"
 ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 SCHEMA = (
@@ -178,6 +184,98 @@ def validate_ref_indicator(ref: Any, cond: str) -> dict:
     return out
 
 
+def is_mt5_ref(ref: Any) -> bool:
+    """Ref baru (T8B-0) dibedakan dari ref lama oleh kunci `type`; ref lama memakai `ind`."""
+    return isinstance(ref, dict) and "type" in ref
+
+
+def _is_color_buffer(buf: dict) -> bool:
+    return buf.get("style") == "none" and buf["key"].endswith("COLOR")
+
+
+def color_buffer_of(spec: dict, key: str) -> str | None:
+    """Buffer warna untuk `key`: `key` sendiri bila buffer warna, atau pasangannya (AO→COLOR, UPPER→UPPER_COLOR)."""
+    colors = [b["key"] for b in spec["buffers"] if _is_color_buffer(b)]
+    if key in colors:
+        return key
+    if f"{key}_COLOR" in colors:
+        return f"{key}_COLOR"
+    return "COLOR" if "COLOR" in colors and key in {b["key"] for b in spec["buffers"]} else None
+
+
+def _number(v: Any, what: str) -> float:
+    if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v):
+        raise AlertError(f"{what} harus angka")
+    return float(v)
+
+
+def _mt5_spec(type_: Any, inputs: Any) -> tuple[dict, dict]:
+    spec = mt5ind.spec_of(type_) if isinstance(type_, str) else None
+    if spec is None:
+        raise AlertError("Indikator MT5 tidak dikenal")
+    if inputs is not None and not isinstance(inputs, dict):
+        raise AlertError("inputs wajib objek")
+    return spec, mt5ind.normalize_inputs(spec, inputs)
+
+
+def _value_buffer(spec: dict, key: Any) -> str:
+    bufs = {b["key"]: b for b in spec["buffers"]}
+    if not isinstance(key, str) or key not in bufs:
+        raise AlertError("Buffer tidak ada pada indikator ini")
+    if _is_color_buffer(bufs[key]):
+        raise AlertError("Buffer warna hanya untuk perubahan warna")
+    return key
+
+
+def validate_ref_mt5(ref: Any, cond: str) -> dict:
+    """Validasi ref alert indikator MT5: {type, inputs, tf, buffer, op, value?|other?|color?}. Input dinormalisasi."""
+    from .protocol import TIMEFRAMES
+    if not isinstance(ref, dict):
+        raise AlertError("ref indikator wajib objek")
+    spec, inputs = _mt5_spec(ref.get("type"), ref.get("inputs"))
+    tf, op = ref.get("tf"), ref.get("op")
+    if tf not in TIMEFRAMES:
+        raise AlertError(f"tf harus salah satu dari {', '.join(TIMEFRAMES)}")
+    if op not in MT5_OPS:
+        raise AlertError(f"op harus salah satu dari {', '.join(MT5_OPS)}")
+    type_ = ref["type"]
+    out: dict = {"type": type_, "inputs": inputs, "tf": tf, "op": op}
+    if op == "color_change":
+        buf = color_buffer_of(spec, ref.get("buffer")) if isinstance(ref.get("buffer"), str) else None
+        if buf is None:
+            raise AlertError("Perubahan warna hanya untuk buffer warna")
+        color = ref.get("color")
+        if not isinstance(color, int) or isinstance(color, bool) or color < 0:
+            raise AlertError("color harus bilangan bulat ≥ 0")
+        out.update(buffer=buf, color=color)
+        return out
+    out["buffer"] = _value_buffer(spec, ref.get("buffer"))
+    if op == "cross_value":
+        if type_ in ABSOLUTE_LEVEL_TYPES:
+            raise AlertError(ABSOLUTE_MSG)
+        out["value"] = _number(ref.get("value"), "value")
+    elif op == "cross_buffer":
+        other = ref.get("other")
+        if not isinstance(other, dict):
+            raise AlertError("other wajib objek")
+        if "type" in other:
+            ospec, oinputs = _mt5_spec(other.get("type"), other.get("inputs"))
+            obuf = _value_buffer(ospec, other.get("buffer"))
+            otype = other["type"]
+            same = otype == type_ and oinputs == inputs
+            if not same and (type_ in ABSOLUTE_LEVEL_TYPES or otype in ABSOLUTE_LEVEL_TYPES):
+                raise AlertError(ABSOLUTE_MSG)
+            out["other"] = {"type": otype, "inputs": oinputs, "buffer": obuf}
+            if same and obuf == out["buffer"]:
+                raise AlertError("Buffer pembanding harus berbeda")
+        else:
+            obuf = _value_buffer(spec, other.get("buffer"))
+            if obuf == out["buffer"]:
+                raise AlertError("Buffer pembanding harus berbeda")
+            out["other"] = {"buffer": obuf}
+    return out
+
+
 def validate_line(v: Any) -> str:
     if v not in DRAWING_LINES:
         raise AlertError(f"line harus salah satu dari {', '.join(DRAWING_LINES)}")
@@ -245,6 +343,15 @@ class AlertStore:
         return self.conn.execute("SELECT COUNT(*) FROM alerts WHERE account_id=? AND status='active'",
                                  (account_id,)).fetchone()[0]
 
+    def _mt5_count(self, account_id: str) -> int:
+        rows = self.conn.execute("SELECT ref FROM alerts WHERE account_id=? AND status='active' AND kind='indicator'",
+                                 (account_id,)).fetchall()
+        return sum(1 for (r,) in rows if r and '"type"' in r and is_mt5_ref(json.loads(r)))
+
+    def _check_mt5_cap(self, account_id: str) -> None:
+        if self._mt5_count(account_id) >= MAX_MT5_PER_ACCOUNT:
+            raise AlertError(f"Batas {MAX_MT5_PER_ACCOUNT} alert indikator MT5 aktif per akun tercapai")
+
     def create(self, alert_id: str, account_id: str, symbol: str, cond: str, price: float, ref_side: int,
                message: str, kind: str = "price", ref: dict | None = None) -> tuple[dict, bool]:
         """Buat alert aktif. Id sama dikirim ulang → baris yang ada (created=False), idempoten."""
@@ -262,6 +369,8 @@ class AlertStore:
                 else:
                     if self._active_count(account_id) >= MAX_ACTIVE_PER_ACCOUNT:
                         raise AlertError(f"Batas {MAX_ACTIVE_PER_ACCOUNT} alert aktif per akun tercapai")
+                    if is_mt5_ref(ref):
+                        self._check_mt5_cap(account_id)
                     self.conn.execute(
                         """INSERT INTO alerts (id, account_id, symbol, cond, price, ref_side, message, status, version,
                              created_at, updated_at, kind, ref) VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?, ?, ?)""",
@@ -281,11 +390,15 @@ class AlertStore:
         with self.lock:
             self.conn.execute("BEGIN IMMEDIATE")
             try:
-                cur = self.conn.execute("SELECT account_id, status, version FROM alerts WHERE id=?",
+                cur = self.conn.execute("SELECT account_id, status, version, ref FROM alerts WHERE id=?",
                                         (alert_id,)).fetchone()
                 if cur is None:
                     raise AlertNotFound("Alert tidak ditemukan")
-                account_id, status, cur_version = cur
+                account_id, status, cur_version, old_ref = cur
+                old_mt5 = is_mt5_ref(json.loads(old_ref)) if old_ref else False
+                new_mt5 = is_mt5_ref(changes["ref"]) if "ref" in changes else old_mt5
+                if new_mt5 and ((not old_mt5) or (reactivate and status != "active")):
+                    self._check_mt5_cap(account_id)
                 if version != cur_version:
                     raise AlertConflict("Alert sudah diubah di perangkat lain")
                 sets, params = ["version=version+1", "updated_at=?"], [now]
@@ -353,7 +466,8 @@ class AlertChecker:
     def __init__(self, store: AlertStore, *, subscribe: Callable[[str, str, None], None],
                  unsubscribe: Callable[[str, str, None], None], emit: Callable[[dict], Any],
                  notify: Callable[[str, dict], Any] = lambda kind, payload: None,
-                 now: Callable[[], float] = time.monotonic) -> None:
+                 now: Callable[[], float] = time.monotonic, history: BarHistory | None = None,
+                 mt5_timeout_s: float = MT5_TIMEOUT_S) -> None:
         self.store = store
         self._subscribe, self._unsubscribe = subscribe, unsubscribe
         self.emit = emit
@@ -363,14 +477,24 @@ class AlertChecker:
         self.last_bid: dict[tuple[str, str], float] = {}
         self.cache: dict[tuple[str, str], list[dict]] = {}
         self.subscribed: set[tuple[str, str]] = set()
-        # T5-6: riwayat bar per (akun, simbol, tf) untuk alert gambar (indeks bar) dan indikator (close bar tutup)
-        self.hist: dict[tuple[str, str, str], dict] = {}
-        self.evaluated_t: dict[tuple[str, str, str], int] = {}     # T5-10: waktu bar berjalan saat evaluasi terakhir
+        # T5-6/T8B-0: riwayat bar dipegang BarHistory (bersama bot); di sini hanya kunci yang dipakai alert
+        self.history = history or BarHistory(subscribe=subscribe, unsubscribe=unsubscribe)
+        self.history.add_listener(self._on_history)
         self.bar_subscribed: set[tuple[str, str, str]] = set()
+        self.mt5_timeout_s = mt5_timeout_s
+        self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="alert-ind")
+        self.eval_error: dict[tuple[str, str, str], str] = {}      # kunci bar -> pesan, sampai evaluasi berikutnya sukses
+        self._mt5_running: set[tuple[str, str, str]] = set()
+        self._mt5_dirty: set[tuple[str, str, str]] = set()
+        self._tasks: set[asyncio.Task] = set()
         self.state: dict[str, str] = {}            # akun -> state terakhir dari event health
         self.bad_since: dict[str, float] = {}      # akun ber-alert aktif yang tidak HEALTHY sejak kapan
         self.warned: set[str] = set()              # akun yang sudah dikirimi notify("unmonitored")
         self.reload()
+
+    @property
+    def hist(self) -> dict[tuple[str, str, str], dict]:
+        return self.history.hist
 
     # ---------- notifikasi ----------
     def notify(self, kind: str, payload: dict) -> None:
@@ -405,16 +529,12 @@ class AlertChecker:
             wanted_bars = {(k[0], k[1], row["ref"]["tf"]) for k, rows in self.cache.items() for row in rows
                            if row.get("kind", "price") != "price"}
             for bkey in sorted(wanted_bars - self.bar_subscribed):
-                try:
-                    self._subscribe(*bkey)
-                except KeyError:
-                    continue
-                self.bar_subscribed.add(bkey)
+                if self.history.acquire(bkey, "alerts"):
+                    self.bar_subscribed.add(bkey)
             for bkey in sorted(self.bar_subscribed - wanted_bars):
-                self._unsubscribe(*bkey)
+                self.history.release(bkey, "alerts")
                 self.bar_subscribed.discard(bkey)
-                self.hist.pop(bkey, None)
-                self.evaluated_t.pop(bkey, None)
+                self.eval_error.pop(bkey, None)
 
     def has_active(self, account_id: str) -> bool:
         return any(k[0] == account_id for k in self.cache)
@@ -469,79 +589,57 @@ class AlertChecker:
 
     # ---------- T5-6: bar, gambar, indikator ----------
     def _drawing_level(self, row: dict) -> float | None:
-        h = self.hist.get((row["account_id"], row["symbol"], row["ref"]["tf"]))
-        if not h:
+        times = self.history.times((row["account_id"], row["symbol"], row["ref"]["tf"]))
+        if not times:
             return None
-        return level_at(row, h["times"][-1], h["times"])
+        return level_at(row, times[-1], times)
 
     def missing_history(self) -> list[tuple[str, str, str]]:
         with self.lock:
-            return [k for k in sorted(self.bar_subscribed) if k not in self.hist]
+            return [k for k in sorted(self.bar_subscribed) if k not in self.history.hist]
 
     def set_history(self, key: tuple[str, str, str], bars: list[dict], reason: str = "muat") -> None:
-        """Pasang riwayat bar (urut naik; bar terakhir = bar berjalan, tidak dipakai indikator).
-
-        T5-10: evaluasi hanya bila ada bar tutup baru yang belum pernah dievaluasi (`evaluated_t`);
-        muat ulang di tengah bar yang sama hanya mengisi riwayat, tanpa memicu."""
-        if not bars:
-            return
-        bars = bars[-HIST_LIMIT:]
-        with self.lock:
-            self.hist[key] = {"times": [b["t"] for b in bars], "closes": [b["c"] for b in bars[:-1]],
-                              "cur_t": bars[-1]["t"], "cur_c": bars[-1]["c"]}
-            prev = self.evaluated_t.get(key)
-            log.info("Riwayat alert dimuat %s/%s/%s: %d bar, bar berjalan %s, alasan=%s",
-                     key[0], key[1], key[2], len(bars), bars[-1]["t"], reason)
-            if prev is None or bars[-1]["t"] > prev:
-                fired = self._eval_indicators(key)      # pertama kali (start server) / ada bar tutup baru
-                self.evaluated_t[key] = bars[-1]["t"]
-            else:
-                fired = []
-        self._publish(key[0], fired)
+        """Fasad ke BarHistory (T5-10 ada di sana); evaluasi berjalan lewat `_on_history`."""
+        self.history.set_history(key, bars, reason)
 
     def on_bar(self, evt: dict) -> None:
-        key = (evt["account_id"], evt["symbol"], evt["tf"])
+        """Fasad: di server, api.py memanggil `history.on_bar` sekali untuk alert dan bot."""
+        if (evt["account_id"], evt["symbol"], evt["tf"]) in self.bar_subscribed:
+            self.history.on_bar(evt)
+
+    def _on_history(self, key: tuple[str, str, str], reason: str) -> None:
+        """Ada bar tutup baru (atau riwayat baru dengan bar tutup belum dievaluasi): alert lama sinkron, MT5 di executor."""
+        if key not in self.bar_subscribed:
+            return
         with self.lock:
-            h = self.hist.get(key)
-            if h is None or key not in self.bar_subscribed:
-                return
-            t = evt["t"]
-            if t < h["cur_t"]:
-                return
-            if t == h["cur_t"]:
-                h["cur_c"] = evt["c"]
-                return
-            gap = t - h["cur_t"] > TF_MS.get(key[2], 0)         # bar terlewat (server mati/akhir pekan): muat ulang
-            h["closes"].append(h["cur_c"])                      # bar sebelumnya tutup
-            h["times"].append(t)
-            h["cur_t"], h["cur_c"] = t, evt["c"]
-            for lst in (h["times"], h["closes"]):
-                del lst[:-HIST_LIMIT]
-            log.info("Bar tutup dievaluasi %s/%s/%s: bar baru %s", key[0], key[1], key[2], t)
             fired = self._eval_indicators(key)
-            self.evaluated_t[key] = t
-            if gap:
-                self.hist.pop(key, None)
+            has_mt5 = any(r.get("kind") == "indicator" and is_mt5_ref(r["ref"]) and r["ref"]["tf"] == key[2]
+                          for r in self.cache.get((key[0], key[1]), []))
         self._publish(key[0], fired)
+        if has_mt5:
+            self._schedule_mt5(key)
 
     def observe(self, kind: str, ref: dict, bid: float | None, key: tuple[str, str, str]) -> tuple[float, float] | None:
-        """(nilai yang diamati, level) untuk alert gambar/indikator, atau None bila data belum cukup."""
-        h = self.hist.get(key)
+        """(nilai yang diamati, level) untuk alert gambar/indikator lama, atau None bila data belum cukup."""
+        h = self.history.hist.get(key)
         if h is None:
             return None
         if kind == "drawing":
             if bid is None:
                 return None
-            lvl = level_at({"kind": "drawing", "ref": ref}, h["times"][-1], h["times"])
+            times = self.history.times(key)
+            lvl = level_at({"kind": "drawing", "ref": ref}, times[-1], times)
             return None if lvl is None else (bid, lvl)
-        v = indicators.compute(ref["ind"], h["closes"], ref["n"])
+        closes = [b["c"] for b in h["bars"]]
+        v = indicators.compute(ref["ind"], closes, ref["n"])
         if v is None:
             return None
         if ref["ind"] == "rsi":
             return v, ref["value"]
-        return h["closes"][-1], v
+        return closes[-1], v
 
     def _eval_indicators(self, key: tuple[str, str, str]) -> list[dict]:
+        """Alert indikator LAMA ({ind,...}); alert MT5 dievaluasi terpisah di executor."""
         acc, sym, tf = key
         rows = self.cache.get((acc, sym))
         if not rows:
@@ -549,7 +647,7 @@ class AlertChecker:
         fired: list[dict] = []
         stale = False
         for row in list(rows):
-            if row.get("kind") != "indicator" or row["ref"]["tf"] != tf:
+            if row.get("kind") != "indicator" or row["ref"]["tf"] != tf or is_mt5_ref(row["ref"]):
                 continue
             obs = self.observe("indicator", row["ref"], None, key)
             if obs is None:
@@ -560,7 +658,7 @@ class AlertChecker:
                 continue
             if row["cond"] == "up" and side != 1 or row["cond"] == "down" and side != -1:
                 continue
-            done = self.store.fire(row["id"], row["version"], self.hist[key]["closes"][-1])
+            done = self.store.fire(row["id"], row["version"], self.history.hist[key]["bars"][-1]["c"])
             rows.remove(row)
             if done is None:
                 stale = True
@@ -570,7 +668,8 @@ class AlertChecker:
         return fired
 
     def ref_side_for_new(self, kind: str, ref: dict | None, price: float, account_id: str, symbol: str) -> int:
-        """ref_side untuk alert baru/diubah. Gambar/indikator butuh riwayat bar (API memuatnya dulu)."""
+        """ref_side untuk alert baru/diubah (harga, gambar, indikator lama). Butuh riwayat bar (API memuatnya dulu);
+        alert MT5 memakai `ref_side_for_new_mt5`."""
         if kind == "price":
             return ref_side_for(self.last_bid[(account_id, symbol)], price)
         key = (account_id, symbol, ref["tf"])      # type: ignore[index]
@@ -580,6 +679,194 @@ class AlertChecker:
             raise AlertError("Garis tidak mencakup waktu sekarang" if kind == "drawing"
                              else "Data bar belum cukup untuk indikator ini")
         return ref_side_for(*obs)
+
+    # ---------- T8B-0: alert indikator MT5 (executor, batas waktu) ----------
+    @staticmethod
+    def _spec_id(type_: str, inputs: dict) -> tuple[str, str]:
+        return type_, json.dumps(inputs, sort_keys=True, separators=(",", ":"))
+
+    @staticmethod
+    def _needed_specs(refs: list[dict]) -> dict[tuple[str, str], tuple[str, dict]]:
+        out: dict[tuple[str, str], tuple[str, dict]] = {}
+        for ref in refs:
+            out.setdefault(AlertChecker._spec_id(ref["type"], ref["inputs"]), (ref["type"], ref["inputs"]))
+            other = ref.get("other")
+            if other and "type" in other:
+                out.setdefault(AlertChecker._spec_id(other["type"], other["inputs"]), (other["type"], other["inputs"]))
+        return out
+
+    @staticmethod
+    def _compute_all(bars: list[dict], specs: dict[tuple[str, str], tuple[str, dict]]) -> dict:
+        """Jalan di thread pool: satu `compute` per (type, inputs). Galat per indikator disimpan, tidak menghentikan lainnya."""
+        out: dict = {}
+        for sid, (type_, inputs) in specs.items():
+            try:
+                out[sid] = mt5ind.compute(type_, bars, inputs)
+            except Exception as e:
+                out[sid] = e
+        return out
+
+    async def _run_compute(self, bars: list[dict], specs: dict) -> dict:
+        fut = asyncio.get_running_loop().run_in_executor(self.pool, self._compute_all, bars, specs)
+        return await asyncio.wait_for(fut, self.mt5_timeout_s)
+
+    @staticmethod
+    def _at(result: Any, buf: str, i: int) -> float | None:
+        arr = None if isinstance(result, Exception) or result is None else result.get(buf)
+        if not arr or not 0 <= i < len(arr):
+            return None
+        v = arr[i]
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+    def _levels(self, ref: dict, results: dict, i: int) -> tuple[float, float] | None:
+        """(nilai buffer, level) di indeks bar i untuk cross_value/cross_buffer; None bila data kurang."""
+        a = self._at(results.get(self._spec_id(ref["type"], ref["inputs"])), ref["buffer"], i)
+        if a is None:
+            return None
+        if ref["op"] == "cross_value":
+            return a, ref["value"]
+        other = ref["other"]
+        src = results.get(self._spec_id(other["type"], other["inputs"]) if "type" in other
+                          else self._spec_id(ref["type"], ref["inputs"]))
+        b = self._at(src, other["buffer"], i)
+        return None if b is None else (a, b)
+
+    def _mt5_fire(self, row: dict, results: dict, n: int) -> bool:
+        """Apakah alert MT5 berbunyi pada bar tutup terakhir (indeks n-1)? Tidak pernah membaca elemen horizon."""
+        ref = row["ref"]
+        op = ref["op"]
+        if op in ("cross_value", "cross_buffer"):
+            lv = self._levels(ref, results, n - 1)
+            if lv is None:
+                return False
+            side = side_of(lv[0], lv[1], row["ref_side"])
+            if side == row["ref_side"]:
+                return False
+            return not (row["cond"] == "up" and side != 1 or row["cond"] == "down" and side != -1)
+        res = results.get(self._spec_id(ref["type"], ref["inputs"]))
+        if op == "color_change":
+            now, prev = self._at(res, ref["buffer"], n - 1), self._at(res, ref["buffer"], n - 2)
+            return now is not None and now == ref["color"] and prev != ref["color"]
+        v1, v2, v3 = (self._at(res, ref["buffer"], n - k) for k in (1, 2, 3))
+        if v1 is None or v2 is None or v3 is None:
+            return False
+        new, old = v1 - v2, v2 - v3
+        up, down = old < 0 < new, old > 0 > new
+        cond = row["cond"]
+        return up if cond == "up" else down if cond == "down" else up or down
+
+    def _schedule_mt5(self, key: tuple[str, str, str]) -> None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            log.warning("Alert MT5 %s tidak dievaluasi: tidak ada event loop", key)
+            return
+        if key in self._mt5_running:
+            self._mt5_dirty.add(key)             # evaluasi berjalan: ulangi sekali setelah selesai
+            return
+        self._mt5_running.add(key)
+        task = loop.create_task(self._mt5_loop(key))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _mt5_loop(self, key: tuple[str, str, str]) -> None:
+        try:
+            while True:
+                self._mt5_dirty.discard(key)
+                try:
+                    await self.evaluate_mt5(key)
+                except Exception:
+                    log.exception("evaluasi alert MT5 gagal %s", key)
+                if key not in self._mt5_dirty:
+                    return
+        finally:
+            self._mt5_running.discard(key)
+            self._mt5_dirty.discard(key)
+
+    async def wait_idle(self) -> None:
+        """Tunggu evaluasi MT5 yang sedang berjalan (tes + shutdown)."""
+        while self._tasks:
+            await asyncio.gather(*list(self._tasks), return_exceptions=True)
+
+    async def evaluate_mt5(self, key: tuple[str, str, str]) -> list[dict]:
+        """Hitung indikator alert MT5 kunci ini di executor (batas waktu), lalu terapkan di loop di bawah lock."""
+        acc, sym, tf = key
+        with self.lock:
+            rows = [r for r in self.cache.get((acc, sym), [])
+                    if r.get("kind") == "indicator" and is_mt5_ref(r["ref"]) and r["ref"]["tf"] == tf]
+        if not rows:
+            self._eval_ok(key)
+            return []
+        bars = self.history.closed(key)
+        specs = self._needed_specs([r["ref"] for r in rows])
+        try:
+            results = await self._run_compute(bars, specs)
+        except asyncio.TimeoutError:
+            self._eval_failed(key, f"Hitung indikator melewati batas {self.mt5_timeout_s:g} dtk")
+            return []
+        except Exception as e:
+            self._eval_failed(key, f"{type(e).__name__}: {e}")
+            return []
+        bad = next((v for v in results.values() if isinstance(v, Exception)), None)
+        if bad is not None:
+            self._eval_failed(key, f"{type(bad).__name__}: {bad}")
+        else:
+            self._eval_ok(key)
+        n = len(bars)
+        fired: list[dict] = []
+        with self.lock:
+            live = self.cache.get((acc, sym))
+            stale = False
+            for row in rows:
+                if not self._mt5_fire(row, results, n):
+                    continue
+                done = self.store.fire(row["id"], row["version"], bars[-1]["c"])
+                if live is not None:
+                    live[:] = [r for r in live if r["id"] != row["id"]]
+                if done is None:      # diubah/dihapus selama hitung, atau sudah terpicu: tidak boleh berbunyi
+                    stale = True
+                else:
+                    fired.append(done)
+            self._after_fire((acc, sym), live if live is not None else [], fired, stale)
+        self._publish(acc, fired)
+        return fired
+
+    def _eval_failed(self, key: tuple[str, str, str], reason: str) -> None:
+        first = key not in self.eval_error
+        self.eval_error[key] = reason
+        log.error("Evaluasi alert indikator %s gagal: %s", key, reason)
+        if first:
+            self.notify("unmonitored", {"account_id": key[0], "symbol": key[1], "tf": key[2], "reason": reason})
+            self.emit(self.changed_event(key[0]))
+
+    def _eval_ok(self, key: tuple[str, str, str]) -> None:
+        if self.eval_error.pop(key, None) is not None:
+            self.notify("monitored", {"account_id": key[0], "symbol": key[1], "tf": key[2]})
+            self.emit(self.changed_event(key[0]))
+
+    async def ref_side_for_new_mt5(self, ref: dict, account_id: str, symbol: str) -> int:
+        """ref_side alert MT5 baru dari bar tutup terakhir (cross_*); op lain tidak memakainya. Dihitung di executor."""
+        key = (account_id, symbol, ref["tf"])
+        bars = self.history.closed(key)
+        if len(bars) < 3:
+            raise AlertError("Data bar belum cukup untuk indikator ini")
+        specs = self._needed_specs([ref])
+        try:
+            results = await self._run_compute(bars, specs)
+        except asyncio.TimeoutError:
+            raise AlertError(f"Hitung indikator melewati batas {self.mt5_timeout_s:g} dtk")
+        bad = next((v for v in results.values() if isinstance(v, Exception)), None)
+        if bad is not None:
+            raise AlertError(f"Indikator tidak bisa dihitung: {bad}")
+        n = len(bars)
+        if ref["op"] in ("cross_value", "cross_buffer"):
+            lv = self._levels(ref, results, n - 1)
+            if lv is None:
+                raise AlertError("Data bar belum cukup untuk indikator ini")
+            return ref_side_for(*lv)
+        if self._at(results.get(self._spec_id(ref["type"], ref["inputs"])), ref["buffer"], n - 1) is None:
+            raise AlertError("Data bar belum cukup untuk indikator ini")
+        return 1
 
     def drawing_changed(self, drawing: dict) -> set[str]:
         """Gambar diubah: salin titik baru ke alert aktif, hitung ulang ref_side. Alat tak didukung → cancelled."""
