@@ -102,3 +102,9 @@ Terburuk Ichimoku 22,9 ms (jauh di bawah batas 200 ms). Ichimoku lambat karena t
 - Penanganan `-0` JS vs Python tidak diuji (tidak relevan untuk nilai indikator).
 
 ## Review (diisi perancang)
+2026-10-29, Opus: **diterima.**
+- Dicek ulang: 73 tes Python baru lulus, Vitest skema/normalisasi 54 lulus. `indicators.py`, `alerts.py`, `bots.py`, `api.py`, rumus TS, dan `__golden__/` tidak berubah (diff 951b835..219dca0). `__all__` hanya `compute`, `SPECS`, `spec_of`, `normalize_inputs`. Kedua commit ter-push.
+- Port lulus emas 1e-9 tanpa pengecualian baru. Pembulatan .5 ala JS dan penolakan bool sebagai angka ditiru dan dites.
+- Waktu terburuk Ichimoku 22,9 ms per 2000 bar [measured, data sintetis]. Ini masukan G2 yang baik, tetapi G2 tetap diukur di T8B-0 dengan banyak alert.
+- Catatan untuk T8A-1/T8B-0: keluaran n + horizon, jadi pemanggil server wajib membaca indeks bar tutup terakhir (`n-1`), bukan elemen terakhir. Ini dicek di tes T8B-0.
+
