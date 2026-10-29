@@ -1,6 +1,6 @@
 # Tugas: T8A-0: `mt5ind` Python (ekspor skema + kerangka + 9 spec batch 1 + emas)
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -64,5 +64,41 @@ Acuan:
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI. Semua kriteria tercapai; tidak ada kondisi "berhenti dan lapor" yang terpicu.
+
+**Hasil**
+- `shared/mt5_specs.json` (38 spec) dibuat oleh `npm run export-specs` (`frontend/scripts/export-specs.ts`, Node 24 + `ssrLoadModule` Vite; tanpa dependensi baru). `specs.export.test.ts` gagal bila file ≠ ekspor saat ini; saya buktikan dengan mengubah label di `trend.ts` sementara (Vitest gagal "jalankan npm run export-specs"), lalu dikembalikan. `horizon_kind` dibaca dari probe: `input:<key>` (MA/Bands/dst `input:shift`, Ichimoku `input:kijun`) atau `custom` (Alligator, Gator).
+- `shared/normalize_cases.json`: 52 kasus (int/float/enum/bool, di bawah/atas min-max, tepat min/max, NaN/±Infinity, bool/string/null di posisi angka, enum tak dikenal, key tak dikenal, input hilang, raw bukan objek, pembulatan .5 positif dan negatif). NaN/Infinity ditulis `{"$num":"NaN"}` karena JSON tak punya; dipulihkan di kedua sisi. Lulus di Vitest dan pytest (`test_mt5ind_normalize.py`). Python meniru JS dengan `math.floor(x + 0.5)`; bool ditolak sebagai angka. Satu kasus `-0.5 -> 0` saya buang karena JS menghasilkan `-0` (tak berarti).
+- `backend/tradedesk/mt5ind/`: `compute`, `SPECS`, `spec_of`, `normalize_inputs` (hanya itu di `__all__`); 9 spec batch 1 dari port baris per baris. `compute` memanggil `normalize_inputs` lebih dulu; tipe tak dikenal atau belum diport -> `ValueError`.
+- `test_mt5ind_golden.py`: 6 file emas + `gator_manifest.json` (21 kolom Alligator; Gator dilewati eksplisit). Daftar `SKIPPED` eksplisit: indikator di manifest yang bukan FAMILY dan bukan SKIPPED membuat tes gagal. Toleransi 1e-9, 1000 bar terakhir, pengecualian Chikou satu baris. **Lulus pada percobaan pertama**, tanpa selisih terhadap emas.
+- `test_mt5ind_schema.py`: kontrak panjang keluaran (n + horizon), set buffer = skema, `ValueError`.
+- Tes penuh: pytest 777 lulus, `npm test` 525 lulus.
+
+**Waktu `compute` pada 2000 bar [measured]**, Python murni, rata-rata 5 kali, input bawaan, data acak sintetis (bukan data emas), PC pengembangan:
+| spec | ms |
+|---|---|
+| MT5_MA | 0,58 |
+| MT5_BANDS | 4,37 |
+| MT5_ICHIMOKU | 22,92 |
+| MT5_RSI | 0,90 |
+| MT5_MACD | 0,97 |
+| MT5_STOCH | 3,26 |
+| MT5_ATR | 0,79 |
+| MT5_VOLUMES | 0,33 |
+| MT5_ALLIGATOR | 1,26 |
+Terburuk Ichimoku 22,9 ms (jauh di bawah batas 200 ms). Ichimoku lambat karena tiga pemindaian high/low O(n·p) murni Python; wajar, masukan awal G2.
+
+**Perbedaan semantik TS vs dokumentasi yang diikuti (semua mengikuti TS/emas)**
+- ATR = SMA dari True Range (bukan Wilder); TR bar 0 kosong.
+- Volumes: warna "sama -> warna sebelumnya"; REAL dihitung sebagai TICK bila tak ada `rv` > 0.
+- Stochastic: %D memakai metode input (`ma`); main memakai `bars[t].c` dikurangi low, `sumHigh == 0 -> 100`.
+- Ichimoku: Senkou digeser +kijun, Chikou -kijun (bukan input terpisah); Chikou dibuang di bar masa depan (index >= n); satu baris Chikou terakhir boleh kosong di emas.
+- Alligator memakai shift input apa adanya (aturan shift efektif Gator berbeda; Gator belum diport).
+- EMA/SMMA berbibit SMA(p) di bar valid pertama; SMA berjalan memakai jumlah berjalan seperti TS (urutan operasi dijaga agar hasil sama persis).
+
+**Catatan untuk T8A-1**
+- Panjang keluaran = n + horizon (sama dengan TS); pemanggil alert/bot perlu membuang bar masa depan.
+- `bars` boleh berisi kunci `rv` opsional.
+- Penanganan `-0` JS vs Python tidak diuji (tidak relevan untuk nilai indikator).
 
 ## Review (diisi perancang)

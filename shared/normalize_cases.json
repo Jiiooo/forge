@@ -1,0 +1,681 @@
+[
+  {
+    "type": "MT5_MA",
+    "raw": {},
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "input hilang -> bawaan"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": null,
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "raw bukan objek"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": [
+      1,
+      2
+    ],
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "raw array"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 20,
+      "shift": 3,
+      "method": "EMA",
+      "price": "HIGH"
+    },
+    "expected": {
+      "period": 20,
+      "shift": 3,
+      "method": "EMA",
+      "price": "HIGH"
+    },
+    "note": "semua valid"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 0
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "di bawah min"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 5001
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "di atas max"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 1
+    },
+    "expected": {
+      "period": 1,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "tepat min"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 5000
+    },
+    "expected": {
+      "period": 5000,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "tepat max"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": {
+        "$num": "NaN"
+      }
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "NaN"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": {
+        "$num": "Infinity"
+      }
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "Infinity"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": {
+        "$num": "-Infinity"
+      }
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "-Infinity"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": true
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "bool di posisi angka"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "shift": false
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "bool di posisi angka (shift)"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": "20"
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "string di posisi angka"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": null
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "null di posisi angka"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 10.4
+    },
+    "expected": {
+      "period": 10,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "int dibulatkan turun"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 10.6
+    },
+    "expected": {
+      "period": 11,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "int dibulatkan naik"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 2.5
+    },
+    "expected": {
+      "period": 3,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": ".5 -> naik (JS Math.round(2.5)=3; banker's Python = 2)"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 3.5
+    },
+    "expected": {
+      "period": 4,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": ".5 -> naik"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 14.5
+    },
+    "expected": {
+      "period": 15,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": ".5 -> naik"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "shift": -2.5
+    },
+    "expected": {
+      "period": 14,
+      "shift": -2,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "-.5 -> ke arah +inf (JS Math.round(-2.5)=-2)"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "shift": -3.5
+    },
+    "expected": {
+      "period": 14,
+      "shift": -3,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "-.5 -> ke arah +inf"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 0.5
+    },
+    "expected": {
+      "period": 1,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "0.5 dibulatkan 1 (tepat min)"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "period": 0.4
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "0.4 -> 0 < min -> bawaan"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "shift": -500
+    },
+    "expected": {
+      "period": 14,
+      "shift": -500,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "tepat min shift"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "shift": -501
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "di bawah min shift"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "shift": 500.4
+    },
+    "expected": {
+      "period": 14,
+      "shift": 500,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "500.4 -> 500 sah"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "shift": 500.5
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "500.5 -> 501 > max -> bawaan"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "method": "WMA"
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "enum tak dikenal"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "method": "ema"
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "enum beda huruf"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "method": 5
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "enum bukan string"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "price": "TYPICAL",
+      "method": "LWMA"
+    },
+    "expected": {
+      "period": 14,
+      "shift": 0,
+      "method": "LWMA",
+      "price": "TYPICAL"
+    },
+    "note": "enum valid"
+  },
+  {
+    "type": "MT5_MA",
+    "raw": {
+      "foo": 1,
+      "period": 7
+    },
+    "expected": {
+      "period": 7,
+      "shift": 0,
+      "method": "SMA",
+      "price": "CLOSE"
+    },
+    "note": "key tak dikenal dibuang"
+  },
+  {
+    "type": "MT5_BANDS",
+    "raw": {},
+    "expected": {
+      "period": 20,
+      "shift": 0,
+      "deviation": 2,
+      "price": "CLOSE"
+    },
+    "note": "bawaan float"
+  },
+  {
+    "type": "MT5_BANDS",
+    "raw": {
+      "deviation": 0.5
+    },
+    "expected": {
+      "period": 20,
+      "shift": 0,
+      "deviation": 0.5,
+      "price": "CLOSE"
+    },
+    "note": "float tidak dibulatkan"
+  },
+  {
+    "type": "MT5_BANDS",
+    "raw": {
+      "deviation": 2.5
+    },
+    "expected": {
+      "period": 20,
+      "shift": 0,
+      "deviation": 2.5,
+      "price": "CLOSE"
+    },
+    "note": "float .5 tetap"
+  },
+  {
+    "type": "MT5_BANDS",
+    "raw": {
+      "deviation": 0.0005
+    },
+    "expected": {
+      "period": 20,
+      "shift": 0,
+      "deviation": 2,
+      "price": "CLOSE"
+    },
+    "note": "float di bawah min"
+  },
+  {
+    "type": "MT5_BANDS",
+    "raw": {
+      "deviation": 100.1
+    },
+    "expected": {
+      "period": 20,
+      "shift": 0,
+      "deviation": 2,
+      "price": "CLOSE"
+    },
+    "note": "float di atas max"
+  },
+  {
+    "type": "MT5_BANDS",
+    "raw": {
+      "deviation": 100
+    },
+    "expected": {
+      "period": 20,
+      "shift": 0,
+      "deviation": 100,
+      "price": "CLOSE"
+    },
+    "note": "float tepat max"
+  },
+  {
+    "type": "MT5_BANDS",
+    "raw": {
+      "deviation": {
+        "$num": "NaN"
+      }
+    },
+    "expected": {
+      "period": 20,
+      "shift": 0,
+      "deviation": 2,
+      "price": "CLOSE"
+    },
+    "note": "float NaN"
+  },
+  {
+    "type": "MT5_STOCH",
+    "raw": {},
+    "expected": {
+      "k": 5,
+      "d": 3,
+      "slowing": 3,
+      "method": "SMA",
+      "field": "LOWHIGH"
+    },
+    "note": "bawaan stoch"
+  },
+  {
+    "type": "MT5_STOCH",
+    "raw": {
+      "field": "CLOSECLOSE",
+      "k": 8.5
+    },
+    "expected": {
+      "k": 9,
+      "d": 3,
+      "slowing": 3,
+      "method": "SMA",
+      "field": "CLOSECLOSE"
+    },
+    "note": "enum + .5"
+  },
+  {
+    "type": "MT5_STOCH",
+    "raw": {
+      "field": "HIGHLOW"
+    },
+    "expected": {
+      "k": 5,
+      "d": 3,
+      "slowing": 3,
+      "method": "SMA",
+      "field": "LOWHIGH"
+    },
+    "note": "enum tak dikenal"
+  },
+  {
+    "type": "MT5_VOLUMES",
+    "raw": {},
+    "expected": {
+      "volume": "TICK"
+    },
+    "note": "bawaan volume"
+  },
+  {
+    "type": "MT5_VOLUMES",
+    "raw": {
+      "volume": "REAL"
+    },
+    "expected": {
+      "volume": "REAL"
+    },
+    "note": "enum tersembunyi tetap sah"
+  },
+  {
+    "type": "MT5_VOLUMES",
+    "raw": {
+      "volume": "X"
+    },
+    "expected": {
+      "volume": "TICK"
+    },
+    "note": "enum tak dikenal"
+  },
+  {
+    "type": "MT5_ICHIMOKU",
+    "raw": {
+      "senkouB": 52.5,
+      "kijun": 26.5,
+      "tenkan": 0
+    },
+    "expected": {
+      "tenkan": 9,
+      "kijun": 27,
+      "senkouB": 53
+    },
+    "note": "campuran"
+  },
+  {
+    "type": "MT5_ALLIGATOR",
+    "raw": {},
+    "expected": {
+      "jawPeriod": 13,
+      "jawShift": 8,
+      "teethPeriod": 8,
+      "teethShift": 5,
+      "lipsPeriod": 5,
+      "lipsShift": 3,
+      "method": "SMMA",
+      "price": "MEDIAN"
+    },
+    "note": "bawaan alligator"
+  },
+  {
+    "type": "MT5_ALLIGATOR",
+    "raw": {
+      "lipsShift": -1.5,
+      "method": "SMA"
+    },
+    "expected": {
+      "jawPeriod": 13,
+      "jawShift": 8,
+      "teethPeriod": 8,
+      "teethShift": 5,
+      "lipsPeriod": 5,
+      "lipsShift": -1,
+      "method": "SMA",
+      "price": "MEDIAN"
+    },
+    "note": "-1.5 -> -1"
+  },
+  {
+    "type": "MT5_RSI",
+    "raw": {
+      "period": "x",
+      "price": "WEIGHTED"
+    },
+    "expected": {
+      "period": 14,
+      "price": "WEIGHTED"
+    },
+    "note": "campuran rusak"
+  },
+  {
+    "type": "MT5_MACD",
+    "raw": {},
+    "expected": {
+      "fast": 12,
+      "slow": 26,
+      "signal": 9,
+      "price": "CLOSE"
+    },
+    "note": "bawaan macd"
+  },
+  {
+    "type": "MT5_ATR",
+    "raw": {
+      "period": {
+        "$num": "Infinity"
+      }
+    },
+    "expected": {
+      "period": 14
+    },
+    "note": "atr inf"
+  }
+]
