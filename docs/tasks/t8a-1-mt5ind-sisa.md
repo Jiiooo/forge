@@ -1,6 +1,6 @@
 # Tugas: T8A-1: `mt5ind` Python, 29 indikator sisa + Gator + paritas modul lama
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -49,7 +49,7 @@ Acuan:
 - Satu `compute` pada 2000 bar > 200 ms [measured]
 
 ## Laporan (diisi pelaksana)
-Status: SELESAI (menunggu review).
+Status: SELESAI.
 
 **Hasil:** 29 indikator sisa diport baris per baris dari TS ke `mt5ind` (`_oscillator.py`, `_volume.py`, `_billwilliams.py`, `_trend.py`; `_IMPL` kini 38). Semua lulus CSV emas 7 file **sejak percobaan pertama** (tanpa perbaikan rumus).
 
@@ -61,3 +61,10 @@ Status: SELESAI (menunggu review).
 - File terlarang tidak disentuh. Satu commit untuk semua kelompok (bukan per kelompok) karena semuanya lulus sekaligus.
 
 ## Review (diisi perancang)
+2026-10-29, Opus: **diterima. Gerbang G1 (paritas Python) lulus; gelombang 8A selesai.**
+- Dicek ulang: 115 tes `mt5ind` lulus; `SKIPPED == set()` di-assert; diff 35d5b1d..845045e hanya `backend/tradedesk/mt5ind/`, tes, dan file tugas (file terlarang, TS, `shared/`, dan emas tidak berubah); ter-push.
+- Pengecualian toleransi identik dengan TS dan tidak ada yang baru. `div()` ala JS dan klem overflow FrAMA diterima karena meniru perilaku TS, bukan mengubah rumus.
+- Paritas `indicators.py` lama sama dalam 1e-9 pada data emas. Kasus tepi gain = loss = 0 (lama 50, MT5 100) hanya mungkin pada harga datar; alert lama tetap memakai perilaku lama (R7).
+- Satu commit, bukan per kelompok: diterima karena semua lulus sekaligus.
+- Waktu terburuk Ichimoku 22,7 ms dan FrAMA 16,6 ms per 2000 bar [measured]. G2 diukur di T8B-0.
+
