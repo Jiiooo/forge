@@ -22,6 +22,9 @@ Catatan pemilihan: pengguna tidak memilih isi Tahap 8 (pertanyaan 2026-10-28, ja
 | **G1: paritas Python** | Port 38 indikator lulus emas (pytest membaca `.csv.gz` dari `frontend/src/indicators/mt5/__golden__/`) | 8B, 8C |
 | **G2: kinerja server** | 50 alert indikator aktif + 5 bot di 2 akun × 3 TF dihitung saat bar tutup dalam ≤ 200 ms total di PC [estimated], tanpa mengganggu loop event (dijalankan di thread pool) | 8B selesai |
 
+### Hasil G2 (T8B-0, 2026-10-30)
+Median 132–139 ms per gelombang bar tutup (50 alert MT5 + 5 bot, 2 akun × 3 TF, data sintetis), lag loop maks ±16 ms [measured]; maks sesekali 208/230 ms. **Diterima pengguna** dengan kriteria median ≤ 200 ms + lag loop ≤ 50 ms. Lihat docs/tasks/t8b-0-alert-mt5-server.md.
+
 ## Desain
 
 ### 8A: Indikator di server
