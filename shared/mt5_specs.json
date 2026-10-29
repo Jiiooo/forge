@@ -1,0 +1,2187 @@
+[
+  {
+    "type": "MT5_MA",
+    "label": "Moving Average",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "int",
+        "default": 0,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "method",
+        "label": "Metode MA",
+        "type": "enum",
+        "default": "SMA",
+        "options": [
+          {
+            "value": "SMA",
+            "label": "Simple"
+          },
+          {
+            "value": "EMA",
+            "label": "Exponential"
+          },
+          {
+            "value": "SMMA",
+            "label": "Smoothed"
+          },
+          {
+            "value": "LWMA",
+            "label": "Linear Weighted"
+          }
+        ]
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "MA",
+        "label": "MA",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:shift"
+  },
+  {
+    "type": "MT5_BANDS",
+    "label": "Bollinger Bands",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 20,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "int",
+        "default": 0,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "deviation",
+        "label": "Deviasi",
+        "type": "float",
+        "default": 2,
+        "min": 0.001,
+        "max": 100
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "BASE",
+        "label": "Base",
+        "style": "line"
+      },
+      {
+        "key": "UPPER",
+        "label": "Upper",
+        "style": "line"
+      },
+      {
+        "key": "LOWER",
+        "label": "Lower",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:shift"
+  },
+  {
+    "type": "MT5_ICHIMOKU",
+    "label": "Ichimoku Kinko Hyo",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "tenkan",
+        "label": "Tenkan-sen",
+        "type": "int",
+        "default": 9,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "kijun",
+        "label": "Kijun-sen",
+        "type": "int",
+        "default": 26,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "senkouB",
+        "label": "Senkou Span B",
+        "type": "int",
+        "default": 52,
+        "min": 1,
+        "max": 5000
+      }
+    ],
+    "buffers": [
+      {
+        "key": "TENKAN",
+        "label": "Tenkan-sen",
+        "style": "line"
+      },
+      {
+        "key": "KIJUN",
+        "label": "Kijun-sen",
+        "style": "line"
+      },
+      {
+        "key": "SENKOUA",
+        "label": "Senkou Span A",
+        "style": "line"
+      },
+      {
+        "key": "SENKOUB",
+        "label": "Senkou Span B",
+        "style": "line"
+      },
+      {
+        "key": "CHIKOU",
+        "label": "Chikou Span",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:kijun"
+  },
+  {
+    "type": "MT5_AMA",
+    "label": "Adaptive Moving Average",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode AMA",
+        "type": "int",
+        "default": 9,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "fast",
+        "label": "EMA cepat",
+        "type": "int",
+        "default": 2,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "slow",
+        "label": "EMA lambat",
+        "type": "int",
+        "default": 30,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "int",
+        "default": 0,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "AMA",
+        "label": "AMA",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:shift"
+  },
+  {
+    "type": "MT5_ADX",
+    "label": "Average Directional Movement Index",
+    "group": "trend",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      }
+    ],
+    "buffers": [
+      {
+        "key": "MAIN",
+        "label": "ADX",
+        "style": "line"
+      },
+      {
+        "key": "PLUSDI",
+        "label": "+DI",
+        "style": "line"
+      },
+      {
+        "key": "MINUSDI",
+        "label": "-DI",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_ADXW",
+    "label": "ADX by Welles Wilder",
+    "group": "trend",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      }
+    ],
+    "buffers": [
+      {
+        "key": "MAIN",
+        "label": "ADX",
+        "style": "line"
+      },
+      {
+        "key": "PLUSDI",
+        "label": "+DI",
+        "style": "line"
+      },
+      {
+        "key": "MINUSDI",
+        "label": "-DI",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_DEMA",
+    "label": "Double Exponential Moving Average",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "int",
+        "default": 0,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "DEMA",
+        "label": "DEMA",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:shift"
+  },
+  {
+    "type": "MT5_ENVELOPES",
+    "label": "Envelopes",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "int",
+        "default": 0,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "method",
+        "label": "Metode MA",
+        "type": "enum",
+        "default": "SMA",
+        "options": [
+          {
+            "value": "SMA",
+            "label": "Simple"
+          },
+          {
+            "value": "EMA",
+            "label": "Exponential"
+          },
+          {
+            "value": "SMMA",
+            "label": "Smoothed"
+          },
+          {
+            "value": "LWMA",
+            "label": "Linear Weighted"
+          }
+        ]
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      },
+      {
+        "key": "deviation",
+        "label": "Deviasi %",
+        "type": "float",
+        "default": 0.1,
+        "min": 0.001,
+        "max": 100
+      }
+    ],
+    "buffers": [
+      {
+        "key": "UPPER",
+        "label": "Upper",
+        "style": "line"
+      },
+      {
+        "key": "LOWER",
+        "label": "Lower",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:shift"
+  },
+  {
+    "type": "MT5_FRAMA",
+    "label": "Fractal Adaptive Moving Average",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "int",
+        "default": 0,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "FRAMA",
+        "label": "FrAMA",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:shift"
+  },
+  {
+    "type": "MT5_SAR",
+    "label": "Parabolic SAR",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "step",
+        "label": "Step",
+        "type": "float",
+        "default": 0.02,
+        "min": 0.0001,
+        "max": 1
+      },
+      {
+        "key": "maximum",
+        "label": "Maksimum",
+        "type": "float",
+        "default": 0.2,
+        "min": 0.0001,
+        "max": 5
+      }
+    ],
+    "buffers": [
+      {
+        "key": "SAR",
+        "label": "SAR",
+        "style": "dots"
+      }
+    ]
+  },
+  {
+    "type": "MT5_STDDEV",
+    "label": "Standard Deviation",
+    "group": "trend",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 20,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "int",
+        "default": 0,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "method",
+        "label": "Metode MA",
+        "type": "enum",
+        "default": "SMA",
+        "options": [
+          {
+            "value": "SMA",
+            "label": "Simple"
+          },
+          {
+            "value": "EMA",
+            "label": "Exponential"
+          },
+          {
+            "value": "SMMA",
+            "label": "Smoothed"
+          },
+          {
+            "value": "LWMA",
+            "label": "Linear Weighted"
+          }
+        ]
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "STDDEV",
+        "label": "StdDev",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:shift"
+  },
+  {
+    "type": "MT5_TEMA",
+    "label": "Triple Exponential Moving Average",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "int",
+        "default": 0,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "TEMA",
+        "label": "TEMA",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:shift"
+  },
+  {
+    "type": "MT5_VIDYA",
+    "label": "Variable Index Dynamic Average",
+    "group": "trend",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "cmo",
+        "label": "Periode CMO",
+        "type": "int",
+        "default": 9,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "ema",
+        "label": "Periode EMA",
+        "type": "int",
+        "default": 12,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "shift",
+        "label": "Shift",
+        "type": "int",
+        "default": 0,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "VIDYA",
+        "label": "VIDYA",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "input:shift"
+  },
+  {
+    "type": "MT5_RSI",
+    "label": "Relative Strength Index",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "RSI",
+        "label": "RSI",
+        "style": "line"
+      }
+    ],
+    "levels": [
+      30,
+      70
+    ]
+  },
+  {
+    "type": "MT5_MACD",
+    "label": "MACD",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "fast",
+        "label": "EMA cepat",
+        "type": "int",
+        "default": 12,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "slow",
+        "label": "EMA lambat",
+        "type": "int",
+        "default": 26,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "signal",
+        "label": "SMA sinyal",
+        "type": "int",
+        "default": 9,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "MAIN",
+        "label": "MACD",
+        "style": "histogram"
+      },
+      {
+        "key": "SIGNAL",
+        "label": "Signal",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_STOCH",
+    "label": "Stochastic Oscillator",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "k",
+        "label": "%K",
+        "type": "int",
+        "default": 5,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "d",
+        "label": "%D",
+        "type": "int",
+        "default": 3,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "slowing",
+        "label": "Slowing",
+        "type": "int",
+        "default": 3,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "method",
+        "label": "Metode MA (%D)",
+        "type": "enum",
+        "default": "SMA",
+        "options": [
+          {
+            "value": "SMA",
+            "label": "Simple"
+          },
+          {
+            "value": "EMA",
+            "label": "Exponential"
+          },
+          {
+            "value": "SMMA",
+            "label": "Smoothed"
+          },
+          {
+            "value": "LWMA",
+            "label": "Linear Weighted"
+          }
+        ]
+      },
+      {
+        "key": "field",
+        "label": "Harga",
+        "type": "enum",
+        "default": "LOWHIGH",
+        "options": [
+          {
+            "value": "LOWHIGH",
+            "label": "Low/High"
+          },
+          {
+            "value": "CLOSECLOSE",
+            "label": "Close/Close"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "MAIN",
+        "label": "%K",
+        "style": "line"
+      },
+      {
+        "key": "SIGNAL",
+        "label": "%D",
+        "style": "line"
+      }
+    ],
+    "levels": [
+      20,
+      80
+    ]
+  },
+  {
+    "type": "MT5_ATR",
+    "label": "Average True Range",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      }
+    ],
+    "buffers": [
+      {
+        "key": "ATR",
+        "label": "ATR",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_BEARS",
+    "label": "Bears Power",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 13,
+        "min": 1,
+        "max": 5000
+      }
+    ],
+    "buffers": [
+      {
+        "key": "BEARS",
+        "label": "Bears",
+        "style": "histogram"
+      }
+    ]
+  },
+  {
+    "type": "MT5_BULLS",
+    "label": "Bulls Power",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 13,
+        "min": 1,
+        "max": 5000
+      }
+    ],
+    "buffers": [
+      {
+        "key": "BULLS",
+        "label": "Bulls",
+        "style": "histogram"
+      }
+    ]
+  },
+  {
+    "type": "MT5_CHAIKIN",
+    "label": "Chaikin Oscillator",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "fast",
+        "label": "MA cepat",
+        "type": "int",
+        "default": 3,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "slow",
+        "label": "MA lambat",
+        "type": "int",
+        "default": 10,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "method",
+        "label": "Metode MA",
+        "type": "enum",
+        "default": "EMA",
+        "options": [
+          {
+            "value": "SMA",
+            "label": "Simple"
+          },
+          {
+            "value": "EMA",
+            "label": "Exponential"
+          },
+          {
+            "value": "SMMA",
+            "label": "Smoothed"
+          },
+          {
+            "value": "LWMA",
+            "label": "Linear Weighted"
+          }
+        ]
+      },
+      {
+        "key": "volume",
+        "label": "Volume",
+        "type": "enum",
+        "default": "TICK",
+        "options": [
+          {
+            "value": "TICK",
+            "label": "Tick"
+          },
+          {
+            "value": "REAL",
+            "label": "Real",
+            "hidden": true
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "CHAIKIN",
+        "label": "Chaikin",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_CCI",
+    "label": "Commodity Channel Index",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "TYPICAL",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "CCI",
+        "label": "CCI",
+        "style": "line"
+      }
+    ],
+    "levels": [
+      -100,
+      100
+    ]
+  },
+  {
+    "type": "MT5_DEMARKER",
+    "label": "DeMarker",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      }
+    ],
+    "buffers": [
+      {
+        "key": "DEMARKER",
+        "label": "DeMarker",
+        "style": "line"
+      }
+    ],
+    "levels": [
+      0.3,
+      0.7
+    ]
+  },
+  {
+    "type": "MT5_FORCE",
+    "label": "Force Index",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 13,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "method",
+        "label": "Metode MA",
+        "type": "enum",
+        "default": "SMA",
+        "options": [
+          {
+            "value": "SMA",
+            "label": "Simple"
+          },
+          {
+            "value": "EMA",
+            "label": "Exponential"
+          },
+          {
+            "value": "SMMA",
+            "label": "Smoothed"
+          },
+          {
+            "value": "LWMA",
+            "label": "Linear Weighted"
+          }
+        ]
+      },
+      {
+        "key": "volume",
+        "label": "Volume",
+        "type": "enum",
+        "default": "TICK",
+        "options": [
+          {
+            "value": "TICK",
+            "label": "Tick"
+          },
+          {
+            "value": "REAL",
+            "label": "Real",
+            "hidden": true
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "FORCE",
+        "label": "Force",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_MOMENTUM",
+    "label": "Momentum",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "MOMENTUM",
+        "label": "Momentum",
+        "style": "line"
+      }
+    ],
+    "levels": [
+      100
+    ]
+  },
+  {
+    "type": "MT5_OSMA",
+    "label": "OsMA (Moving Average of Oscillator)",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "fast",
+        "label": "EMA cepat",
+        "type": "int",
+        "default": 12,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "slow",
+        "label": "EMA lambat",
+        "type": "int",
+        "default": 26,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "signal",
+        "label": "SMA sinyal",
+        "type": "int",
+        "default": 9,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "OSMA",
+        "label": "OsMA",
+        "style": "histogram"
+      }
+    ]
+  },
+  {
+    "type": "MT5_RVI",
+    "label": "Relative Vigor Index",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 10,
+        "min": 1,
+        "max": 5000
+      }
+    ],
+    "buffers": [
+      {
+        "key": "MAIN",
+        "label": "RVI",
+        "style": "line"
+      },
+      {
+        "key": "SIGNAL",
+        "label": "Signal",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_TRIX",
+    "label": "Triple Exponential Average",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "CLOSE",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "TRIX",
+        "label": "TRIX",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_WPR",
+    "label": "Williams' Percent Range",
+    "group": "oscillator",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      }
+    ],
+    "buffers": [
+      {
+        "key": "WPR",
+        "label": "%R",
+        "style": "line"
+      }
+    ],
+    "levels": [
+      -20,
+      -80
+    ]
+  },
+  {
+    "type": "MT5_VOLUMES",
+    "label": "Volumes",
+    "group": "volume",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "volume",
+        "label": "Volume",
+        "type": "enum",
+        "default": "TICK",
+        "options": [
+          {
+            "value": "TICK",
+            "label": "Tick"
+          },
+          {
+            "value": "REAL",
+            "label": "Real",
+            "hidden": true
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "VOLUMES",
+        "label": "Volume",
+        "style": "histogram"
+      },
+      {
+        "key": "COLOR",
+        "label": "Warna",
+        "style": "none"
+      }
+    ]
+  },
+  {
+    "type": "MT5_AD",
+    "label": "Accumulation/Distribution",
+    "group": "volume",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "volume",
+        "label": "Volume",
+        "type": "enum",
+        "default": "TICK",
+        "options": [
+          {
+            "value": "TICK",
+            "label": "Tick"
+          },
+          {
+            "value": "REAL",
+            "label": "Real",
+            "hidden": true
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "AD",
+        "label": "A/D",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_MFI",
+    "label": "Money Flow Index",
+    "group": "volume",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "period",
+        "label": "Periode",
+        "type": "int",
+        "default": 14,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "volume",
+        "label": "Volume",
+        "type": "enum",
+        "default": "TICK",
+        "options": [
+          {
+            "value": "TICK",
+            "label": "Tick"
+          },
+          {
+            "value": "REAL",
+            "label": "Real",
+            "hidden": true
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "MFI",
+        "label": "MFI",
+        "style": "line"
+      }
+    ],
+    "levels": [
+      20,
+      80
+    ]
+  },
+  {
+    "type": "MT5_OBV",
+    "label": "On Balance Volume",
+    "group": "volume",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "volume",
+        "label": "Volume",
+        "type": "enum",
+        "default": "TICK",
+        "options": [
+          {
+            "value": "TICK",
+            "label": "Tick"
+          },
+          {
+            "value": "REAL",
+            "label": "Real",
+            "hidden": true
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "OBV",
+        "label": "OBV",
+        "style": "line"
+      }
+    ]
+  },
+  {
+    "type": "MT5_ALLIGATOR",
+    "label": "Alligator",
+    "group": "billwilliams",
+    "pane": "main",
+    "inputs": [
+      {
+        "key": "jawPeriod",
+        "label": "Jaw periode",
+        "type": "int",
+        "default": 13,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "jawShift",
+        "label": "Jaw shift",
+        "type": "int",
+        "default": 8,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "teethPeriod",
+        "label": "Teeth periode",
+        "type": "int",
+        "default": 8,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "teethShift",
+        "label": "Teeth shift",
+        "type": "int",
+        "default": 5,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "lipsPeriod",
+        "label": "Lips periode",
+        "type": "int",
+        "default": 5,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "lipsShift",
+        "label": "Lips shift",
+        "type": "int",
+        "default": 3,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "method",
+        "label": "Metode MA",
+        "type": "enum",
+        "default": "SMMA",
+        "options": [
+          {
+            "value": "SMA",
+            "label": "Simple"
+          },
+          {
+            "value": "EMA",
+            "label": "Exponential"
+          },
+          {
+            "value": "SMMA",
+            "label": "Smoothed"
+          },
+          {
+            "value": "LWMA",
+            "label": "Linear Weighted"
+          }
+        ]
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "MEDIAN",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "JAW",
+        "label": "Jaw",
+        "style": "line"
+      },
+      {
+        "key": "TEETH",
+        "label": "Teeth",
+        "style": "line"
+      },
+      {
+        "key": "LIPS",
+        "label": "Lips",
+        "style": "line"
+      }
+    ],
+    "horizon_kind": "custom"
+  },
+  {
+    "type": "MT5_AO",
+    "label": "Awesome Oscillator",
+    "group": "billwilliams",
+    "pane": "sub",
+    "inputs": [],
+    "buffers": [
+      {
+        "key": "AO",
+        "label": "AO",
+        "style": "histogram"
+      },
+      {
+        "key": "COLOR",
+        "label": "Warna",
+        "style": "none"
+      }
+    ]
+  },
+  {
+    "type": "MT5_AC",
+    "label": "Accelerator Oscillator",
+    "group": "billwilliams",
+    "pane": "sub",
+    "inputs": [],
+    "buffers": [
+      {
+        "key": "AC",
+        "label": "AC",
+        "style": "histogram"
+      },
+      {
+        "key": "COLOR",
+        "label": "Warna",
+        "style": "none"
+      }
+    ]
+  },
+  {
+    "type": "MT5_FRACTALS",
+    "label": "Fractals",
+    "group": "billwilliams",
+    "pane": "main",
+    "inputs": [],
+    "buffers": [
+      {
+        "key": "UPPER",
+        "label": "Upper",
+        "style": "arrow"
+      },
+      {
+        "key": "LOWER",
+        "label": "Lower",
+        "style": "arrow"
+      }
+    ]
+  },
+  {
+    "type": "MT5_GATOR",
+    "label": "Gator Oscillator",
+    "group": "billwilliams",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "jawPeriod",
+        "label": "Jaw periode",
+        "type": "int",
+        "default": 13,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "jawShift",
+        "label": "Jaw shift",
+        "type": "int",
+        "default": 8,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "teethPeriod",
+        "label": "Teeth periode",
+        "type": "int",
+        "default": 8,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "teethShift",
+        "label": "Teeth shift",
+        "type": "int",
+        "default": 5,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "lipsPeriod",
+        "label": "Lips periode",
+        "type": "int",
+        "default": 5,
+        "min": 1,
+        "max": 5000
+      },
+      {
+        "key": "lipsShift",
+        "label": "Lips shift",
+        "type": "int",
+        "default": 3,
+        "min": -500,
+        "max": 500
+      },
+      {
+        "key": "method",
+        "label": "Metode MA",
+        "type": "enum",
+        "default": "SMMA",
+        "options": [
+          {
+            "value": "SMA",
+            "label": "Simple"
+          },
+          {
+            "value": "EMA",
+            "label": "Exponential"
+          },
+          {
+            "value": "SMMA",
+            "label": "Smoothed"
+          },
+          {
+            "value": "LWMA",
+            "label": "Linear Weighted"
+          }
+        ]
+      },
+      {
+        "key": "price",
+        "label": "Applied price",
+        "type": "enum",
+        "default": "MEDIAN",
+        "options": [
+          {
+            "value": "CLOSE",
+            "label": "Close"
+          },
+          {
+            "value": "OPEN",
+            "label": "Open"
+          },
+          {
+            "value": "HIGH",
+            "label": "High"
+          },
+          {
+            "value": "LOW",
+            "label": "Low"
+          },
+          {
+            "value": "MEDIAN",
+            "label": "Median Price (HL/2)"
+          },
+          {
+            "value": "TYPICAL",
+            "label": "Typical Price (HLC/3)"
+          },
+          {
+            "value": "WEIGHTED",
+            "label": "Weighted Close (HLCC/4)"
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "UPPER",
+        "label": "Upper",
+        "style": "histogram"
+      },
+      {
+        "key": "UPPER_COLOR",
+        "label": "Warna atas",
+        "style": "none"
+      },
+      {
+        "key": "LOWER",
+        "label": "Lower",
+        "style": "histogram"
+      },
+      {
+        "key": "LOWER_COLOR",
+        "label": "Warna bawah",
+        "style": "none"
+      }
+    ],
+    "horizon_kind": "custom"
+  },
+  {
+    "type": "MT5_BWMFI",
+    "label": "Market Facilitation Index",
+    "group": "billwilliams",
+    "pane": "sub",
+    "inputs": [
+      {
+        "key": "volume",
+        "label": "Volume",
+        "type": "enum",
+        "default": "TICK",
+        "options": [
+          {
+            "value": "TICK",
+            "label": "Tick"
+          },
+          {
+            "value": "REAL",
+            "label": "Real",
+            "hidden": true
+          }
+        ]
+      }
+    ],
+    "buffers": [
+      {
+        "key": "BWMFI",
+        "label": "BW MFI",
+        "style": "histogram"
+      },
+      {
+        "key": "COLOR",
+        "label": "Warna",
+        "style": "none"
+      }
+    ]
+  }
+]
