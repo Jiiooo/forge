@@ -34,6 +34,7 @@ DRAWING_LINES = ("main", "upper", "lower")
 MIN_N, MAX_N = 2, 500
 HIST_LIMIT = HIST_BARS                 # bar tutup per (akun, simbol, tf), dipegang bar_history (R5: 2000)
 MAX_MT5_PER_ACCOUNT = 100              # T8B-0: alert indikator MT5 aktif per akun
+GIL_SWITCH_S = 0.0005                  # G2: hitung indikator Python di thread; interval ganti GIL kecil menjaga lag loop event (<50 ms)
 MT5_TIMEOUT_S = 5.0                    # R4: batas hitung indikator per kunci bar
 MT5_OPS = ("cross_value", "cross_buffer", "color_change", "direction_change")
 ABSOLUTE_LEVEL_TYPES = ("MT5_AD", "MT5_OBV")      # R6: level bergantung bar pertama

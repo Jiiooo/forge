@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import sys
 import json
 import logging
 import re
@@ -21,7 +22,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, ID_RE as ALERT_ID_RE,
+from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, GIL_SWITCH_S, ID_RE as ALERT_ID_RE,
                      KINDS as ALERT_KINDS, drawing_ref, is_mt5_ref, ref_side_for, validate_cond, validate_message,
                      validate_price, validate_ref_indicator, validate_ref_mt5)
 from .bar_history import BarHistory, HistoryError
@@ -216,6 +217,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                          real_allowed=real_allowed)
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
                   store=store, backup=BackupState(), drawings=drawings, templates=templates, custom_indicators=custom_indicators, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
+        sys.setswitchinterval(GIL_SWITCH_S)     # T8B-0/G2: loop event tetap lincah saat indikator dihitung di thread
         history = BarHistory(subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, fetch=sup.candles)
         st["history"] = history
         alerts = AlertChecker(alert_store, subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, emit=on_sup_event,
