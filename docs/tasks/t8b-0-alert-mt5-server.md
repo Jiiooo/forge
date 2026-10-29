@@ -127,3 +127,10 @@ Tidak ada. `test_alerts.py`, `test_alerts_t56.py`, `test_bots.py`, `test_bot_lim
 - G2 diulang dengan simpanan 5000 [measured]: jalan 30 gelombang pertama median 133 ms, maks 140 ms, lag 15.9 ms (LULUS); jalan kedua median 136 ms, maks 230 ms (satu pencilan di atas 200), lag 15.6 ms. Median dan lag stabil; pencilan maks terjadi sesekali (sebelumnya 208 ms), kemungkinan beban lain di PC, belum diselidiki.
 
 ## Review (diisi perancang)
+2026-10-30, Opus: **diterima, kecuali tafsir gerbang G2 yang menunggu keputusan pengguna.**
+- Kode dibaca: `bots.py` hanya mengevaluasi pada reason `"bar"` (muat ulang tidak memicu, sama seperti sebelumnya); celah tetap tanpa evaluasi; rem, `handle_intent`, dan kunci real tidak tersentuh (diff eb86522..26a0e4a). Tes lama `test_alerts*`, `test_bots`, dan `test_bot_limits` lulus tanpa diubah.
+- Temuan review → T8B-0a (26a0e4a): simpanan riwayat dipotong ke 2000 melanggar R7 untuk alert gambar dan alert lama. Sudah diperbaiki: `HIST_KEEP = 5000`, slice `MT5_WINDOW = 2000` untuk MT5 dan bot, dengan 5 tes baru (`test_hist_window.py`). `pytest -q` 896 lulus (dijalankan ulang Opus).
+- Keputusan kecil pelaksana diterima: `color_change` boleh merujuk buffer nilai (disimpan sebagai buffer warna), `direction_change` ketat, `ref_side` = 1 untuk dua op itu.
+- Risiko dicatat: `sys.setswitchinterval(0.0005)` berlaku global di proses supervisor (lebih banyak pergantian GIL; menurunkan lag loop 90–121 → ±16 ms). Bila kelak bermasalah, alternatifnya `ProcessPoolExecutor` untuk `mt5ind`.
+- **G2 [measured, data sintetis]:** median 132–139 ms, lag loop maks ±16 ms (lulus, target ≤ 50); maksimum per gelombang sesekali 208/230 ms (target ≤ 200 [estimated]). Menunggu keputusan pengguna: terima G2 dengan kriteria median + lag loop, atau optimasi dulu.
+
