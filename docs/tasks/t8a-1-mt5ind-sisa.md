@@ -49,5 +49,15 @@ Acuan:
 - Satu `compute` pada 2000 bar > 200 ms [measured]
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI (menunggu review).
+
+**Hasil:** 29 indikator sisa diport baris per baris dari TS ke `mt5ind` (`_oscillator.py`, `_volume.py`, `_billwilliams.py`, `_trend.py`; `_IMPL` kini 38). Semua lulus CSV emas 7 file **sejak percobaan pertama** (tanpa perbaikan rumus).
+
+- Tes emas (`test_mt5ind_golden.py`): FAMILY lengkap 38; `TOL_BY` = CCI 1e-8, CHAIKIN 5e-4, STDDEV 2e-8; `OFFSET_INVARIANT` = AD, OBV (bentuk); Chikou satu baris; Gator set E satu baris. Identik dengan `golden.test.ts`, tanpa pengecualian baru. `SKIPPED` kosong (dijaga assert). `test_38_spec_tercakup` memastikan 38 spec tersentuh. Gator dites per set (A-G).
+- Satu tambahan kecil di `_common.py`: `div()` (pembagian ala JS: bagi nol = inf/nan, bukan exception) dipakai di Momentum dan TRIX yang di TS tidak dijaga. Tambahan lain: `try/except OverflowError` pada `exp` FrAMA (JS memberi Infinity lalu di-klem ke 1).
+- `point_of` (BW MFI) memakai `floor(x+0.5)` sebagai `Math.round`.
+- **Paritas modul lama** (`test_mt5ind_legacy.py`): `indicators.rsi/sma/ema` vs `MT5_RSI` / `MT5_MA` SMA / EMA Close di bar tutup terakhir, n = 9, 14, 50, 6 file: **sama dalam 1e-9** (tes paritas, bukan tes selisih). Bibit EMA sama (SMA n bar pertama), jadi tidak ada selisih terdokumentasi. Catatan kasus tepi (tidak dites pada data emas): `indicators.rsi` mengembalikan 50 bila gain=loss=0, sedangkan `MT5_RSI` mengembalikan 100 bila loss=0 (sama dengan TS/MT5). `indicators.py` tidak diubah.
+- **Waktu `compute` 2000 bar, input default, median 5 kali [measured, Python 3.14, PC pengguna]:** ICHIMOKU 22.7 ms, FRAMA 16.6, MFI 4.6, BANDS 4.3, CCI 4.0, STDDEV 3.9, WPR 3.8, STOCH 3.1, VIDYA 2.9, AMA 2.9, RVI 2.8, ADX 2.4, ADXW 2.3, GATOR 2.1, AC 1.6, DEMARKER 1.6, ALLIGATOR 1.3, AO 1.2, BWMFI 1.1, TEMA 1.0, OSMA 1.0, CHAIKIN 1.0, TRIX 1.0, ENVELOPES 0.9, MACD 0.9, RSI 0.8, ATR 0.8, DEMA 0.8, FORCE 0.7, SAR 0.7, FRACTALS 0.6, MA 0.6, AD 0.5, BEARS 0.4, BULLS 0.4, OBV 0.4, VOLUMES 0.35, MOMENTUM 0.3. **Tidak ada yang > 50 ms**; maksimum 22.7 ms (jauh di bawah ambang 200 ms).
+- File terlarang tidak disentuh. Satu commit untuk semua kelompok (bukan per kelompok) karena semuanya lulus sekaligus.
 
 ## Review (diisi perancang)

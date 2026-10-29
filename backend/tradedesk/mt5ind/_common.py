@@ -1,6 +1,8 @@
 """Pembantu bersama: applied price, SMA/EMA/SMMA/LWMA, shift. Port baris per baris dari frontend/src/indicators/mt5/common.ts."""
 from __future__ import annotations
 
+import math
+
 Series = list  # list[float | None]
 
 
@@ -110,3 +112,13 @@ def shift_series(x: Series, k: int, horizon: int) -> Series:
 
 def horizon_of(*shifts: int) -> int:
     return max(0, *shifts)
+
+
+def div(a: float, b: float) -> float:
+    """Pembagian float ala JS: bagi nol memberi inf/nan, bukan ZeroDivisionError."""
+    try:
+        return a / b
+    except ZeroDivisionError:
+        if a == 0 or a != a:
+            return math.nan
+        return math.inf if (a > 0) == (math.copysign(1.0, b) > 0) else -math.inf
