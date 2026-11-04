@@ -109,3 +109,10 @@ Status: SELESAI. Commit: ada7ff9..(lihat `git log`): tipe + `describeAlert`, `Mt
 - `npm run build` penuh (`tsc -b && vite build`) lulus; `npm test` 545 lulus; `pytest -q` 896 lulus.
 
 ## Review (diisi perancang)
+2026-11-04, Opus: **diterima.**
+- Dicek ulang: `npm run build` penuh lulus setelah T8B-1a (325b31a); `npx vitest run` 545/545; `npm run export-specs` tidak mengubah `shared/`; `tsconfig.app.json` dan `shared/` tidak diubah; backend tidak berubah (diff ada7ff9..325b31a).
+- Temuan review → T8B-1a: `tsc -b` rusak sejak T8A-0 (67dd401) karena tipe `SpecLike.horizon`. Itu kelalaian review T8A-0, yang tidak menjalankan build penuh. **Aturan review mulai sekarang:** setiap tugas yang menyentuh frontend direview dengan `npm run build` penuh, bukan hanya Vitest.
+- Tampilan dicek dari tangkapan layar `t8b-1-bukti/pc-1-macd-dari-chart.jpg`: instance terkunci, buffer + garis pembanding, arah, dan catatan jendela 2000 bar.
+- Catatan pelaksana diterima: label buffer memakai label skema ("MACD" bukan "Main"), nomor warna = indeks palette, dan bawaan `cross_value` kosong bila spec tanpa level.
+- Belum diuji nyata: alert benar-benar berbunyi dan `eval_error` di browser. Keduanya masuk T8B-2.
+
