@@ -523,6 +523,10 @@ class BotRunner:
             bot = self.store.get(bot_id)
             if bot is None:
                 return
+            if intent.action == "close":            # T8C-0: niat tutup (sinyal berlawanan); jalur sama dengan close_positions
+                out = await self._close_owned(bot, intent.side)
+                self.event(bot_id, "close_intent", {"side": intent.side, "sent": len(out["sent"]), "failed": out["failed"]})
+                return
             idetail = {"side": intent.side, "sl": intent.sl, "tp": intent.tp, "risk_pct": intent.risk_pct, "lot": intent.lot}
             try:
                 plan = await self._brake(bot, intent)
@@ -594,6 +598,8 @@ class BotRunner:
                 self._strategy_failed(bot, f"{type(e).__name__}: {e}")
                 continue
             self.fails[bot["id"]] = 0
+            if getattr(strat, "last_conflict", False):
+                self.event(bot["id"], "signal_conflict", {"text": "Sinyal beli dan jual bertentangan; tidak ada order"})
             for intent in intents:
                 await self.handle_intent(bot["id"], intent)
 
@@ -900,21 +906,29 @@ class BotRunner:
         self.sync_subscriptions()
         return self.view(self._get(bot_id))
 
-    async def close_positions(self, bot_id: str) -> dict:
-        """Tutup semua posisi milik bot lewat submit_command (kind close). Tidak terpengaruh saklar mati."""
-        bot = self._get(bot_id)
+    async def _close_owned(self, bot: dict, side: str | None = None) -> dict:
+        """Satu-satunya jalur penutupan posisi bot: submit kind close per posisi milik bot (opsional hanya sisi `side`).
+        Tidak memeriksa rem buka maupun saklar mati (menutup mengurangi risiko); kunci real berlaku di `submit` bersama."""
         sent, failed = [], []
         for p in self.owned_positions(bot):
+            if side is not None and p["side"] != side:
+                continue
             cid = new_client_id()
-            self.store.add_command(cid, bot_id)
+            self.store.add_command(cid, bot["id"])
             req = {"symbol": p["symbol"], "side": p["side"], "ticket": int(p["ticket"]), "volume": float(p["volume"])}
             try:
                 await self.submit(bot["account_id"], cid, "close", req)
                 sent.append({"client_id": cid, "ticket": p["ticket"]})
             except Exception as e:
                 failed.append({"ticket": p["ticket"], "error": getattr(e, "message", str(e))})
-        self.event(bot_id, "close_positions", {"sent": len(sent), "failed": failed})
         return {"sent": sent, "failed": failed}
+
+    async def close_positions(self, bot_id: str) -> dict:
+        """Tutup semua posisi milik bot lewat submit_command (kind close). Tidak terpengaruh saklar mati."""
+        bot = self._get(bot_id)
+        out = await self._close_owned(bot)
+        self.event(bot_id, "close_positions", {"sent": len(out["sent"]), "failed": out["failed"]})
+        return out
 
     def close(self) -> None:
         self.pool.shutdown(wait=False, cancel_futures=True)
