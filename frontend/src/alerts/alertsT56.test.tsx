@@ -64,25 +64,20 @@ describe('alertLines T5-6 (murni)', () => {
 })
 
 describe('AlertDialog: pilihan jenis', () => {
-  it('jenis Indikator → POST kind indicator dengan ref', async () => {
+  it('jenis Indikator memakai form MT5 (RSI/SMA/EMA lama tidak dibuat dari UI, R7)', async () => {
     const onCreated = vi.fn()
     render(<AlertDialog accountId="ex1" symbol="BTCUSD" label="BTCUSD" digits={2} onClose={vi.fn()} onCreated={onCreated} />)
     fireEvent.change(screen.getByLabelText('Jenis alert'), { target: { value: 'indicator' } })
     expect(screen.queryByLabelText('Harga alert')).toBeNull()
-    fireEvent.change(screen.getByLabelText('Kondisi alert'), { target: { value: 'down' } })
-    fireEvent.change(screen.getByLabelText('Nilai RSI'), { target: { value: '30' } })
+    expect(screen.queryByLabelText('Nilai RSI')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Nilai alert'), { target: { value: '30' } })
+    fireEvent.change(screen.getByLabelText('Arah'), { target: { value: 'down' } })
     fireEvent.click(screen.getByText('Buat alert'))
     await waitFor(() => expect(h.api.alerts.create).toHaveBeenCalledTimes(1))
     expect(h.api.alerts.create.mock.calls[0][0]).toMatchObject({
-      account_id: 'ex1', symbol: 'BTCUSD', cond: 'down', kind: 'indicator', ref: { ind: 'rsi', n: 14, tf: 'H1', value: 30 } })
+      account_id: 'ex1', symbol: 'BTCUSD', cond: 'down', kind: 'indicator',
+      ref: { type: 'MT5_RSI', inputs: { period: 14, price: 'CLOSE' }, tf: 'H1', buffer: 'RSI', op: 'cross_value', value: 30 } })
     await waitFor(() => expect(onCreated).toHaveBeenCalled())
-  })
-
-  it('periode tidak valid menonaktifkan tombol', () => {
-    render(<AlertDialog accountId="ex1" symbol="BTCUSD" label="BTCUSD" digits={2} onClose={vi.fn()} onCreated={vi.fn()} />)
-    fireEvent.change(screen.getByLabelText('Jenis alert'), { target: { value: 'indicator' } })
-    fireEvent.change(screen.getByLabelText('Periode indikator'), { target: { value: '1' } })
-    expect((screen.getByText('Buat alert') as HTMLButtonElement).disabled).toBe(true)
   })
 })
 
@@ -135,5 +130,30 @@ describe('AlertsTab: jenis + ringkasan', () => {
     expect(screen.getByText('RSI(14) H1 < 30')).toBeTruthy()
     expect(screen.getByText('123.40')).toBeTruthy()
     expect(screen.getByText('Dibatalkan (gambar dihapus)')).toBeTruthy()
+  })
+})
+
+describe('AlertsTab: alert MT5 (T8B-1)', () => {
+  const tabProps = { accountId: 'ex1', display: (s: string) => s, digits: () => 2 }
+  const mt5 = { type: 'MT5_RSI', inputs: { period: 14, price: 'CLOSE' }, tf: 'M15', buffer: 'RSI', op: 'cross_value', value: 70 } as AlertRow['ref']
+
+  it('menampilkan deskripsi, tanpa label lama', () => {
+    const { container } = render(<AlertsTab {...tabProps} monitored reload={vi.fn()} alerts={[row({ kind: 'indicator', cond: 'down', ref: mt5 })]} />)
+    expect(container.querySelector('td.c-price')!.textContent).toBe('RSI(14) melewati 70 ke bawah · M15')
+    expect(container.querySelector('.tag-lama')).toBeNull()
+  })
+
+  it('alert lama diberi label "lama" dan tetap tampil', () => {
+    const { container } = render(<AlertsTab {...tabProps} monitored reload={vi.fn()}
+      alerts={[row({ kind: 'indicator', cond: 'down', ref: { ind: 'rsi', n: 14, tf: 'H1', value: 30 } })]} />)
+    expect(container.querySelector('td.c-price')!.textContent).toContain('RSI(14) H1 < 30')
+    expect(container.querySelector('.tag-lama')!.textContent).toContain('lama')
+  })
+
+  it('eval_error tampil sebagai "Tidak dipantau: pesan" di baris itu', () => {
+    render(<AlertsTab {...tabProps} monitored reload={vi.fn()}
+      alerts={[row({ kind: 'indicator', ref: mt5, eval_error: 'batas waktu hitung' }), row({ id: 'b', kind: 'indicator', ref: mt5 })]} />)
+    expect(screen.getByText('Tidak dipantau: batas waktu hitung')).toBeTruthy()
+    expect(screen.getAllByText('Aktif')).toHaveLength(1)
   })
 })

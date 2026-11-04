@@ -35,7 +35,7 @@ function NumberField({ def, value, onCommit }: { def: InputDef; value: number; o
   )
 }
 
-function InputField({ def, value, onChange }: { def: InputDef; value: InputValue; onChange: (v: InputValue) => void }) {
+export function InputField({ def, value, onChange }: { def: InputDef; value: InputValue; onChange: (v: InputValue) => void }) {
   const off = def.disabled === true   // input Pine yang tidak terbaca pemindai: tampil dengan nilai bawaan, tidak bisa diubah
   if (def.type === 'bool') {
     return <input type="checkbox" aria-label={def.label} checked={value === true} disabled={off} onChange={(e) => onChange(e.target.checked)} />
@@ -113,7 +113,7 @@ function Editor({ inst, spec, onChange, onBack }: { inst: IndicatorInstance; spe
   )
 }
 
-const summary = (inst: IndicatorInstance, spec: IndicatorSpec): string =>
+export const summary = (inst: IndicatorInstance, spec: IndicatorSpec): string =>
   spec.inputs.map((d) => {
     const v = inst.inputs[d.key]
     return d.type === 'enum' ? (d.options?.find((o) => o.value === v)?.label ?? String(v)).split(' ')[0] : String(v)
@@ -125,9 +125,11 @@ export const formatPineStat = (st: { ms: number; bars: number; mode: keyof typeo
   st ? `dihitung ${Math.round(st.ms)} ms, ${st.bars} bar (${MODE_LABEL[st.mode]})` : ''
 const pineStat = (id: string): string => formatPineStat(pineSnapshot(id)?.stat)
 
-export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: {
+export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen, onCreateAlert }: {
   value: IndicatorInstance[]; onChange: (v: IndicatorInstance[]) => void; onClose: () => void
   note?: 'macd'; onNoteSeen?: () => void
+  /** tombol "Buat alert" per instance MT5 (T8B-1); Pine tidak punya alert (R1) */
+  onCreateAlert?: (inst: IndicatorInstance) => void
 }) {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
@@ -189,6 +191,10 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen }: 
                 </span>
                 <span className="ind-actions">
                   <button onClick={() => patch({ ...inst, visible: !inst.visible })} aria-label={`${inst.visible ? 'Sembunyikan' : 'Tampilkan'} ${name}`}>{inst.visible ? '👁' : '—'}</button>
+                  {onCreateAlert && spec && scriptIdOf(inst.type) === null && (
+                    <button className="ind-alert" onClick={() => onCreateAlert(inst)} aria-label={`Buat alert ${name}`}>⏰ Buat alert</button>
+                  )}
+                  {scriptIdOf(inst.type) !== null && <span className="muted small" title="Alert tidak tersedia untuk Pine">Alert tidak tersedia untuk Pine</span>}
                   {spec && <button onClick={() => setEditing(inst.id)} aria-label={`Ubah ${name}`}>⚙</button>}
                   <button onClick={() => { setMsg(''); onChange(value.filter((v) => v.id !== inst.id)) }} aria-label={`Hapus ${name}`}>✕</button>
                 </span>

@@ -315,6 +315,17 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 .alert-actions button { padding: 8px 14px; border-radius: 4px; }
 .alert-actions .primary { background: var(--accent); color: #fff; }
 .alert-actions .primary:disabled { opacity: .5; }
+.mt5-alert-form { margin-top: 8px; }
+.mt5-alert-form .ind-field { flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; }
+.mt5-alert-form .ind-field > :last-child { max-width: 55%; }
+.mt5-locked { margin: 0; padding: 6px 8px; background: var(--panel2); border-radius: 4px; overflow-wrap: anywhere; }
+.mt5-colors { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 0; padding: 0; margin: 0; }
+.mt5-colors legend { padding: 0 0 4px; font-size: 12px; color: var(--muted); }
+.mt5-colors .mt5-color { flex-direction: row; align-items: center; gap: 6px; }
+.mt5-colors input[type=radio] { height: auto !important; width: auto; }
+.tag-lama { font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; margin-left: 4px; }
+.ind-actions .ind-alert { white-space: nowrap; }
+.alerts-table .c-status { overflow-wrap: anywhere; }
 .notify { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0 8px; }
 .notify button { background: var(--panel2); padding: 5px 10px; border-radius: 4px; }
 .alerts-tab td button { padding: 2px 8px; }

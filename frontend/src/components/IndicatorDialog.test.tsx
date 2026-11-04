@@ -133,3 +133,21 @@ describe('IndicatorDialog', () => {
     expect(add.map((b) => b.textContent)).toEqual([expect.stringContaining('Fractal Adaptive'), expect.stringContaining('Fractals')])
   })
 })
+
+describe('IndicatorDialog: Buat alert (T8B-1)', () => {
+  it('tombol per instance MT5 memanggil onCreateAlert dengan instance itu', () => {
+    const macd = makeInstance('MT5_MACD', undefined, 'm1') as IndicatorInstance
+    const onCreateAlert = vi.fn()
+    render(<IndicatorDialog value={[macd]} onChange={() => {}} onClose={() => {}} onCreateAlert={onCreateAlert} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Buat alert MACD' }))
+    expect(onCreateAlert).toHaveBeenCalledWith(macd)
+  })
+
+  it('Pine tanpa tombol, dengan teks "Alert tidak tersedia untuk Pine" (R1)', () => {
+    const pine = { id: 'p', type: 'pine:abc', inputs: {}, style: { buffers: {} }, visible: true } as IndicatorInstance
+    render(<IndicatorDialog value={[pine]} onChange={() => {}} onClose={() => {}} onCreateAlert={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: /Buat alert/ })).toBeNull()
+    expect(screen.getByText('Alert tidak tersedia untuk Pine')).toBeTruthy()
+  })
+})
+

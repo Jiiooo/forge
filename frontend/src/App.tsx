@@ -29,6 +29,8 @@ import { useDrawings } from './drawing/useDrawings'
 import { DEFAULT_DRAWING, type DrawingPrefs } from './store'
 import { useTrading } from './trading/useTrading'
 import { AlertDialog } from './alerts/AlertDialog'
+import { scriptIdOf } from './pine/scripts'
+import type { IndicatorInstance } from './indicators/mt5/types'
 import { DrawingAlertDialog } from './alerts/DrawingAlertDialog'
 import { AlertLines } from './alerts/AlertChartLines'
 import { AlertsTab, NotifyPanel } from './alerts/AlertsTab'
@@ -65,6 +67,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [rows, setRows] = useState<SymbolRow[]>([])
   const [watch, setWatch] = useState<string[]>([])
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [alertInst, setAlertInst] = useState<IndicatorInstance | null>(null)   // T8B-1: alert dari instance di chart
   const [view, setView] = useState<MobileView>('chart')
   const [sideTab, setSideTab] = useState<'watch' | 'bot'>('watch')
   const [error, setError] = useState('')
@@ -254,7 +257,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
       {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} ✕</div>}
       {dialog === 'alert' && (
         <AlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} digits={digits(per.symbol)}
-                     onClose={() => setDialog(null)} onCreated={alerts.reload} />
+                     chartTf={per.tf} instances={prefs.indicators.filter((i) => scriptIdOf(i.type) === null)} lockedInstance={alertInst ?? undefined}
+                     onClose={() => { setDialog(null); setAlertInst(null) }} onCreated={alerts.reload} />
       )}
       {dialog === 'drawingalert' && drawings.selected && (
         <DrawingAlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} drawing={drawings.selected}
@@ -264,6 +268,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
       {dialog === 'indicators' && (
         <IndicatorDialog value={prefs.indicators} onChange={(indicators) => updatePrefs((p) => ({ ...p, indicators }))}
                          note={prefs.indicatorNote} onNoteSeen={() => updatePrefs(({ indicatorNote: _seen, ...p }) => p)}
+                         onCreateAlert={(inst) => { setAlertInst(inst); setDialog('alert') }}
                          onClose={() => setDialog(null)} />
       )}
       {dialog === 'symbolmap' && (

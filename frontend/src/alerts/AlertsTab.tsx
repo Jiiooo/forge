@@ -1,7 +1,7 @@
 // Tab "Alert" di panel bawah (Tahap 4 T5): daftar alert akun, aktifkan ulang, hapus, dan panel notifikasi push.
 import { useEffect, useState } from 'react'
 import { api, ApiError, type AlertRow } from '../api'
-import { COND_LABEL, alertSummary } from './alertLines'
+import { COND_LABEL, describeAlert, isLegacyIndicator } from './alertLines'
 import { browserEnv, disablePush, enablePush, INSECURE_TEXT, isSubscribed, PENDING_TEXT, PERMISSION_HELP, PERMISSION_TIMEOUT_MS, pushSupport, UNSUPPORTED_TEXT, type PushEnv } from './notify'
 
 const when = (ms: number) => new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -79,15 +79,20 @@ export function AlertsTab({ alerts, monitored, accountId, display, digits, reloa
               {alerts.map((a) => (
                 <tr key={a.id}>
                   <td className="c-sym">{display(a.symbol)}</td>
-                  <td className="c-cond">{COND_LABEL[a.cond]}</td>
-                  <td className="c-price">{alertSummary(a) ?? a.price.toFixed(digits(a.symbol))}</td>
+                  <td className="c-cond">{a.ref && a.kind === 'indicator' && 'type' in a.ref ? 'Indikator' : COND_LABEL[a.cond]}</td>
+                  <td className="c-price">
+                    {describeAlert(a) ?? a.price.toFixed(digits(a.symbol))}
+                    {isLegacyIndicator(a) && <span className="tag-lama" title="Alert bentuk lama (RSI/SMA/EMA), tetap berjalan"> lama</span>}
+                  </td>
                   <td className="muted c-msg">{a.message}</td>
                   <td className="c-status">
                     {a.status === 'cancelled'
                       ? <span className="muted">Dibatalkan (gambar dihapus)</span>
                       : a.status === 'fired'
                       ? <span className="warn-t">Terpicu {a.fired_at ? when(a.fired_at) : ''}{a.fired_price != null ? ` @ ${a.fired_price.toFixed(digits(a.symbol))}` : ''}</span>
-                      : monitored ? <span className="up">Aktif</span> : <span className="warn-t">Tidak dipantau</span>}
+                      : !monitored ? <span className="warn-t">Tidak dipantau</span>
+                      : a.eval_error ? <span className="warn-t" title={a.eval_error}>Tidak dipantau: {a.eval_error}</span>
+                      : <span className="up">Aktif</span>}
                   </td>
                   <td className="muted hide-m c-made">{when(a.created_at)}</td>
                   <td className="c-act">
