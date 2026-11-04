@@ -82,9 +82,18 @@ export type AlertKind = 'price' | 'drawing' | 'indicator'
 export type AlertRef =
   | { drawing_id: string; tool: string; tf: Tf; points: { t: number; p: number }[]; line: 'main' | 'upper' | 'lower' }
   | { ind: 'rsi' | 'sma' | 'ema'; n: number; tf: Tf; value?: number }
+  | Mt5AlertRef
+/** Alert indikator MT5 (T8B): buffer + kondisi; `other` = buffer lain di indikator yang sama atau di indikator MT5 lain. */
+export type Mt5AlertOp = 'cross_value' | 'cross_buffer' | 'color_change' | 'direction_change'
+export interface Mt5AlertRef {
+  type: string; inputs: Record<string, number | string | boolean>; tf: Tf; buffer: string; op: Mt5AlertOp
+  value?: number; color?: number
+  other?: { buffer: string } | { type: string; inputs: Record<string, number | string | boolean>; buffer: string }
+}
 export interface AlertRow {
   id: string; account_id: string; symbol: string; cond: AlertCond; price: number; ref_side: number; message: string
   kind?: AlertKind; ref?: AlertRef | null
+  eval_error?: string | null   // T8B-0: server gagal menghitung alert MT5 → tidak dipantau
   status: 'active' | 'fired' | 'cancelled'; version: number; created_at: number; updated_at: number
   fired_at: number | null; fired_price: number | null
 }
