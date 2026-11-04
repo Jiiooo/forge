@@ -1,6 +1,6 @@
 # Tugas: T8C-0: Strategi bot `indicator_rules` + niat tutup + pratinjau (backend)
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet. **Menyentuh jalur order bot → Opus wajib `/review` sebelum diterima.**
 
 ## Tujuan
@@ -125,3 +125,13 @@ Selesai. Commit: strategi `indicator_rules` + `Intent.action`; jalur close; prat
 - Tes kunci real untuk close di tingkat bot memakai `submit` palsu yang menolak 403; tes kunci real asli ada di jalur `submit_command` (test_real_keys / test_submit_command).
 
 ## Review (diisi perancang)
+2026-11-04, Opus: **diterima setelah review manual jalur order** (skill `/review` berhenti di `main`, jadi review dilakukan langsung pada diff 0481748..2b60565, pola yang sama dengan T7A-3/T7A-5).
+- File terlarang tidak berubah: `orders.py`, `worker.py`, `supervisor.py`, `mt5ind/`, `alerts.py`, frontend, dan tes bot/rem/kunci real lama. Opus menjalankan ulang: `pytest -q` 963 lulus; suite bot/rem/kunci/close/preview/strategi 227 lulus.
+- **Jalur close:** `_close_owned` sekarang satu-satunya jalur penutupan, dipakai `close_positions` dan `handle_intent(action="close")`. Jalur ini memakai `submit` kind `close` yang sama, sehingga kunci real tetap berlaku di `submit_command` (`trade_block_reason` untuk semua kind) dan tidak ada jalur order baru. Close berjalan di dalam lock per bot. Filter `side` cocok dengan field `side` posisi yang juga dipakai `_open_sides`. Rem buka tidak dilewati untuk open, karena cabang close kembali sebelum `_brake`.
+- **Strategi:** `eval_condition` hanya membaca indeks `n-1`/`n-2`/`n-3`; konflik → tanpa intent + event `signal_conflict`; `exit_on_opposite` → close saja; SL wajib dan ATR tidak valid → tanpa intent; open hanya bila tanpa posisi/order/in-flight. Kondisi keadaan (`above/below_*`, `color_is`) adalah perincian desain dari Opus agar AND 2 kondisi berguna, masih dalam lingkup R2.
+- **Pratinjau:** baca-saja (tes menghitung baris `commands`/`bots`), langganan riwayat sementara dilepas di `finally`, executor dengan batas 10 dtk.
+- Catatan / tindak lanjut (P3, tidak memblokir):
+  1. `mt5ind.compute` yang melempar exception menjadikan kondisi salah **tanpa event**, sehingga bot diam tanpa tanda. Saran: catat sebagai `strategy_error` agar terlihat. Masuk TODO T8-Z.
+  2. Close bisa terkirim dua kali bila posisi masih ada di snapshot pada bar berikutnya. Kemungkinannya kecil (close market selesai dalam ms, bar ≥ 1 menit) dan worker akan menolak tiket yang sudah tertutup.
+  3. Pratinjau menjalankan 20 × compute pada ≤ 2000 bar di pool bot. Terburuk ±1 dtk CPU dengan indikator berat; lag loop dijaga `setswitchinterval`.
+
