@@ -22,6 +22,7 @@ class Intent:
     tp: float | None = None
     risk_pct: float | None = None
     lot: float | None = None
+    action: str = "open"      # "open" (bawaan) | "close": tutup posisi bot di sisi `side` (T8C-0)
 
 
 @dataclass
@@ -59,12 +60,12 @@ def register(cls):
 
 
 def make(name: str, params: dict[str, Any] | None = None) -> Strategy:
-    from . import sma_cross  # noqa: F401  (mendaftarkan strategi bawaan)
+    from . import indicator_rules, sma_cross  # noqa: F401  (mendaftarkan strategi bawaan)
     if name not in REGISTRY:
         raise StrategyError(f"Strategi tidak dikenal: {name}")
     return REGISTRY[name](params)
 
 
 def names() -> list[str]:
-    from . import sma_cross  # noqa: F401
+    from . import indicator_rules, sma_cross  # noqa: F401
     return sorted(REGISTRY)
