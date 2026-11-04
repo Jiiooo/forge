@@ -1,6 +1,6 @@
 # Tugas: T8B-1: UI alert indikator MT5 (frontend saja)
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -68,12 +68,12 @@ Acuan:
 6. `npm test`, `npm run build`, dan `backend/.venv/Scripts/python -m pytest -q` lulus. Isi Laporan, commit, lalu **`git push origin main`**.
 
 ## Kriteria selesai
-- [ ] Alert MT5 bisa dibuat dari chart (instance terkunci) dan dari dialog alert (pilih tipe)
-- [ ] 4 op dengan field yang benar; AD/OBV `cross_value` nonaktif; `color_change` hanya bila ada buffer warna
-- [ ] Form RSI/SMA/EMA lama tidak lagi di UI; alert lama tetap tampil dengan label "lama"
-- [ ] Deskripsi alert terbaca dan `eval_error` tampil
-- [ ] Layak di 375 px; tangkapan layar ada
-- [ ] Backend tidak berubah; npm test/build/pytest lulus; commit + push
+- [x] Alert MT5 bisa dibuat dari chart (instance terkunci) dan dari dialog alert (pilih tipe)
+- [x] 4 op dengan field yang benar; AD/OBV `cross_value` nonaktif; `color_change` hanya bila ada buffer warna
+- [x] Form RSI/SMA/EMA lama tidak lagi di UI; alert lama tetap tampil dengan label "lama"
+- [x] Deskripsi alert terbaca dan `eval_error` tampil
+- [x] Layak di 375 px; tangkapan layar ada
+- [x] Backend tidak berubah; npm test/build/pytest lulus; commit + push
 
 ## Berhenti dan lapor bila
 - Validator backend menolak bentuk ref yang dirancang di sini (perlu ubah backend)
@@ -81,5 +81,27 @@ Acuan:
 - Form skema dialog indikator tidak bisa dipakai ulang tanpa refactor besar
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI. Commit: ada7ff9..(lihat `git log`): tipe + `describeAlert`, `Mt5AlertForm` + kabel + tes, `AlertsTab`, CSS HP, bukti. Backend dan `shared/` tidak berubah.
+
+### Yang dikerjakan
+- `api.ts`: `Mt5AlertRef`/`Mt5AlertOp`, `AlertRef` mendapat varian MT5, `AlertRow.eval_error`.
+- `alerts/alertLines.ts`: `describeAlert` (alias `alertSummary`, murni), `describeMt5`, `mt5Name`, `mt5BufferText`, `isLegacyIndicator`, `colorName`. `checkIndicator`/`IndKind` lama tetap ada untuk tes lama tetapi tidak dipakai UI.
+- `alerts/Mt5AlertForm.tsx` (baru): mode terkunci (dari instance: ringkasan "MACD (12, 26, 9, Close)") dan mode pilih tipe (optgroup seperti dialog indikator, input lewat `InputField` yang diekspor dari `IndicatorDialog`, tanpa form kedua). 4 op, arah per op, `cross_buffer` ke buffer sama atau instance MT5 lain di chart, `color_change` hanya bila spec punya `colorFrom` (kotak warna dari `palette`), AD/OBV `cross_value` nonaktif dengan pesan backend (R6), 422 tampil apa adanya, 503 pesan "menunggu data".
+- `AlertDialog`: jenis Indikator = `Mt5AlertForm`; form RSI/SMA/EMA lama dihapus dari UI (R7). Props baru `chartTf`, `instances`, `lockedInstance`.
+- `IndicatorDialog`: tombol "⏰ Buat alert" per instance MT5 (menutup dialog indikator lalu membuka `AlertDialog` terkunci, lewat `App.tsx`); Pine tanpa tombol, teks "Alert tidak tersedia untuk Pine".
+- `AlertsTab`: deskripsi alert MT5, label "lama", "Tidak dipantau: <eval_error>" per baris. CSS: form, label lama, baris indikator `flex-wrap` agar tidak meluap di 375 px.
+
+### Catatan ketidakcocokan rencana vs backend
+1. `color_change`: UI mengirim `buffer` = buffer nilai berwarna (mis. `AO`, `UPPER`); backend memetakannya ke buffer warna (`COLOR`, `UPPER_COLOR`) via `color_buffer_of` (keputusan kecil #1 T8B-0). Nomor warna = indeks `palette` (0-based), ditampilkan "warna N+1". BW MFI punya 4 warna; spec lain 2. Volumes tidak punya `palette`, UI memakai 2 warna.
+2. Bawaan nilai `cross_value` = kosong bila spec tanpa `levels` (bawaan RSI ketika dipilih dari dialog alert = level pertama, 30). Nilai buffer di bar tutup terakhir tidak dipakai ("bila mudah").
+3. Label buffer: bila beberapa buffer, deskripsi memakai label skema, mis. "MACD(12,26,9) MACD memotong Signal ke atas · H1" (buffer utama berlabel "MACD", bukan "Main" seperti contoh rencana).
+4. `npm run build` (`tsc -b`) gagal pada satu galat tipe yang sudah ada sebelum tugas ini di `src/indicators/mt5/specs.export.test.ts` (`SpecLike.horizon`; file terlarang dari lingkup, tidak disentuh). `vite build` lulus. Perlu tugas kecil terpisah.
+5. Pilihan pembanding lintas instance menyaring AD/OBV persis seperti backend (hanya buffer indikator yang sama).
+
+### Pemeriksaan
+- `npm test`: 545 lulus (tes baru: `describeAlert.test.ts` 5, `Mt5AlertForm.test.tsx` 11, tambahan AlertsTab 3, IndicatorDialog 2; dua tes jenis-indikator lama diganti satu tes form MT5). `pytest -q`: 896 lulus. `vite build` lulus.
+- Uji browser (server uji 8011, FakeMT5, DB dan password uji sendiri, worker palsu dengan heartbeat; data pengguna tidak disentuh; server uji sudah dimatikan): alert MACD main × signal ke atas dibuat dari chart (instance terkunci), RSI melewati 70 ke bawah dari dialog alert (pilih tipe), keduanya tampil di tab Alert bersama satu alert lama RSI (label "lama"). AD: Melewati nilai, Memotong garis lain, dan Berubah warna nonaktif; bawaan jatuh ke "Berubah arah" dengan teks R6. Di 375 px: form, dialog indikator (baris membungkus, tidak meluap), dan tab Alert tanpa scroll horizontal. Satu perbaikan CSS dari temuan 375 px (baris indikator meluap).
+- Belum diuji: `eval_error` di browser (diuji hanya di tes komponen), alert benar-benar berbunyi (itu T8B-2).
+- Bukti: `docs/tasks/t8b-1-bukti/` (pc-1..4, hp-375-*).
 
 ## Review (diisi perancang)

@@ -222,7 +222,7 @@ table.tt { width: 100%; border-collapse: collapse; font-variant-numeric: tabular
 .list-row .muted { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag { font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; }
 .tag.confirmed { color: var(--up); border-color: var(--up); }
-.ind-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.ind-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .params { width: 140px; }
 .map-actions { display: flex; gap: 8px; align-items: center; }
 .map-actions .search { margin: 0; flex: 1; }
@@ -325,6 +325,8 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 .mt5-colors input[type=radio] { height: auto !important; width: auto; }
 .tag-lama { font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; margin-left: 4px; }
 .ind-actions .ind-alert { white-space: nowrap; }
+.ind-row .ind-name { flex: 1 1 150px; min-width: 0; }
+.ind-row .ind-actions { margin-left: auto; align-items: center; }
 .alerts-table .c-status { overflow-wrap: anywhere; }
 .notify { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0 8px; }
 .notify button { background: var(--panel2); padding: 5px 10px; border-radius: 4px; }
