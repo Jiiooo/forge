@@ -3,14 +3,9 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import type { IndicatorSpec } from '../src/indicators/mt5/types'
 
-interface SpecLike {
-  type: string; label: string; group: string; pane: string
-  inputs: { key: string; type: string; default: unknown }[]
-  buffers: { key: string; label: string; style: string }[]
-  levels?: number[]
-  horizon?: (i: Record<string, unknown>) => number
-}
+type SpecLike = Pick<IndicatorSpec, 'type' | 'label' | 'group' | 'pane' | 'inputs' | 'buffers' | 'levels' | 'horizon'>
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const SPECS_JSON = join(HERE, '..', '..', 'shared', 'mt5_specs.json')
@@ -26,7 +21,7 @@ function horizonKind(s: SpecLike): string | undefined {
   return 'custom'
 }
 
-export function buildSpecsJson(specs: SpecLike[]): string {
+export function buildSpecsJson(specs: readonly SpecLike[]): string {
   const out = specs.map((s) => ({
     type: s.type, label: s.label, group: s.group, pane: s.pane,
     inputs: s.inputs,

@@ -95,7 +95,7 @@ Status: SELESAI. Commit: ada7ff9..(lihat `git log`): tipe + `describeAlert`, `Mt
 1. `color_change`: UI mengirim `buffer` = buffer nilai berwarna (mis. `AO`, `UPPER`); backend memetakannya ke buffer warna (`COLOR`, `UPPER_COLOR`) via `color_buffer_of` (keputusan kecil #1 T8B-0). Nomor warna = indeks `palette` (0-based), ditampilkan "warna N+1". BW MFI punya 4 warna; spec lain 2. Volumes tidak punya `palette`, UI memakai 2 warna.
 2. Bawaan nilai `cross_value` = kosong bila spec tanpa `levels` (bawaan RSI ketika dipilih dari dialog alert = level pertama, 30). Nilai buffer di bar tutup terakhir tidak dipakai ("bila mudah").
 3. Label buffer: bila beberapa buffer, deskripsi memakai label skema, mis. "MACD(12,26,9) MACD memotong Signal ke atas · H1" (buffer utama berlabel "MACD", bukan "Main" seperti contoh rencana).
-4. `npm run build` (`tsc -b`) gagal pada satu galat tipe yang sudah ada sebelum tugas ini di `src/indicators/mt5/specs.export.test.ts` (`SpecLike.horizon`; file terlarang dari lingkup, tidak disentuh). `vite build` lulus. Perlu tugas kecil terpisah.
+4. (DIPERBAIKI di T8B-1a, lihat bawah) `npm run build` (`tsc -b`) gagal pada satu galat tipe yang sudah ada sebelum tugas ini di `src/indicators/mt5/specs.export.test.ts` (`SpecLike.horizon`; file terlarang dari lingkup, tidak disentuh). `vite build` lulus. Perlu tugas kecil terpisah.
 5. Pilihan pembanding lintas instance menyaring AD/OBV persis seperti backend (hanya buffer indikator yang sama).
 
 ### Pemeriksaan
@@ -103,5 +103,9 @@ Status: SELESAI. Commit: ada7ff9..(lihat `git log`): tipe + `describeAlert`, `Mt
 - Uji browser (server uji 8011, FakeMT5, DB dan password uji sendiri, worker palsu dengan heartbeat; data pengguna tidak disentuh; server uji sudah dimatikan): alert MACD main × signal ke atas dibuat dari chart (instance terkunci), RSI melewati 70 ke bawah dari dialog alert (pilih tipe), keduanya tampil di tab Alert bersama satu alert lama RSI (label "lama"). AD: Melewati nilai, Memotong garis lain, dan Berubah warna nonaktif; bawaan jatuh ke "Berubah arah" dengan teks R6. Di 375 px: form, dialog indikator (baris membungkus, tidak meluap), dan tab Alert tanpa scroll horizontal. Satu perbaikan CSS dari temuan 375 px (baris indikator meluap).
 - Belum diuji: `eval_error` di browser (diuji hanya di tes komponen), alert benar-benar berbunyi (itu T8B-2).
 - Bukti: `docs/tasks/t8b-1-bukti/` (pc-1..4, hp-375-*).
+
+### Perbaikan review T8B-1a
+- `frontend/scripts/export-specs.ts`: `SpecLike` kini `Pick<IndicatorSpec, ...>` (impor `import type` dari `src/indicators/mt5/types`, terhapus saat Node membuang tipe) dan `buildSpecsJson(specs: readonly SpecLike[])`. Tidak ada `exclude` tsconfig. `npm run export-specs` menghasilkan `shared/mt5_specs.json` identik (git status bersih).
+- `npm run build` penuh (`tsc -b && vite build`) lulus; `npm test` 545 lulus; `pytest -q` 896 lulus.
 
 ## Review (diisi perancang)
