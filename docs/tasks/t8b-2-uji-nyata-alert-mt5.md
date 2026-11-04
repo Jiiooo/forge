@@ -1,6 +1,6 @@
 # Tugas: T8B-2: Uji nyata alert indikator MT5 bersama pengguna (akun demo)
 
-Status: SIAP
+Status: SELESAI SEBAGIAN
 Perancang: Opus · Pelaksana: Sonnet (memandu pengguna)
 
 ## Tujuan
@@ -114,3 +114,10 @@ Kolom "Bar kondisi" dihitung ulang sendiri (JS) dari `/api/candles` (EMA/SMA/Wil
 - `/api/health` `ok=true, healthy=2` (mode PC, tanpa Tailscale).
 
 ## Review (diisi perancang)
+2026-11-04, Opus: **diterima sebagian. Gelombang 8B selesai di PC.**
+- Terbukti nyata: 4 op (MACD×Signal, RSI melewati 50, AO berubah warna, MA berubah arah) berbunyi tepat di bar tutup yang memenuhi kondisi, dan tidak di bar sebelumnya. Kontrol E tidak berbunyi. Bunyi ±7 ms setelah log bar tutup. Tidak ada `eval_error`. Riwayat 5001 bar dimuat setelah restart, tanpa alert palsu. Alert uji dihapus, dan alert milik pengguna tidak disentuh.
+- Tidak terpenuhi: perbandingan langsung dengan Data Window MT5 (pengguna tidak bisa membacanya). Sisa risiko diterima karena rumus server sudah terbukti sama dengan MT5 lewat CSV emas (G1, 7 file, 1e-9). Pemeriksaan di uji ini dihitung ulang dari candle, jadi independen dari kode server.
+- Uji restart lemah (hanya E yang aktif). T5-10 tetap dijaga tes unit.
+- Temuan operasional (sudah ada di TODOS "T7A-4 temuan B"): `restart-server.ps1` gagal bila Tailscale belum tersambung, sehingga server kini jalan mode PC tanpa HTTPS. Pengguna perlu menyambungkan Tailscale lalu menjalankan `restart-server.ps1` untuk akses HP.
+- Catatan untuk pengguna: chart `exness-demo-1` EURUSD kini punya indikator tambahan AO dan MA(9) dari uji ini; boleh dihapus lewat dialog indikator.
+
