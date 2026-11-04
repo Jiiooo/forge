@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Callable
@@ -25,7 +26,7 @@ from fastapi.staticfiles import StaticFiles
 from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, AlertStore, GIL_SWITCH_S, ID_RE as ALERT_ID_RE,
                      KINDS as ALERT_KINDS, drawing_ref, is_mt5_ref, ref_side_for, validate_cond, validate_message,
                      validate_price, validate_ref_indicator, validate_ref_mt5)
-from .bar_history import BarHistory, HistoryError
+from .bar_history import HIST_BARS, BarHistory, HistoryError
 from .account_admin import AccountAdmin, AdminError
 from .bots import BotError, BotRunner, BotStore
 from .backup import BackupState, due as backup_due, run_once as backup_once, INTERVAL_S as BACKUP_INTERVAL_S
@@ -1214,6 +1215,12 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         except BotError as e:
             raise HTTPException(e.status, e.message)
 
+    async def bot_call_async(fn: Callable[..., Any], *args: Any) -> Any:
+        try:
+            return await fn(*args)
+        except BotError as e:
+            raise HTTPException(e.status, e.message)
+
     @api.get("/bots")
     def list_bots() -> dict:
         return st["bots"].listing()
@@ -1233,6 +1240,27 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             raise HTTPException(422, "killed wajib true/false")
         st["bots"].set_killed(killed)
         return {"killed": killed}
+
+    @api.post("/bots/preview", dependencies=[Depends(require_csrf)])
+    async def preview_bot(body: dict = Body(...)) -> dict:
+        """T8C-0 (F5): sinyal strategi pada 20 bar tutup terakhir. Baca-saja: tidak memanggil submit/handle_intent
+        dan tidak menulis commands/bots."""
+        from .protocol import TIMEFRAMES
+        acc_id, symbol, tf = body.get("account_id"), body.get("symbol"), body.get("tf")
+        if not isinstance(acc_id, str) or not isinstance(symbol, str) or not symbol or tf not in TIMEFRAMES                 or not isinstance(body.get("strategy"), str):
+            raise HTTPException(422, "account_id, symbol, tf, strategy wajib valid")
+        account(acc_id)
+        key = (acc_id, symbol, tf)
+        owner = f"preview:{uuid.uuid4().hex}"
+        history = st["history"]
+        if not history.acquire(key, owner):
+            raise HTTPException(503, "Akun belum siap", headers={"Retry-After": "2"})
+        try:
+            await ensure_history(key)
+            closed = history.closed(key, HIST_BARS)
+            return await bot_call_async(st["bots"].preview, acc_id, symbol, tf, body["strategy"], body.get("params"), closed)
+        finally:
+            history.release(key, owner)
 
     @api.put("/bots/{bot_id}", dependencies=[Depends(require_csrf)])
     def update_bot(bot_id: str, body: dict = Body(...)) -> dict:

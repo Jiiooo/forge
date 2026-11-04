@@ -906,6 +906,42 @@ class BotRunner:
         self.sync_subscriptions()
         return self.view(self._get(bot_id))
 
+    # ---------- pratinjau (T8C-0): baca-saja, tanpa submit/handle_intent, tanpa tulis commands/bots ----------
+    PREVIEW_BARS = 20
+    PREVIEW_TIMEOUT_S = 10.0
+
+    @staticmethod
+    def _preview_sync(strat: Any, account_id: str, symbol: str, tf: str, closed: list[dict], count: int) -> list[dict]:
+        out = []
+        n = len(closed)
+        for k in range(max(0, n - count + 1), n + 1):
+            ctx = Context(account_id, symbol, tf)
+            intents = strat.on_bar(ctx, closed[:k])
+            out.append({"t": closed[k - 1]["t"], "conflict": bool(getattr(strat, "last_conflict", False)),
+                        "intents": [{"action": i.action, "side": i.side, "sl": i.sl, "tp": i.tp} for i in intents]})
+        return out
+
+    async def preview(self, account_id: str, symbol: str, tf: str, strategy: str, params: Any,
+                      closed: list[dict]) -> dict:
+        """Validasi via `make` (StrategyError → BotError 422), lalu jalankan strategi pada 20 bar tutup terakhir di executor."""
+        try:
+            strat = make(strategy, params if isinstance(params, dict) else {})
+        except StrategyError as e:
+            raise BotError(422, str(e))
+        closed = closed[-HIST_BARS:]
+        if len(closed) < self.PREVIEW_BARS:
+            raise BotError(422, f"Data bar kurang untuk pratinjau ({len(closed)} < {self.PREVIEW_BARS})")
+        fut = asyncio.get_running_loop().run_in_executor(self.pool, self._preview_sync, strat, account_id, symbol, tf, closed,
+                                                          self.PREVIEW_BARS)
+        try:
+            entries = await asyncio.wait_for(fut, self.PREVIEW_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            raise BotError(504, "Pratinjau melewati batas waktu")
+        except Exception as e:
+            raise BotError(422, f"{type(e).__name__}: {e}")
+        return {"entries": entries, "warmup_ok": len(closed) - self.PREVIEW_BARS + 1 >= strat.min_bars(),
+                "min_bars": strat.min_bars(), "bars": len(closed)}
+
     async def _close_owned(self, bot: dict, side: str | None = None) -> dict:
         """Satu-satunya jalur penutupan posisi bot: submit kind close per posisi milik bot (opsional hanya sisi `side`).
         Tidak memeriksa rem buka maupun saklar mati (menutup mengurangi risiko); kunci real berlaku di `submit` bersama."""
