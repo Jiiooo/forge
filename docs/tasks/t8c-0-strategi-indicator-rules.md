@@ -104,5 +104,24 @@ Acuan:
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+Selesai. Commit: strategi `indicator_rules` + `Intent.action`; jalur close; pratinjau. pytest 963 lulus, `npm test` lulus, `npm run build` lulus. Tes lama (`test_bots.py`, `test_bot_limits.py`, `test_real_keys.py`) tidak diubah dan lulus. Tanpa MT5 nyata, tanpa order nyata.
+
+**Perilaku `close_positions` sebelum diubah (Langkah 1):**
+- Kill switch: tidak terpengaruh (kode tidak memeriksanya; ada tes `test_close_positions_tidak_terpengaruh_kill...`).
+- HALT / state bot / rem buka: tidak diperiksa; menutup semua posisi milik bot apa pun state-nya.
+- Akun real: `close_positions` sendiri tidak memeriksa kunci real, tetapi memanggil `self.submit` = `submit_command` bersama (`api.py` ~:857-868), yang menjalankan `sup.trade_block_reason(acc_id)` untuk SEMUA kind → 403 di akun real tanpa tiga kunci. Jadi close tunduk pada kunci real di lapisan submit (bukan stop-kondisi). Close intent memakai jalur yang sama, perilaku sama.
+
+**Perubahan:**
+- `strategies/indicator_rules.py` (baru): kondisi kejadian (`cross_value`, `cross_buffer`, `color_change`, `direction_change`) dan keadaan (`above/below_value`, `above/below_buffer`, `color_is`) di indeks n-1; validasi memakai `alerts._mt5_spec/_value_buffer/color_buffer_of/ABSOLUTE_*` (diimpor, tidak disalin); 1–2 AND per sisi; SL/TP atr/price; `exit_on_opposite`; satu `compute` per (type, inputs); `min_bars` 300. Tanda `last_conflict` di instans strategi.
+- `strategies/__init__.py`: `Intent.action="open"` (bawaan) | `"close"`; pendaftaran.
+- `bots.py`: `_close_owned(bot, side)` dipakai `close_positions` dan `handle_intent(action="close")` (event `close_intent`; tanpa rem buka, tanpa saklar mati; kunci real lewat submit). `_evaluate` mencatat event `signal_conflict`. `BotRunner.preview` + `_preview_sync`.
+- `api.py`: `POST /api/bots/preview` (CSRF). acquire kunci riwayat dengan pemilik unik, ensure, baca 2000 bar, lepas lagi (tidak menyisakan langganan). 422 data kurang/param salah/tf salah, 404 akun tak dikenal, 503 riwayat gagal.
+- Tes baru: `test_strategy_indicator_rules.py` (53), `test_bots_close_intent.py` (7), `test_bots_preview.py` (7).
+
+**Keputusan kecil untuk direview:**
+- Open hanya bila bot tidak punya posisi/order sama sekali (`open_sides` kosong), sesuai teks tugas; `sma_cross` masih boleh menambah di sisi sama.
+- Pratinjau memakai ctx kosong (tanpa posisi), jadi niat `close` tidak muncul di pratinjau. `warmup_ok` = semua 20 evaluasi punya ≥ `min_bars` bar. Respons juga memuat `conflict` per entri.
+- Close tidak memeriksa state bot (sama dengan `close_positions`); `_evaluate` hanya memanggilnya untuk bot RUNNING.
+- Tes kunci real untuk close di tingkat bot memakai `submit` palsu yang menolak 403; tes kunci real asli ada di jalur `submit_command` (test_real_keys / test_submit_command).
 
 ## Review (diisi perancang)
