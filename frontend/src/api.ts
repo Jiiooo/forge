@@ -145,7 +145,7 @@ export type BotState = 'STOPPED' | 'RUNNING' | 'PAUSED' | 'PAUSED_UNCERTAIN' | '
 export interface BotLimits { lot_max: number; risk_pct: number; daily_loss_pct: number; max_positions: number }
 export interface BotRow {
   id: string; strategy: string; account_id: string; symbol: string; tf: string
-  params: Record<string, number>; limits: BotLimits; state: BotState; state_reason: string; updated_at: number
+  params: Record<string, any>; limits: BotLimits; state: BotState; state_reason: string; updated_at: number
   resuming: boolean; open_count: number
   allow_real?: boolean         // T7A-5: kunci 3 (saklar bot di akun real)
   mode?: string | null         // trade_mode akun bot
@@ -153,8 +153,10 @@ export interface BotRow {
 }
 export interface BotListing {
   bots: BotRow[]; killed: boolean
-  defaults: { limits: BotLimits; strategies: Record<string, Record<string, number>> }
+  defaults: { limits: BotLimits; strategies: Record<string, Record<string, any>> }
 }
+export interface BotPreviewEntry { t: number; conflict: boolean; intents: { action: string; side: string; sl: number | null; tp: number | null }[] }
+export interface BotPreview { entries: BotPreviewEntry[]; warmup_ok: boolean; min_bars: number; bars: number }
 export interface BotEvent { id: number; t: number; kind: string; detail: Record<string, unknown> }
 
 /** client_id 8 karakter [a-z0-9]: dibuat sekali per order, dipakai ulang bila POST diulang (idempotensi). */
@@ -282,9 +284,9 @@ export const api = {
   // ---- bot (Tahap 6) ----
   bots: {
     list: () => req<BotListing>('GET', '/bots'),
-    create: (b: { strategy: string; account_id: string; symbol: string; tf: string; params?: Record<string, number>; limits?: Partial<BotLimits> }) =>
+    create: (b: { strategy: string; account_id: string; symbol: string; tf: string; params?: Record<string, any>; limits?: Partial<BotLimits> }) =>
       req<{ bot: BotRow }>('POST', '/bots', b, true),
-    update: (id: string, b: { params?: Record<string, number>; limits?: Partial<BotLimits> }) =>
+    update: (id: string, b: { params?: Record<string, any>; limits?: Partial<BotLimits> }) =>
       req<{ bot: BotRow }>('PUT', `/bots/${q(id)}`, b, true),
     remove: (id: string) => req<{ deleted: boolean }>('DELETE', `/bots/${q(id)}`, undefined, true),
     start: (id: string) => req<{ bot: BotRow }>('POST', `/bots/${q(id)}/start`, {}, true),
@@ -293,6 +295,8 @@ export const api = {
       req<{ bot: BotRow }>('PUT', `/bots/${q(id)}/allow-real`, { enable, confirm_id: confirmId }, true),
     unblock: (id: string) => req<{ bot: BotRow }>('POST', `/bots/${q(id)}/unblock`, {}, true),
     events: (id: string, limit = 50) => req<{ events: BotEvent[] }>('GET', `/bots/${q(id)}/events?limit=${limit}`),
+    preview: (b: { strategy: string; account_id: string; symbol: string; tf: string; params: Record<string, any> }) =>
+      req<BotPreview>('POST', '/bots/preview', b, true),
     kill: () => req<{ killed: boolean }>('GET', '/bots/kill'),
     setKill: (killed: boolean) => req<{ killed: boolean }>('PUT', '/bots/kill', { killed }, true),
     closePositions: (id: string) =>

@@ -444,3 +444,17 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 .pine-actions button { min-height: 34px; padding: 0 14px; cursor: pointer; }
 .pine-issues { margin: 6px 0; padding-left: 18px; color: #f23645; font-size: 13px; }
 .pine-draft { display: grid; gap: 8px; }
+
+/* T8C-1: form bot indicator_rules */
+.rules-form { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rules-form label, .cond-editor label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rules-form select, .rules-form input:not([type=checkbox]):not([type=radio]) { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.rules-form label.check, .rules-form .mt5-color { flex-direction: row; align-items: center; gap: 6px; }
+.rules-side { border: 1px solid var(--border, #444); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; }
+.cond-editor { border: 1px dashed var(--border, #555); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cond-head { display: flex; justify-content: space-between; align-items: center; }
+.exit-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.rules-preview { overflow-x: auto; max-width: 100%; }
+.rules-preview table { width: 100%; font-size: 12px; border-collapse: collapse; }
+.rules-preview td { padding: 2px 4px; border-bottom: 1px solid var(--border, #333); overflow-wrap: anywhere; }
+.bot-summary { overflow-wrap: anywhere; }

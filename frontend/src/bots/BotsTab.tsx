@@ -3,6 +3,8 @@ import { api, type BotEvent, type BotLimits, type BotListing, type BotRow, type 
 import { ConfirmDialog } from '../trading/ConfirmDialog'
 import { Modal } from '../components/Modal'
 import { isRealMode } from '../trading/realKeys'
+import { RulesForm } from './RulesForm'
+import { describeBot } from './botRules'
 
 const POLL_MS = 5000
 const STATE_TEXT: Record<string, string> = {
@@ -57,6 +59,16 @@ function LimitsForm({ bot, onDone }: { bot: BotRow; onDone: () => void }) {
 const PARAM_LABEL: Record<string, string> = { fast: 'SMA cepat', slow: 'SMA lambat', atr: 'Periode ATR', sl_atr: 'SL (× ATR)', tp_atr: 'TP (× ATR, 0 = tanpa)' }
 
 function ParamsForm({ bot, onDone }: { bot: BotRow; onDone: () => void }) {
+  if (bot.strategy === 'indicator_rules') {
+    return (
+      <RulesForm accountId={bot.account_id} symbol={bot.symbol} tf={bot.tf} initial={bot.params} submitLabel="Simpan parameter"
+                 onSubmit={async (params) => { await api.bots.update(bot.id, { params }); onDone() }} />
+    )
+  }
+  return <FlatParamsForm bot={bot} onDone={onDone} />
+}
+
+function FlatParamsForm({ bot, onDone }: { bot: BotRow; onDone: () => void }) {
   const keys = Object.keys(bot.params).filter((k) => k !== 'risk_pct')
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(keys.map((k) => [k, String(bot.params[k])])))
   const [err, setErr] = useState('')
@@ -108,6 +120,7 @@ function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; on
       <div className={`bot-state ${STATE_CLASS[bot.state] ?? 'muted'}`}>
         {STATE_TEXT[bot.state] ?? bot.state}{bot.resuming ? ' (menunggu syarat lanjut)' : ''}
       </div>
+      {describeBot(bot.strategy, bot.params) && <div className="bot-summary small" data-testid="bot-summary">{describeBot(bot.strategy, bot.params)}</div>}
       {bot.state_reason && <div className="bot-reason small">{bot.state_reason}</div>}
       <div className="small muted">
         P/L hari ini: {pnl ? <b className={pnl.total >= 0 ? 'up' : 'down'}>{money(pnl.total)}</b> : '—'}
@@ -170,15 +183,16 @@ function NewBot({ listing, accountId, symbol, tf, real, onCreated, onError }: {
 }) {
   const names = Object.keys(listing.defaults.strategies)
   const [strategy, setStrategy] = useState(names[0] ?? 'sma_cross')
-  const create = async () => {
+  const create = async (params: Record<string, unknown> = listing.defaults.strategies[strategy]) => {
     try {
-      await api.bots.create({ strategy, account_id: accountId, symbol, tf, params: listing.defaults.strategies[strategy], limits: listing.defaults.limits })
+      await api.bots.create({ strategy, account_id: accountId, symbol, tf, params, limits: listing.defaults.limits })
       onError('')
       onCreated()
     } catch (e) { onError((e as Error).message) }
   }
+  const rules = strategy === 'indicator_rules'
   const d = listing.defaults.limits
-  const dp = Object.entries(listing.defaults.strategies[strategy] ?? {}).map(([k, x]) => `${PARAM_LABEL[k] ?? k} ${x}`).join(', ')
+  const dp = rules ? '' : Object.entries(listing.defaults.strategies[strategy] ?? {}).map(([k, x]) => `${PARAM_LABEL[k] ?? k} ${x}`).join(', ')
   return (
     <div className="bot-new">
       <div className="small muted">
@@ -188,7 +202,9 @@ function NewBot({ listing, accountId, symbol, tf, real, onCreated, onError }: {
       <select value={strategy} onChange={(e) => setStrategy(e.target.value)} aria-label="Strategi">
         {names.map((n) => <option key={n} value={n}>{n}</option>)}
       </select>
-      <button className="primary" onClick={create}>Buat bot</button>
+      {rules
+        ? <RulesForm accountId={accountId} symbol={symbol} tf={tf} submitLabel="Buat bot" onSubmit={async (p) => { await api.bots.create({ strategy, account_id: accountId, symbol, tf, params: p, limits: listing.defaults.limits }); onError(''); onCreated() }} />
+        : <button className="primary" onClick={() => create()}>Buat bot</button>}
     </div>
   )
 }

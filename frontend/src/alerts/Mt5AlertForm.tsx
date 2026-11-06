@@ -1,8 +1,9 @@
 // Form alert indikator MT5 (T8B-1): tipe + input (terkunci bila dari instance di chart), buffer, 4 kondisi, arah, pesan.
 import { useMemo, useState } from 'react'
 import { api, ApiError, type AlertCond, type Mt5AlertOp, type Mt5AlertRef, type Tf } from '../api'
-import { InputField, summary } from '../components/IndicatorDialog'
-import { defaultInputs, GROUP_LABEL, normalizeInputs, specOf, SPECS } from '../indicators/mt5/specs'
+import { summary } from '../components/IndicatorDialog'
+import { Mt5Picker } from './Mt5Picker'
+import { defaultInputs, normalizeInputs, specOf, SPECS } from '../indicators/mt5/specs'
 import type { IndicatorInstance, IndicatorSpec, Inputs, InputValue } from '../indicators/mt5/types'
 import { ALERT_TFS, colorName, MAX_MESSAGE, mt5BufferText } from './alertLines'
 
@@ -11,7 +12,6 @@ const ABSOLUTE_TYPES = ['MT5_AD', 'MT5_OBV']
 export const ABSOLUTE_MSG = 'Level AD/OBV bergantung bar pertama; gunakan perpotongan atau perubahan arah'
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`)
-const GROUPS: IndicatorSpec['group'][] = ['trend', 'oscillator', 'volume', 'billwilliams']
 const OPS: Mt5AlertOp[] = ['cross_value', 'cross_buffer', 'color_change', 'direction_change']
 const OP_LABEL: Record<Mt5AlertOp, string> = {
   cross_value: 'Melewati nilai', cross_buffer: 'Memotong garis lain', color_change: 'Berubah warna', direction_change: 'Berubah arah',
@@ -23,8 +23,9 @@ const DIR_LABEL: Record<Mt5AlertOp, Record<AlertCond, string>> = {
   direction_change: { cross: 'Berbalik arah (naik atau turun)', up: 'Berbalik naik', down: 'Berbalik turun' },
 }
 
-const valueBuffers = (spec: IndicatorSpec) => spec.buffers.filter((b) => b.style !== 'none')
-const colorBuffers = (spec: IndicatorSpec) => spec.buffers.filter((b) => b.colorFrom)
+export const valueBuffers = (spec: IndicatorSpec) => spec.buffers.filter((b) => b.style !== 'none')
+export const colorBuffers = (spec: IndicatorSpec) => spec.buffers.filter((b) => b.colorFrom)
+export const ABSOLUTE_LEVEL = ABSOLUTE_TYPES
 const sameInputs = (a: Inputs, b: Inputs) => Object.keys(a).every((k) => a[k] === b[k])
 
 interface OtherOpt { value: string; label: string; other: NonNullable<Mt5AlertRef['other']> }
@@ -147,22 +148,7 @@ export function Mt5AlertForm({ accountId, symbol, chartTf, instance, instances, 
       {locked
         ? <p className="mt5-locked" aria-label="Indikator alert"><b>{spec.label}</b>{spec.inputs.length > 0 && <span className="muted"> ({summary(fakeInst, spec)})</span>}</p>
         : (
-          <>
-            <label>Indikator
-              <select value={type} aria-label="Indikator alert" onChange={(e) => pickType(e.target.value)}>
-                {GROUPS.map((g) => (
-                  <optgroup key={g} label={GROUP_LABEL[g]}>
-                    {SPECS.filter((s) => s.group === g).map((s) => <option key={s.type} value={s.type}>{s.label}</option>)}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-            {spec.inputs.map((d) => (
-              <label key={d.key} className="ind-field"><span>{d.label}</span>
-                <InputField def={d} value={inputs[d.key]} onChange={(v) => setInput(d.key, v)} />
-              </label>
-            ))}
-          </>
+          <Mt5Picker type={type} spec={spec} inputs={inputs} ariaLabel="Indikator alert" onType={pickType} onInput={setInput} />
         )}
       <label>Timeframe
         <select value={tf} aria-label="Timeframe indikator" onChange={(e) => setTf(e.target.value)}>
