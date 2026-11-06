@@ -7,7 +7,7 @@ param([switch]$DryRun, [switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
 $backend = $PSScriptRoot
 $user = "$env:USERDOMAIN\$env:USERNAME"
-$ps = 'powershell.exe'
+$ps = 'conhost.exe'  # --headless: tanpa jendela konsol yang berkedip
 $backupFile = Join-Path $backend 'autostart-power-backup.json'
 $tasks = @('TradeDesk', 'TradeDesk-watchdog', 'TradeDesk-lock')
 
@@ -47,8 +47,8 @@ if ($Uninstall) {
 
 $runTs = Join-Path $backend 'run-tailscale.ps1'
 $wd = Join-Path $backend 'watchdog.ps1'
-$actMain = "-NoProfile -ExecutionPolicy Bypass -File `"$runTs`""
-$actWd = "-NoProfile -ExecutionPolicy Bypass -File `"$wd`""
+$actMain = "--headless powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File `"$runTs`""
+$actWd = "--headless powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File `"$wd`""
 $actLock = 'user32.dll,LockWorkStation'
 
 Say "pengguna task: $user (logon interaktif, run only when user is logged on, bukan service)"
