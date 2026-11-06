@@ -86,7 +86,7 @@ Status: SELESAI (frontend saja; backend tidak disentuh).
 
 **Uji browser** (server uji 8011, FakeMT5 dalam proses, DB/password uji sendiri di scratchpad; data pengguna tidak disentuh; bot TIDAK dijalankan; server uji sudah dimatikan): bot "MACD main x Signal ke atas DAN RSI>50 -> beli; ke bawah DAN RSI<50 -> jual; SL 1,5xATR(14); tutup saat berlawanan" dibuat, dipratinjau (20 baris; data palsu linear jadi tanpa sinyal), disimpan berstatus Berhenti; Parameter lalu Simpan mengembalikan ringkasan yang identik. Satu perbaikan CSS dari temuan PC: `fieldset` meluap 31 px, diperbaiki (`min-inline-size:0`). 375 px: tanpa scroll horizontal (docSW=375). Bukti: `docs/tasks/t8c-1-bukti/pc-800x600.jpg`, `hp-375.jpg`.
 
-**Push:** `git push origin main` gagal (github.com:443 tidak terjangkau); commit lokal ada. Coba ulang saat koneksi pulih.
+**Push:** percobaan pertama gagal (github.com:443 tidak terjangkau), dicoba ulang dan berhasil; `8143088` dan commit T8C-1 (`991eabf`, `3da1a58`) sudah di origin/main.
 
 
 ## Review (diisi perancang)
