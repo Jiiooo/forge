@@ -1,0 +1,382 @@
+# Panduan Pengguna TradeDesk
+
+Panduan ini menjelaskan cara memakai TradeDesk sehari-hari, dari membuka aplikasi sampai fitur lanjutan. Untuk memasang TradeDesk di laptop baru, baca [instalasi-laptop-baru.md](instalasi-laptop-baru.md).
+
+> **Status uji (2026-11-06).** Semua fitur di bawah sudah diuji di PC dengan akun demo. Yang **belum diuji nyata**:
+> - Bot `indicator_rules` berjalan sehari penuh dengan sinyal pasar sungguhan (uji T8C-2 ditunda).
+> - Di HP: pasang PWA, risk cockpit, template gambar, dan indikator Pine.
+> - Broker kedua (selain Exness): pemetaan simbol lintas-broker.
+> - Trading real: belum pernah dipakai sama sekali.
+>
+> Pakai fitur-fitur itu dengan hati-hati, sebaiknya dulu di akun demo.
+
+## Daftar isi
+1. [Membuka, login, dan menutup](#1-membuka-login-dan-menutup)
+2. [Chart: simbol, timeframe, watchlist](#2-chart-simbol-timeframe-watchlist)
+3. [Indikator MT5 dan Pine](#3-indikator-mt5-dan-pine)
+4. [Alat gambar dan template](#4-alat-gambar-dan-template)
+5. [Replay dan replay trading](#5-replay-dan-replay-trading)
+6. [Alert dan notifikasi](#6-alert-dan-notifikasi)
+7. [Panel order dan geser SL/TP](#7-panel-order-dan-geser-sltp)
+8. [Risk cockpit multi-akun](#8-risk-cockpit-multi-akun)
+9. [Tambah dan hapus akun](#9-tambah-dan-hapus-akun)
+10. [Bot](#10-bot)
+11. [Trading real (kunci tiga lapis)](#11-trading-real-kunci-tiga-lapis)
+12. [Akses dari HP dan PWA](#12-akses-dari-hp-dan-pwa)
+13. [Backup dan pemulihan](#13-backup-dan-pemulihan)
+14. [Pemecahan masalah](#14-pemecahan-masalah)
+
+---
+
+## 1. Membuka, login, dan menutup
+
+### Membuka
+Klik dua kali ikon **TradeDesk** di Desktop (atau cari "TradeDesk" di Start Menu).
+- Bila server belum jalan, ikon itu menyalakan server (jendela PowerShell kecil bernama "TradeDesk server", diperkecil di taskbar), menunggu sampai siap (maks 60 detik), lalu membuka jendela aplikasi (Edge/Chrome tanpa bilah alamat).
+- Server ikut menyalakan terminal MT5 tiap akun. Jangan tutup jendela "TradeDesk server" maupun terminal MT5 selama memakai aplikasi.
+- Bila server sudah jalan (misalnya dari autostart), ikon hanya membuka jendela aplikasi.
+
+Tanpa ikon, Anda juga bisa membuka http://127.0.0.1:8000 di browser setelah server jalan.
+
+### Login
+Isi **Password aplikasi** lalu klik **Masuk**. Ini password aplikasi TradeDesk yang Anda buat sendiri saat instalasi, **bukan** password akun broker. TradeDesk tidak pernah meminta atau menyimpan password broker; login broker selalu Anda lakukan di terminal MT5.
+
+Lupa password aplikasi? Set ulang di PC (semua sesi lama otomatis keluar):
+```
+cd backend
+.venv\Scripts\python -m tradedesk.auth set-password
+```
+
+### Keluar dan menutup
+- Tombol **⎋ Keluar** di bilah atas: keluar dari sesi (server tetap jalan).
+- Menutup jendela aplikasi (×): bila jendela itu dibuka oleh ikon yang **menyalakan** server, server dan terminal MT5 akun-akun TradeDesk ikut dimatikan. Terminal MT5 lain tidak disentuh. Bila server sudah jalan sebelumnya (autostart), menutup jendela tidak mematikan apa pun.
+- Posisi terbuka **tidak** ditutup saat aplikasi dimatikan; posisi tetap ada di broker. Bot yang sedang berjalan menjadi berhenti sementara (lihat [Bot](#10-bot)).
+
+### Bilah atas
+| Bagian | Fungsi |
+|---|---|
+| Pemilih akun + label **DEMO**/**REAL** | Akun aktif untuk chart dan order |
+| 🔍 | Cari simbol |
+| Timeframe | Ganti timeframe |
+| **ƒ Indikator** | Dialog indikator |
+| **⏪ Replay** | Mode replay |
+| **⏰ Alert** (Alt+A) | Tambah alert harga |
+| **⚙ Simbol** | Pengaturan → pemetaan simbol |
+| Badge kesehatan | Status akun (lihat [Pemecahan masalah](#14-pemecahan-masalah)) |
+| **⎋ Keluar** | Keluar sesi |
+
+---
+
+## 2. Chart: simbol, timeframe, watchlist
+
+- **Ganti simbol:** klik 🔍 (Cari simbol), ketik nama (misalnya `XAUUSD`), pilih dari daftar. Nama simbol bisa berbeda antar broker (Exness memakai akhiran seperti `XAUUSDm`).
+- **Ganti timeframe:** pilih di bilah atas.
+- **Riwayat:** chart memuat 1000 bar; geser ke kiri untuk memuat bar lebih lama (maks 5000 per permintaan).
+- **Watchlist (per akun):** di panel samping tab **Watchlist**. Ketik di kolom "Tambah simbol…" lalu Enter atau **＋**. Klik baris untuk membuka simbolnya di chart. **✕** menghapus dari watchlist. Kolom: Simbol, Bid, Chg%.
+- **Pemetaan simbol (⚙ Simbol):** menghubungkan nama simbol broker ke nama kanonik (misalnya `XAUUSDm` → `XAUUSD`). Dipakai risk cockpit untuk order ke beberapa akun. Periksa dan konfirmasi usulan pemetaan di sini.
+- **Di HP:** navigasi bawah berisi Chart, Watchlist, Trade, Akun.
+
+---
+
+## 3. Indikator MT5 dan Pine
+
+Buka **ƒ Indikator**. Dialog punya dua bagian: **MT5** dan **Pine**.
+
+### 38 indikator MT5
+Indikator ini dihitung sama persis dengan MT5 (diuji terhadap nilai ekspor MT5).
+1. Pilih **MT5**, ketik di "Cari indikator…" (misalnya RSI, MACD, Bollinger).
+2. Klik **Tambah**. Indikator yang sama boleh dipasang **lebih dari sekali** (misalnya MA 20 dan MA 50).
+3. Klik **⚙** pada indikator terpasang untuk mengatur:
+   - **Parameter** (periode, harga, metode, dll.). Isian salah ditandai ("Isi angka", "Harus bilangan bulat").
+   - **Gaya**: Garis, Histogram, Titik, atau Panah, plus warna.
+   - **Level (pisah koma)**, misalnya `30,70` untuk RSI.
+4. **Tampilkan/Sembunyikan** atau **✕** untuk menghapus. **⏰ Buat alert** membuat alert indikator dari indikator itu (lihat [Alert](#6-alert-dan-notifikasi)).
+
+### Indikator Pine kustom (dari TradingView)
+1. Di bagian **Pine**, klik **＋ Skrip baru**.
+2. Isi **Nama**, lalu tempel kode Pine **v5/v6** yang berupa `indicator()` (strategi tidak didukung). Batas ukuran 64 KB.
+3. Klik **Periksa** untuk mencari masalah, lalu **Simpan**.
+4. Klik **＋** di samping nama skrip untuk memasangnya di chart. **✎** mengubah, **✕** menghapus skrip.
+
+Catatan:
+- Skrip dijalankan di sandbox terisolasi di browser, memakai pustaka PineTS. Tidak semua fungsi Pine didukung; bila hasilnya aneh, bandingkan dulu dengan TradingView.
+- Alert **tidak tersedia** untuk indikator Pine. Pakai indikator MT5 bila butuh alert atau bot.
+
+---
+
+## 4. Alat gambar dan template
+
+### Bilah alat gambar (kiri chart)
+Klik ikon alat, lalu klik titik-titik di chart. Tombol **›** membuka submenu alat sejenis (garis, Fibonacci, Pitchfork, pola, Long/Short, teks, dll.). Tandai **★** di menu alat untuk menaruhnya di bar favorit.
+
+Tombol lain di bilah:
+| Tombol | Fungsi |
+|---|---|
+| Kursor | Kembali ke mode pilih |
+| 📏 Ukur | Ukur rentang tanggal dan harga |
+| 🔍 Zoom | Zoom in/out, reset tampilan chart |
+| 🧲 Magnet | Mati / Weak magnet / Strong magnet (menempel ke OHLC) |
+| ✎ Tetap di mode gambar | Alat tidak lepas setelah satu gambar |
+| 🔒 Kunci semua gambar | Mencegah gambar tergeser |
+| 👁 Sembunyikan | Sembunyikan gambar / indikator / posisi & order / semua |
+| 🗑 Hapus | Hapus semua gambar dan/atau indikator |
+| ↶ ↷ | Undo (Ctrl+Z) / Redo (Ctrl+Y) |
+
+Delete/Backspace menghapus gambar terpilih; Esc membatalkan gambar yang sedang dibuat.
+
+### Mengatur satu gambar
+Klik gambar untuk membuka panel kecil melayang: **⚙ Pengaturan** (Warna, Tebal, Teks, garis putus-putus ┄, **Timeframe** tempat gambar tampil), **⧉ Klon**, **🔒 Kunci**, **👁 Sembunyikan**, **⏰ Tambah alert pada gambar**, **🗑 Hapus**.
+
+Daftar semua gambar simbol ini ada di tab **Gambar** (panel bawah): sembunyikan, kunci, atau hapus dari sana.
+
+Gambar disimpan di server per simbol, jadi tampil juga di HP.
+
+### Template
+Di panel gambar ada menu **Template ▾**:
+- **Simpan sebagai template…** → isi nama → simpan gaya gambar ini.
+- Pilih template untuk menerapkan gaya ke gambar terpilih.
+- **★ Jadikan bawaan**: gambar baru dari alat itu langsung memakai template ini.
+- **✕** menghapus template.
+
+---
+
+## 5. Replay dan replay trading
+
+Replay memutar ulang pasar bar demi bar untuk latihan. Tidak ada order sungguhan yang dikirim.
+
+1. Klik **⏪ Replay**.
+2. **✂** Klik bar awal di chart, atau ketik tanggal ("Lompat ke tanggal").
+3. Kendali di bilah replay:
+   - **Putar/Jeda** (Spasi), **⏭ Maju 1 bar** (Shift+→), **⏮ Mundur 1 bar** (Shift+←).
+   - **⏩ Kembali ke realtime**, **✕ Keluar replay** (Esc membatalkan pemilihan bar).
+4. **Replay trading (simulasi):** isi Lot, SL dan TP (opsional), lalu klik **BUY** atau **SELL**. Posisi simulasi tampil di chart dan ditutup otomatis saat SL/TP tersentuh. Tutup manual per posisi atau "Tutup semua posisi replay". Hasil sesi tampil di bilah replay.
+5. Riwayat sesi replay ada di tab **Jurnal** (bagian "Sesi replay"); 🗑 menghapus sesi.
+
+Selama replay, chart tidak bisa dipakai untuk order sungguhan.
+
+---
+
+## 6. Alert dan notifikasi
+
+Alert dipantau oleh **server**, bukan browser. Jadi alert tetap jalan walau jendela aplikasi atau HP ditutup, **selama server dan terminal MT5 di PC menyala**.
+
+### Jenis alert
+- **Alert harga:** klik **⏰ Alert** (Alt+A) → pilih **Harga** → isi harga dan kondisi → **Buat alert**.
+- **Alert gambar:** klik garis/gambar di chart → **⏰ Tambah alert pada gambar**. Untuk gambar bergaris banyak, pilih Garis utama (A–B), Garis atas, atau Garis bawah. Bila gambarnya dihapus, alert ikut dibatalkan.
+- **Alert indikator MT5:** dari **⏰ Alert** → **Indikator**, atau dari **⏰ Buat alert** di dialog indikator. Pilih indikator dan garisnya, lalu kondisi:
+  - Melewati nilai (ke atas / ke bawah / dua arah),
+  - Memotong garis lain (ke atas / ke bawah / dua arah),
+  - Berubah arah (berbalik naik / turun / dua-duanya),
+  - Berubah warna (untuk indikator berwarna).
+  Alert indikator dievaluasi tiap ±5 detik saat bar ditutup.
+
+### Mengelola alert
+Tab **Alert** (panel bawah) menampilkan Simbol, Kondisi, Harga, Status, Pesan. **↻** mengaktifkan ulang alert yang sudah terpicu, **✕** menghapus. Alert bertanda "lama" (RSI/SMA/EMA bentuk lama) tetap berjalan.
+
+### Notifikasi Web Push
+1. Di tab **Alert**, klik **Aktifkan notifikasi**, lalu izinkan di browser.
+2. Klik **Kirim uji** untuk mencoba. Bila berhasil tertulis "Notifikasi aktif di perangkat ini."
+3. Ulangi di tiap perangkat (PC, HP). Di HP, Web Push butuh alamat **HTTPS** lewat Tailscale (lihat [bagian 12](#12-akses-dari-hp-dan-pwa)). Di iPhone, pasang dulu sebagai PWA.
+
+---
+
+## 7. Panel order dan geser SL/TP
+
+> Semua latihan sebaiknya di akun **DEMO**. Akun real memerlukan kunci tiga lapis ([bagian 11](#11-trading-real-kunci-tiga-lapis)).
+
+### Mengirim order
+Panel order (di HP: tab **Trade**):
+1. Pilih **Akun** (label DEMO atau AKUN REAL terlihat jelas).
+2. Pilih jenis: **Market**, **Limit**, atau **Stop**. Untuk Limit/Stop isi **Harga**.
+3. Ukuran: isi **Lot** langsung, atau pakai **Lot dari %** (isi **Risiko %** dan SL, lot dihitung otomatis).
+4. **SL** dan **TP**: kosong berarti tanpa SL/TP.
+5. Klik **BUY** atau **SELL** → periksa jendela **Konfirmasi order** → konfirmasi.
+
+Status order: Dalam antrian, Tereksekusi, Order terpasang, atau Ditolak. Bila muncul "Status belum pasti — cek tab Jurnal", jangan langsung mengirim ulang; cek tab **Jurnal** dan terminal MT5 dulu.
+
+Batas lot dan deviation per akun diatur di **Setelan trading akun** (Batas lot 0–100, Deviation 0–1000 point).
+
+### Order dari gambar Long/Short
+Gambar alat Long/Short Position di chart, lalu pilih **Kirim order dari gambar**. Harga, SL, TP, dan R:R diambil dari gambar; lot dari Risiko %. Tetap ada konfirmasi.
+
+### Panel bawah
+| Tab | Isi |
+|---|---|
+| Posisi | Posisi terbuka: **Ubah SL/TP**, **Tutup posisi** (bisa sebagian lewat "Lot tutup") |
+| Order | Pending order: **Ubah order**, **Batalkan order** |
+| Riwayat | Deal yang sudah selesai (misalnya Hari ini) |
+| Jurnal | Semua perintah yang dikirim aplikasi dan hasilnya, plus sesi replay |
+| Alert, Gambar, Cockpit, Akun | Lihat bagian masing-masing |
+
+Bagian atas panel menampilkan Balance, Equity, Margin, Free, dan P/L.
+
+### Geser-untuk-ubah SL/TP
+Garis posisi, SL, TP, dan pending order tampil di chart. Seret garis SL/TP (atau garis harga pending order) ke harga baru. Muncul chip dengan harga baru: klik **✓** untuk mengirim perubahan atau **✕** untuk membatalkan. Tidak ada yang dikirim sebelum Anda klik ✓.
+
+---
+
+## 8. Risk cockpit multi-akun
+
+Tab **Cockpit** untuk membuka posisi yang sama di beberapa akun sekaligus dengan risiko terukur.
+1. Isi **Simbol (kanonik)** (misalnya `XAUUSD`; pemetaan ke nama tiap broker diambil dari ⚙ Simbol), arah **BUY/SELL**, **Market** atau **Limit** (Limit wajib isi Entry), **SL** (wajib), TP (opsional), dan risiko.
+2. Klik **Hitung**. Tiap akun mendapat baris: Lot, Risiko $, Risiko %, Margin, Free sesudah, Spread.
+3. Centang akun yang ingin dipakai, lalu **Konfirmasi semua yang dicentang**.
+   - Bila hitungan sudah lebih dari 60 detik, Anda diminta **Hitung** ulang.
+   - Bila ada akun real di daftar, muncul peringatan merah.
+4. **Risiko terbuka total** menampilkan risiko dari semua posisi terbuka lintas akun.
+
+Uji nyata cockpit baru di 2 akun demo Exness; broker lain belum diuji.
+
+---
+
+## 9. Tambah dan hapus akun
+
+Lihat di tab **Akun** (panel bawah). Setiap akun menampilkan Status, Umur tick, dan tombol **Restart**.
+
+### Tambah akun
+Syarat: ada folder template terminal bersih `D:\MT5\_template` (dibuat sekali, lihat [instalasi](instalasi-laptop-baru.md#5-siapkan-terminal-mt5-portable)) dan ruang disk minimal 2 GB.
+1. Klik **Tambah akun**.
+2. Isi id akun (3–32 karakter: huruf kecil, angka, tanda hubung; misalnya `exness-demo-3`) dan label bila perlu, lalu **Mulai**.
+3. Aplikasi menyalin terminal (Menyalin terminal…) lalu membuka terminal MT5 baru **di layar PC**.
+4. **Login akun broker di terminal itu** (centang **Save password** milik terminal bila ingin login ulang otomatis). Password tidak pernah masuk ke TradeDesk.
+5. Setelah akun terdeteksi, periksa login/server yang tampil, lalu **Simpan**. "Akun berhasil ditambahkan."
+6. Trading di akun real tetap terkunci; dibuka di langkah terpisah.
+
+**Batal** menutup terminal dan menghapus folder salinannya.
+
+Penambahan harus dilakukan di PC karena login broker dilakukan di terminal MT5.
+
+### Hapus akun
+1. Klik **Hapus** pada akun (minimal satu akun harus tersisa).
+2. Bila akun punya bot, hapus bot dulu. Bila ada posisi terbuka, aplikasi memperingatkan.
+3. Ketik id akun untuk konfirmasi, lalu **Hapus**. Terminal ditutup dan folder terminalnya dihapus (path folder ditampilkan).
+
+Id akun yang pernah dipakai tidak bisa dipakai lagi.
+
+---
+
+## 10. Bot
+
+Bot membuka dan menutup posisi otomatis menurut strategi. Panel samping, tab **Bot**.
+
+> **Belum diuji nyata:** bot `indicator_rules` belum dijalankan sehari penuh dengan sinyal pasar sungguhan. Pakai di akun **demo** dulu dan awasi.
+
+### Aturan keamanan bawaan
+- Bot hanya jalan di akun **demo**. Di akun real bot berstatus "Diblokir: akun bukan demo" kecuali tiga kunci real lengkap ([bagian 11](#11-trading-real-kunci-tiga-lapis)).
+- Sebelum setiap order, server memeriksa berurutan: saklar mati, mode akun, status berjalan, SL, batas lot, risiko, jumlah posisi, rugi harian.
+- Setelah server restart, bot yang berjalan menjadi **Dijeda**; tekan **Mulai** lagi.
+
+### Membuat bot
+1. Pilih **Strategi**:
+   - `sma_cross`: persilangan SMA cepat dan lambat, SL/TP dari ATR (SMA cepat, SMA lambat, Periode ATR, SL × ATR, TP × ATR, 0 = tanpa).
+   - `indicator_rules`: aturan dari indikator MT5 (lihat di bawah).
+2. Bot memakai akun, simbol, dan timeframe chart yang aktif.
+3. Klik **Buat bot**. Bot dibuat dalam status **Berhenti**.
+4. Atur **Batas**: Lot maks, Risiko/order %, Posisi maks, Rugi harian %. Simpan dengan **Simpan batas**. **Parameter** → **Simpan parameter** untuk mengubah parameter strategi.
+5. Klik **Mulai**. **Jeda** menghentikan sementara. **Hapus** menghapus bot.
+6. **Tutup posisi bot** menutup semua posisi milik bot itu (dengan konfirmasi). **Kejadian** menampilkan log bot (dimulai, order dikirim, ditolak, dijeda, dll.).
+
+### Strategi `indicator_rules`
+- Dua sisi: **Beli** dan **Jual**. Tiap sisi maksimal **2 kondisi** yang harus benar bersamaan (DAN). Sisi tanpa kondisi tidak dipakai.
+- Kondisi memakai 38 indikator MT5 dengan pilihan yang sama seperti alert indikator (melewati nilai, memotong garis lain dari indikator yang sama, berubah arah, berubah warna).
+- Bila kondisi beli terpenuhi saat ada posisi jual, bot berniat menutup posisi lawan. Tanda "⚠ sinyal bertentangan" muncul bila beli dan jual benar bersamaan.
+- SL dan TP: **ATR** (Periode ATR, Kali ATR) atau **Jarak harga**.
+- **Pratinjau**: menampilkan hasil aturan di 20 bar terakhir (niat buka/tutup per bar) tanpa mengirim order. Pakai ini untuk memastikan aturan bekerja seperti yang Anda maksud sebelum menekan Mulai.
+
+### Saklar mati (kill switch)
+Tombol **Matikan semua bot**: server langsung menolak **semua** order bot. Posisi terbuka **tidak** ditutup. Status berubah menjadi "Saklar mati: aktif". Klik **Nyalakan bot** untuk melepasnya.
+
+### Status bot
+Berjalan, Berhenti, Dijeda, "Berhenti: rugi harian" (lanjut di hari broker baru), "Dijeda: perintah tidak pasti" (cek Jurnal dulu, lalu **Buka blokir**), "Dijeda: strategi error", "Diblokir: akun bukan demo".
+
+---
+
+## 11. Trading real (kunci tiga lapis)
+
+> ⚠️ **PERINGATAN.** Order di akun real memakai **uang sungguhan** dan **tidak bisa dibatalkan**. Fitur ini belum pernah dipakai untuk order real. Lakukan audit keamanan dan uji sendiri di demo sebelum membukanya. Akun `contest` diperlakukan sebagai real.
+
+Akun real terkunci secara bawaan. Order real (manual maupun bot) hanya lolos bila **ketiga** kunci terbuka:
+
+1. **Kunci server:** variabel lingkungan `TRADEDESK_ALLOW_REAL=1` (persis `1`) saat server dinyalakan. Tanpa ini, server menolak semua order real apa pun yang ada di UI. Ini sengaja tidak diatur oleh skrip mana pun; Anda harus menyetelnya sendiri di jendela yang menjalankan server.
+2. **Saklar akun:** tab **Akun** → **Izinkan trading real** pada akun real → masukkan ulang password aplikasi dan ketik id akun → konfirmasi. Saklar terikat ke login/server akun; bila identitas akun berubah, saklar harus dinyalakan ulang. Matikan dengan **Matikan trading real**.
+3. **Saklar bot** (khusus bot): di kartu bot, ketik id bot lalu **Izinkan bot di real**. Matikan dengan **Matikan bot di real**.
+
+Panel order dan cockpit menampilkan label merah "REAL — order memakai uang sungguhan" dan jendela konfirmasi bertuliskan "AKUN REAL". Bila kunci kurang, muncul "Order diblokir: kunci trading real belum lengkap".
+
+Cara paling aman menutup trading real: jalankan server tanpa `TRADEDESK_ALLOW_REAL` (cara bawaan ikon Desktop).
+
+---
+
+## 12. Akses dari HP dan PWA
+
+TradeDesk bisa dibuka dari HP **hanya lewat HTTPS Tailscale**. Server tidak pernah dibuka ke Wi-Fi/LAN biasa.
+
+Persiapan sekali (lihat [instalasi bagian 8](instalasi-laptop-baru.md#8-opsional-akses-dari-hp-lewat-tailscale)): Tailscale terpasang dan login dengan akun yang sama di PC dan HP, Serve dan HTTPS Certificates aktif di tailnet.
+
+Pemakaian:
+1. Pastikan Tailscale di PC **tersambung** (ikon tray). Ikon Desktop TradeDesk otomatis memakai mode Tailscale bila tersambung saat menyalakan server.
+2. Di HP, nyalakan Tailscale, lalu buka alamat `https://<nama-pc>.<tailnet>.ts.net` (dicetak skrip saat server jalan: "TradeDesk (HTTPS): https://…").
+3. Login dengan password aplikasi.
+
+Server mode PC saja (Tailscale mati saat dinyalakan) tidak bisa dibuka dari HP. Tutup aplikasi lalu buka ulang setelah Tailscale tersambung.
+
+### Pasang sebagai aplikasi (PWA)
+- **Android (Chrome):** menu ⋮ → **Tambahkan ke layar utama** / **Instal aplikasi**.
+- **iPhone (Safari):** tombol Bagikan → **Tambahkan ke Layar Utama**. Web Push di iPhone hanya jalan dari PWA yang terpasang.
+
+Nama menu di atas berasal dari browser, bukan TradeDesk, dan bisa sedikit berbeda per versi. Pemasangan PWA di HP **belum diuji nyata**.
+
+---
+
+## 13. Backup dan pemulihan
+
+- **Otomatis:** saat server start (bila backup terakhir lebih dari 24 jam) lalu tiap 24 jam, ke `backend\data\backups`. Disimpan 14 backup terbaru.
+- Isi database: akun, gambar, template, indikator Pine, alert, bot, jurnal, sesi replay, password aplikasi (hash).
+- Perintah (dari folder `backend`):
+```
+.venv\Scripts\python -m tradedesk.backup now
+.venv\Scripts\python -m tradedesk.backup list
+.venv\Scripts\python -m tradedesk.backup restore <file>
+```
+- `restore` hanya jalan saat **server mati** (tutup jendela aplikasi atau matikan server dulu). Database lama disimpan ke `backups\pre-restore-*` sebelum ditimpa.
+- Salin folder `backend\data\backups` ke flashdisk/cloud pribadi secara berkala bila ingin aman dari kerusakan disk.
+
+---
+
+## 14. Pemecahan masalah
+
+### "Server TradeDesk tidak berjalan atau tidak bisa dihubungi"
+Muncul di halaman login bila server mati.
+1. Tutup jendela, lalu buka lagi lewat ikon **TradeDesk** di Desktop.
+2. Bila ikon menampilkan kotak pesan "Server belum siap setelah 60 dtk" atau "Server berhenti sendiri", baca 20 baris log di kotak itu. Penyebab umum: password aplikasi belum diset, port 8000 dipakai, atau venv Python rusak.
+3. Log lengkap: `backend\data\logs\server-YYYY-MM-DD.log`.
+4. Cek manual di PC: buka http://127.0.0.1:8000/api/health → harus `{"ok":true,...}`.
+
+### Tailscale belum tersambung
+Pesan: "Tailscale belum tersambung (status: …)".
+- Klik ikon Tailscale di tray → **Connect**/login.
+- Bila tidak butuh HP, server tetap bisa jalan mode PC: ikon Desktop otomatis memakai mode PC bila Tailscale tidak tersambung.
+- "tailscale serve tidak selesai dalam 20 dtk" → aktifkan **Serve** dan **HTTPS Certificates** di admin console Tailscale (https://login.tailscale.com/admin/dns).
+- Autostart (task `TradeDesk`) **tidak** jatuh ke mode PC; ia gagal dan mencoba ulang tiap menit sampai Tailscale tersambung.
+
+### Status akun
+| Badge | Arti | Yang dilakukan |
+|---|---|---|
+| Memulai / Memulai ulang | Worker sedang menyambung | Tunggu |
+| Terhubung | Normal | – |
+| Terganggu | Tick terlambat/terputus sebentar | Tunggu; cek internet dan terminal MT5 |
+| **Perlu login** (NEEDS_LOGIN) | Terminal tidak login | Buka terminal MT5 akun itu, login akun broker, lalu klik **Coba lagi** |
+| **Akun tidak cocok** (IDENTITY_MISMATCH) | Terminal login ke akun lain (login/server beda dari yang terdaftar) | Login ke akun yang benar di terminal itu, lalu **Coba lagi**. Jangan login akun lain di folder terminal milik akun ini |
+| **Gagal** (FAILED) | Lebih dari 5 restart dalam 10 menit | Periksa terminal MT5 (terbuka? login? Algo Trading aktif?), log server, lalu **Coba lagi** atau **Restart** di tab Akun |
+
+### Port 8000 dipakai
+Server gagal start dengan pesan alamat sudah dipakai. Biasanya server TradeDesk lama masih hidup.
+- Bila memakai autostart: `powershell -ExecutionPolicy Bypass -File backend\restart-server.ps1` (jangan End/Run di Task Scheduler).
+- Tanpa autostart: `powershell -ExecutionPolicy Bypass -File backend\restart-server.ps1 -NoTask` mematikan server lama yang memegang port, lalu buka lagi lewat ikon Desktop.
+- Cek siapa yang memakai port: `netstat -ano | findstr :8000` lalu cari PID di Task Manager. Bila itu aplikasi lain, tutup aplikasi itu.
+
+### Lain-lain
+- **"Status belum pasti — cek tab Jurnal"**: perintah order tidak mendapat jawaban pasti. Cek tab Jurnal dan terminal MT5 sebelum mengirim ulang, agar tidak dobel.
+- **Bot tidak jalan setelah restart PC**: bot memang dijeda setelah restart; tekan **Mulai**.
+- **Notifikasi tidak muncul di HP**: pastikan membuka lewat alamat HTTPS (bukan http), izin notifikasi diberikan, lalu **Kirim uji**.
+- **Chart kosong untuk simbol tertentu**: simbol harus ada di Market Watch terminal MT5 akun itu dan nama simbolnya benar untuk broker itu.

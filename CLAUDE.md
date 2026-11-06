@@ -7,6 +7,8 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 2. [TODOS.md](TODOS.md): pekerjaan tertunda (catatan reviewer untuk review Tahap 2 dan 3).
 3. [mockup/index.html](mockup/index.html): acuan tampilan dan perilaku (±80 alat gambar + submenu, replay, panel order, tampilan HP, halaman "Rencana"). Data simulasi; mesin chart mockup hanya peraga, aplikasi nyata memakai KLineChart. Jalankan dengan `python -m http.server 8765 --directory mockup` (`.claude/launch.json`).
 
+4. Untuk pengguna: [docs/panduan-pengguna.md](docs/panduan-pengguna.md) (cara memakai semua fitur + pemecahan masalah) dan [docs/instalasi-laptop-baru.md](docs/instalasi-laptop-baru.md) (pasang dari nol di laptop Windows lain, pindah data, update). Perbarui keduanya bila UI, skrip, atau perintah berubah.
+
 ## Status saat ini
 - Tahap 0, 1a, 1b selesai. **Tahap 2 (trading manual) selesai dan lulus uji nyata di 2 akun demo** (2026-10-17). Rencana, review, dan hasil uji ada di [docs/designs/tahap-2-plan.md](docs/designs/tahap-2-plan.md). Uji nyata ulang: `scripts/tahap2_check.py`.
 - **Tahap 3 dan 4 selesai di PC** (Tahap 4: replay + replay trading + alert server + Web Push, uji nyata T6 2026-10-19). Rencana, review, dan hasil uji ada di [docs/designs/tahap-4-plan.md](docs/designs/tahap-4-plan.md).
