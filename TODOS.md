@@ -180,3 +180,17 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - Label sumbu Y memakai lipat desimal bawaan library.
 
 **Why:** Catatan review T7B-1, T7C-1. **Effort:** S · **Priority:** P3
+
+### Tahap 8: uji bot indicator_rules oleh pengguna (T8C-2 ditunda)
+
+**What:** Uji nyata bot `indicator_rules` ±1 hari pasar di akun **demo** dengan batas ketat (lot 0,01, posisi maks 1, rugi harian ≤ 2 %), mengikuti langkah di docs/tasks/t8c-2-uji-nyata-bot-indicator-rules.md: pratinjau → Mulai, cek masuk/keluar sesuai aturan, SL/TP, rem, restart, dan kill switch.
+
+**Why:** Ditunda pengguna 2026-11-06 ("ingin mengetest aplikasinya sendiri jika semua sudah di build"). Bot belum pernah berjalan dengan sinyal nyata; T8C-0/T8C-1 hanya diuji dengan tes + data palsu.
+
+**Effort:** M (human: ±1 hari pasar, cek berkala) · **Priority:** P1 sebelum memakai bot indicator_rules · **Depends on:** pasar buka, akun demo
+
+### Tahap 8: perbaikan kecil (P3)
+
+**What:** (1) `indicator_rules`: exception `mt5ind.compute` kini menjadikan kondisi salah tanpa event, jadi bot diam tanpa tanda; catat sebagai `strategy_error` (review T8C-0). (2) Close intent bisa terkirim dua kali bila posisi masih di snapshot pada bar berikutnya (kecil). (3) `sys.setswitchinterval(0.0005)` global di supervisor (review T8B-0); alternatif `ProcessPoolExecutor` bila bermasalah. (4) Bandingkan nilai alert dengan Data Window MT5 secara langsung (T8B-2 belum).
+
+**Why:** Catatan review T8B-0, T8B-2, T8C-0. **Effort:** S · **Priority:** P3

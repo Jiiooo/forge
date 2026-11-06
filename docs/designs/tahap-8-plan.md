@@ -1,6 +1,6 @@
 # Rencana Tahap 8: Alert dan bot memakai indikator MT5
 
-Status: **APPROVED oleh pengguna (2026-10-29)** setelah `/plan-eng-review` (D1–D10). Implementasi lewat docs/tasks/ mulai T8A-0.
+Status: **SELESAI di PC (2026-11-06)**. APPROVED 2026-10-29 (D1–D10). Selesai: T8A-0, T8A-1, T8B-0(+a), T8B-1(+a), T8B-2 (sebagian, Data Window MT5 belum), T8C-0, T8C-1, T8-Z. **T8C-2 ditunda**: uji bot oleh pengguna (TODOS).
 
 Catatan pemilihan: pengguna tidak memilih isi Tahap 8 (pertanyaan 2026-10-28, jawaban "tanpa preferensi"). Opus memilih kandidat ini karena paling dekat dengan hasil Tahap 7, risikonya rendah (bot diuji di demo), dan tidak butuh VPS atau akun broker baru. Kandidat lain (backtest, VPS, broker kedua) tetap di daftar "Belum termasuk".
 

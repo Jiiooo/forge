@@ -137,6 +137,7 @@ Tabel ini **menggantikan** penomoran di halaman Rencana mockup dan di CLAUDE.md;
 | 5 | HP, keamanan, VPS, multi-akun lanjutan | PWA, backup, risk cockpit (VPS dipindah ke Tahap 6, keputusan D2 2026-10-19) (perbandingan risiko per akun; kirim order ke banyak akun hanya untuk demo sampai teruji, konfirmasi per akun) |
 | 6 | VPS, EA & bot | VPS + autostart (D2 Tahap 5), lalu EA & bot setelah tahap 0–5 stabil (bot demo-only; dibuka untuk real lewat kunci tiga lapis Tahap 7, D8) |
 | 7 | Kelola akun, indikator MT5, Pine | Tambah/hapus akun dari UI (salin terminal, login di terminal), trading real dengan kunci tiga lapis (env + saklar akun + saklar bot), 38 indikator MT5 terverifikasi CSV emas, indikator Pine (PineTS di iframe sandbox). Rencana: docs/designs/tahap-7-plan.md |
+| 8 | Alert & bot indikator MT5 | Port Python 38 indikator MT5 (CSV emas), riwayat bar bersama, alert indikator MT5 di server (4 op), bot `indicator_rules` maks 2 kondisi AND + pratinjau. Rencana: docs/designs/tahap-8-plan.md |
 
 ### Uji beban Tahap 1a
 - Spike boleh dibangun kapan saja, tetapi **uji 48 jam dijalankan pada hari pasar buka** (Senin–Jumat, minimal 40 jam saat pasar forex buka). Simbol: `XAUUSD` dan `EURUSD` di setiap akun. `BTCUSD` dipakai sebagai cek tambahan di akhir pekan saja.

@@ -1,6 +1,6 @@
 # Tugas: T8C-2: Uji nyata bot `indicator_rules` 1 hari pasar di akun demo
 
-Status: SIAP
+Status: DITUNDA (uji oleh pengguna sendiri)
 Perancang: Opus · Pelaksana: Sonnet (memandu pengguna)
 
 ## Tujuan
@@ -66,3 +66,5 @@ Acuan:
 ## Laporan (diisi pelaksana)
 
 ## Review (diisi perancang)
+2026-11-06, Opus: **ditunda atas keputusan pengguna**, diteruskan oleh sesi koordinator: "untuk bot skip aja dulu karena saya ingin mengetest aplikasinya sendiri jika semua sudah di build". Sesi T8C-2 berhenti di persiapan (build lulus, health 2 akun sehat). Tidak ada restart, bot, atau order. Langkah di atas tetap menjadi panduan uji bila pengguna mau. Dicatat di TODOS.md.
+
