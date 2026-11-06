@@ -1,6 +1,6 @@
 # Tugas: T8C-1: UI form bot `indicator_rules` + pratinjau (frontend saja)
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -90,3 +90,10 @@ Status: SELESAI (frontend saja; backend tidak disentuh).
 
 
 ## Review (diisi perancang)
+2026-11-06, Opus: **diterima.**
+- Dicek ulang: `npm run build` penuh lulus; `npx vitest run` 556/556; backend dan `shared/` tidak berubah (diff 8143088..HEAD); semua commit ada di origin.
+- Tangkapan layar `t8c-1-bukti/pc-800x600.jpg`: ringkasan aturan terbaca ("Beli: MACD … DAN RSI(14) > 50 · Jual: … · SL 1.5×ATR(14) · tutup saat berlawanan"), bot berstatus Berhenti (tidak dijalankan), form "Beli" dengan label DAN.
+- Pemilih indikator diekstrak ke `alerts/Mt5Picker.tsx` dan dipakai alert + bot. Tes T8B-1 lulus tanpa diubah. Form ubah datar hanya untuk `sma_cross`; parameter bertingkat dijaga tes.
+- Catatan diterima: di bot, pembanding `cross_buffer`/`above_buffer` hanya buffer indikator yang sama (bot tidak punya instance chart). Bentuk lintas indikator tetap didukung backend dan dikirim utuh bila sudah ada.
+- Belum diuji: sinyal nyata (data palsu linear tanpa sinyal) dan bot berjalan. Keduanya masuk T8C-2.
+
