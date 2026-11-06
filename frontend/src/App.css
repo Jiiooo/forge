@@ -458,3 +458,7 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
 .rules-preview table { width: 100%; font-size: 12px; border-collapse: collapse; }
 .rules-preview td { padding: 2px 4px; border-bottom: 1px solid var(--border, #333); overflow-wrap: anywhere; }
 .bot-summary { overflow-wrap: anywhere; }
+.rules-side { min-inline-size: 0; width: 100%; box-sizing: border-box; }
+.cond-editor, .rules-form { box-sizing: border-box; width: 100%; }
+.cond-editor .ind-field { flex-direction: column; align-items: stretch; }
+.cond-editor .ind-field input:not([type=checkbox]), .cond-editor .ind-field select { width: 100%; }

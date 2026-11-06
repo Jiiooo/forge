@@ -72,5 +72,21 @@ Acuan:
 - Butuh keputusan desain UI di luar rencana
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI (frontend saja; backend tidak disentuh).
+
+**Dibuat/diubah**
+- `alerts/Mt5Picker.tsx` (baru): pemilih tipe + input indikator, dipakai bersama `Mt5AlertForm` dan `ConditionEditor`. `Mt5AlertForm` hanya mengganti blok JSX dengan komponen ini (DOM sama) dan mengekspor `valueBuffers`/`colorBuffers`/`ABSOLUTE_LEVEL`. Tes T8B-1 lulus tanpa diubah.
+- `bots/botRules.ts` (murni): draft <-> kondisi backend, `buildParams`, `describeCondition`, `describeBot`. `bots/ConditionEditor.tsx`, `bots/RulesForm.tsx` (form buat+ubah, SL/TP ATR/harga, TP opsional, keluar saat berlawanan, pratinjau 20 baris, konflik, peringatan pemanasan).
+- `BotsTab.tsx`: `ParamsForm` mengarah ke `RulesForm` bila `indicator_rules`; form angka datar (`FlatParamsForm`) hanya untuk strategi lain (`sma_cross` tak berubah). Ringkasan bot di kartu (`data-testid=bot-summary`). `NewBot` menampilkan `RulesForm` bila strategi `indicator_rules`.
+- `api.ts`: `params` bot jadi `Record<string, any>`, tipe `BotPreview`, `api.bots.preview`. CSS di `App.css`.
+
+**Ketidakcocokan dengan validator backend:** tidak ada. Catatan: kunci buffer/harga memakai huruf besar (`MAIN`, `SIGNAL`, `CLOSE`) mengikuti specs. Pembanding `cross_buffer`/`above_buffer` di bot hanya buffer lain pada indikator yang sama (bot tidak punya instance chart); bot tersimpan dengan pembanding indikator lain tetap dibaca dan dikirim utuh.
+
+**Tes:** `RulesForm.test.tsx` (11 tes: bentuk parameter, 0 kondisi ditolak, maks 2 kondisi, pratinjau 20 baris + konflik + pemanasan, galat 422, ubah tidak merusak parameter bertingkat, ringkasan, sma_cross tetap). `npm test` 556 lulus, `npm run build` penuh berhasil, `pytest` 963 lulus.
+
+**Uji browser** (server uji 8011, FakeMT5 dalam proses, DB/password uji sendiri di scratchpad; data pengguna tidak disentuh; bot TIDAK dijalankan; server uji sudah dimatikan): bot "MACD main x Signal ke atas DAN RSI>50 -> beli; ke bawah DAN RSI<50 -> jual; SL 1,5xATR(14); tutup saat berlawanan" dibuat, dipratinjau (20 baris; data palsu linear jadi tanpa sinyal), disimpan berstatus Berhenti; Parameter lalu Simpan mengembalikan ringkasan yang identik. Satu perbaikan CSS dari temuan PC: `fieldset` meluap 31 px, diperbaiki (`min-inline-size:0`). 375 px: tanpa scroll horizontal (docSW=375). Bukti: `docs/tasks/t8c-1-bukti/pc-800x600.jpg`, `hp-375.jpg`.
+
+**Push:** `git push origin main` gagal (github.com:443 tidak terjangkau); commit lokal ada. Coba ulang saat koneksi pulih.
+
 
 ## Review (diisi perancang)
