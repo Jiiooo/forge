@@ -219,7 +219,7 @@ Saklar darurat `-AllowHttp` (tanpa HTTPS, notifikasi tidak jalan) hanya untuk ke
 
 ## 9. Opsional: autostart saat Windows menyala
 
-Untuk laptop yang dibiarkan menyala terus. Butuh Autologon Windows dan PowerShell **Administrator**. Langkah lengkap, risiko, dan cara mencabut ada di [autostart.md](autostart.md). Ringkasnya:
+Untuk laptop yang dibiarkan menyala terus. Butuh PowerShell **Administrator**; task baru jalan setelah Anda login Windows (Autologon tidak dipakai). Langkah lengkap, risiko, dan cara mencabut ada di [autostart.md](autostart.md). Ringkasnya:
 ```
 powershell -ExecutionPolicy Bypass -File backend\install-autostart.ps1 -DryRun
 powershell -ExecutionPolicy Bypass -File backend\install-autostart.ps1

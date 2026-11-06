@@ -41,7 +41,6 @@ if ($Uninstall) {
             Remove-Item $backupFile
         }
     } else { Write-Warning 'autostart-power-backup.json tidak ada: pengaturan daya tidak dikembalikan.' }
-    Say 'Matikan Autologon sendiri (Sysinternals Autologon -> Disable) bila tidak dipakai lagi.'
     return
 }
 
@@ -52,12 +51,6 @@ Say "pengguna task: $user (logon interaktif, run only when user is logged on, bu
 Say "task TradeDesk          : at logon $user | $ps $actMain | working dir $backend | restart tiap 1 menit x999 | tanpa batas waktu | IgnoreNew"
 Say "task TradeDesk-watchdog dan TradeDesk-lock tidak dipasang lagi (dihapus bila ada). Pengecekan server kini dilakukan launcher desktop selama jendela TradeDesk terbuka."
 Say "daya AC: standby-timeout-ac 0 dan hibernate-timeout-ac 0 (nilai lama dicatat ke $backupFile; tidak ditimpa bila sudah ada)"
-
-# Cek autologon (hanya baca; skrip ini tidak pernah menulis registry)
-$al = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -ErrorAction SilentlyContinue).AutoAdminLogon
-if ($al -ne '1') {
-    Write-Warning 'Autologon BELUM aktif (AutoAdminLogon != 1). Tanpa itu, TradeDesk baru jalan setelah Anda login manual. Lihat docs\autostart.md (Sysinternals Autologon).'
-} else { Write-Host 'Autologon aktif (AutoAdminLogon=1).' }
 
 if ($DryRun) { Write-Host '[DryRun] selesai: tidak ada yang diubah.'; return }
 
