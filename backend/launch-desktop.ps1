@@ -123,6 +123,18 @@ if (-not $created) {
     exit 0
 }
 
+function Start-Server {
+    Remove-Item $logFile -ErrorAction SilentlyContinue
+    $inner = if ($mode -eq 'tailscale') { ".\run-tailscale.ps1" } else { ".\.venv\Scripts\python.exe -m tradedesk.api" }
+    $cmd = "`$Host.UI.RawUI.WindowTitle='TradeDesk server'; Set-Location '$backend'; $inner 2>&1 | ForEach-Object { `"`$_`" } | Tee-Object -FilePath '$logFile'"
+    $env:TRADEDESK_PORT = "$Port"
+    Say "Menyalakan server (mode $mode)..."
+    $p = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle Minimized `
+        -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd)
+    $null = $p.Handle
+    return $p
+}
+
 $serverProc = $null
 $splash = $null
 try {
@@ -145,14 +157,7 @@ try {
         if (-not (Test-Path (Join-Path $backend '..\frontend\dist\index.html'))) {
             Show-Error 'TradeDesk' "Frontend belum di-build.`nJalankan: cd frontend; npm run build"; exit 1
         }
-        Remove-Item $logFile -ErrorAction SilentlyContinue
-        $inner = if ($mode -eq 'tailscale') { ".\run-tailscale.ps1" } else { ".\.venv\Scripts\python.exe -m tradedesk.api" }
-        $cmd = "`$Host.UI.RawUI.WindowTitle='TradeDesk server'; Set-Location '$backend'; $inner 2>&1 | ForEach-Object { `"`$_`" } | Tee-Object -FilePath '$logFile'"
-        $env:TRADEDESK_PORT = "$Port"
-        Say "Menyalakan server (mode $mode)..."
-        $serverProc = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle Minimized `
-            -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd)
-        $null = $serverProc.Handle
+        $serverProc = Start-Server
     }
 
     # Tunggu health sampai 60 dtk.
@@ -174,7 +179,25 @@ try {
     Say "Membuka jendela aplikasi: $url"
     $app = Start-Process -FilePath $browser -ArgumentList $appArgs -PassThru
     $null = $app.Handle
-    $app.WaitForExit()
+    # Watchdog hanya selama jendela terbuka: cek /api/health tiap 5 menit; 3x gagal berturut-turut -> nyalakan ulang.
+    # Server milik launcher: matikan pohonnya lalu nyalakan lagi. Server dari luar (autostart): serahkan ke watchdog.ps1.
+    $fails = 0
+    $wdLog = Join-Path $dataDir 'logs\watchdog.log'
+    while (-not $app.WaitForExit(300000)) {
+        if ($serverProc) {
+            if (Test-Health) { $fails = 0; continue }
+            $fails++
+            if ($fails -lt 3) { continue }
+            $fails = 0
+            New-Item -ItemType Directory -Force -Path (Split-Path $wdLog) | Out-Null
+            Add-Content -Path $wdLog -Value ("{0} launcher: health gagal 3x, server dinyalakan ulang" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
+            & taskkill.exe /PID $serverProc.Id /T /F 2>&1 | Out-Null
+            Start-Sleep -Seconds 3
+            $serverProc = Start-Server
+        } else {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $backend 'watchdog.ps1') -Port $Port | Out-Null
+        }
+    }
     Say 'Jendela aplikasi ditutup.'
 } finally {
     if ($splash) { try { $splash.Close() } catch { } }
