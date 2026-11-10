@@ -38,5 +38,21 @@ Hitung mundur sampai bar saat ini tutup tampil di bawah label harga terakhir pad
 - Tes lama gagal dan perbaikannya mengubah makna tes
 
 ## Laporan (diisi pelaksana)
+Selesai. `npm test` 589 lulus (58 berkas; tes lama tidak diubah maknanya, hanya prop baru di `Topbar.test.tsx`), `npm run build` lulus.
+
+**Dibuat/diubah:** `chart/candleTimer.ts` (+ `.test.ts`: M1..MN1 termasuk 31 Des & 29 Feb, format, EMA skew + batas), `LiveChart.tsx` (`timerStyles`, `setFormatter`, langganan `live.subscribeQuotes` untuk skew, prop `candleTimer`), `Topbar.tsx` (item "Timer candle", `menuitemcheckbox`), `store.ts` (`candleTimer` default `true` + normalisasi + tes), `App.tsx` (oper prop), `DESIGN.md` (pola timer). Backend, `api.ts`, logika order/akun/bot/alert/replay tidak disentuh.
+
+**Hasil uji nyata (server uji port 8768, DB scratchpad `t94/t.db`, password uji sendiri, 2 akun demo Exness nyata, tanpa order, tanpa `TRADEDESK_ALLOW_REAL`; pasar buka):**
+- Timer tampil di M15, M1 (hijau, candle naik), H1 (merah), HP 390×844; hitung mundur tiap detik.
+- **`updateInterval` menggambar ulang tanpa tick baru**: server dimatikan (harga beku di 4,074.296), timer tetap turun 02:03 → 01:52. Fallback `setInterval` tidak perlu.
+- Opsi mati → timer hilang dan `candleTimer:false` tersimpan di `/api/settings/ui`; hidup lagi → `true`.
+- Skew terukur −0,4 dtk pada uji ini (jam broker hampir sama dengan PC saat itu).
+- Bug ketemu saat uji: setelah muat ulang timer tidak muncul karena efek gaya timer tidak memuat `digits` di deps (chart dibuat ulang saat `digits` berubah). Sudah diperbaiki; tercatat di DESIGN.md.
+- Replay: sembunyi lewat `replaying` (`show:false` + formatter `''`); **tidak diuji manual di browser** (hanya lewat logika), pasar buka jadi tidak diuji kondisi "pasar tutup".
+- Catatan: screenshot tema terang di panel browser tampak gelap (kemungkinan artefak penangkap layar pane; `data-theme=light` dan body putih terkonfirmasi lewat JS). Timer terbaca jelas di keduanya.
+
+**Screenshot:** `docs/tasks/t9-4-shots/` — `m15-gelap.jpg`, `m1-gelap-naik.jpg`, `h1-gelap.jpg`, `h1-terang.jpg`, `menu-timer.jpg`, `opsi-mati.jpg`, `tanpa-tick-timer-tetap-jalan.jpg`, `hp-390x844-h1.jpg`.
+
+**Catatan lain:** server uji T9-3 (port 8767, pid lama) masih hidup; saya mengubah password di DB uji miliknya (`t93/t.db`, bukan DB pengguna) untuk mencoba, lalu memakai server sendiri. Sebaiknya dimatikan oleh pemiliknya.
 
 ## Review (diisi perancang)

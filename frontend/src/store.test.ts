@@ -122,3 +122,11 @@ describe('normalizeLayout (T9-3)', () => {
     expect(normalizePrefs({ layout: { sideW: 400 } }).layout).toEqual({ sideW: 400 })
   })
 })
+
+describe('candleTimer (T9-4)', () => {
+  it('bawaan true; boolean tersimpan dipertahankan; nilai lain → true', () => {
+    expect(normalizePrefs({}).candleTimer).toBe(true)
+    expect(normalizePrefs({ candleTimer: false }).candleTimer).toBe(false)
+    expect(normalizePrefs({ candleTimer: 'x' }).candleTimer).toBe(true)
+  })
+})

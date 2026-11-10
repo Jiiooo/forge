@@ -53,6 +53,12 @@ Topbar 3 zona, panel resize, dan timer candle dibangun di T9-2…T9-4 (lihat ren
 - Layar ≤ 768 px: dialog menjadi bottom sheet. Ukuran dapat diubah ditunda ke T9-3.
 - Ikon: lucide per nama; emoji hanya untuk data pengguna (alat Ikon, `COLORS`) dan teks kanvas chart.
 
+## Pola timer candle (T9-4)
+- Hitung mundur tutup bar di bawah label harga terakhir: `extendTexts[0]` bawaan KLineChart (`position: 'below_price'`, `updateInterval: 1000`), teks dari `formatExtendText`. Latar ikut naik/turun (`--up`/`--down` via palet kanvas `CHART_PALETTE`), teks putih.
+- Waktu: `serverNow = Date.now() + skew`, skew = EMA 0,9/0,1 dari `quote.time_ms − Date.now()` (sampel di luar ±60 dtk dibuang). Tanpa skew (belum ada tick), saat replay, opsi mati, atau `serverNow > tutup + 2 mnt` teks kosong (tersembunyi).
+- Opsi: menu ⚙ → "Timer candle" (`menuitemcheckbox`), disimpan di `prefs.candleTimer` (bawaan `true`). Logika murni di `chart/candleTimer.ts`.
+- Chart dibuat ulang tiap `digits/tf/simbol/ready/offsetKnown/replaying` berubah, jadi efek gaya timer wajib memakai deps yang sama dengan efek pembuatan chart.
+
 ## Contoh
 Benar:
 ```tsx

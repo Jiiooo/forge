@@ -56,6 +56,7 @@ export interface UiPrefs {
   indicatorNote?: 'macd'          // catatan sekali tampil: MACD lama diganti MACD gaya MT5 (dihapus saat dialog dibuka)
   drawing: DrawingPrefs
   layout?: LayoutPrefs
+  candleTimer: boolean            // T9-4: hitung mundur tutup bar di bawah label harga
 }
 
 export const DEFAULT_DRAWING: DrawingPrefs = { favorites: [], lastByGroup: {}, color: '#2962ff', width: 1, magnet: 'off', stay: false, favbar: false }
@@ -130,6 +131,7 @@ export const DEFAULT_PREFS: UiPrefs = {
   chartType: 'candle_solid',
   indicators: defaultIndicators(),
   drawing: DEFAULT_DRAWING,
+  candleTimer: true,
 }
 
 const isStr = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 32
@@ -194,6 +196,7 @@ export function normalizePrefs(raw: unknown): UiPrefs {
     indicators: ind.list,
     ...(note ? { indicatorNote: 'macd' as const } : {}),
     drawing: normalizeDrawing(r.drawing),
+    candleTimer: typeof r.candleTimer === 'boolean' ? r.candleTimer : true,
     ...(layout ? { layout } : {}),
   }
 }

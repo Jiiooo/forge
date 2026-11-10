@@ -7,7 +7,7 @@ function setup(over: Partial<React.ComponentProps<typeof Topbar>> = {}) {
     accounts: [{ id: 'a1', broker: 'Exness', login: 1 } as never], health: {}, accountId: 'a1', onAccount: vi.fn(),
     symbolLabel: 'XAUUSD', onOpenSymbol: vi.fn(), tf: 'M15', onTf: vi.fn(), chartType: 'candle' as never, onChartType: vi.fn(),
     onOpenIndicators: vi.fn(), onAlert: vi.fn(), replayOn: false, onReplay: vi.fn(), onOpenSymbolMap: vi.fn(),
-    theme: 'system', onTheme: vi.fn(), onLogout: vi.fn(), ...over,
+    theme: 'system', onTheme: vi.fn(), candleTimer: true, onCandleTimer: vi.fn(), onLogout: vi.fn(), ...over,
   }
   render(<Topbar {...props} />)
   return props
@@ -51,6 +51,15 @@ describe('menu pengaturan di Topbar', () => {
     fireEvent.click(screen.getByLabelText('Pengaturan'))
     fireEvent.mouseDown(document.body)
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('item Timer candle: menuitemcheckbox, aria-checked ikut prefs, klik membalik nilai', () => {
+    const p = setup()
+    fireEvent.click(screen.getByLabelText('Pengaturan'))
+    const item = screen.getByRole('menuitemcheckbox', { name: 'Timer candle' })
+    expect(item.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(item)
+    expect(p.onCandleTimer).toHaveBeenCalledWith(false)
   })
 
   it('TF kontrol segmen: tombol aktif aria-pressed dan klik memanggil onTf', () => {

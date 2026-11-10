@@ -226,6 +226,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
         replayOn={replaying} onReplay={replay.toggle} onAlert={() => setDialog('alert')}
         onOpenIndicators={() => setDialog('indicators')} onOpenSymbolMap={() => setDialog('symbolmap')}
         theme={prefs.theme} onTheme={(theme) => updatePrefs((p) => ({ ...p, theme }))}
+        candleTimer={prefs.candleTimer} onCandleTimer={(candleTimer) => updatePrefs((p) => ({ ...p, candleTimer }))}
         onLogout={() => api.logout().finally(onLogout)}
       />
       <KillSwitch />
@@ -241,6 +242,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
                      positions={trading.positions} orders={trading.orders} canTrade={ready && unlocked}
                      onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
+                     candleTimer={prefs.candleTimer}
                      replay={replay.source} onPickBar={replay.mode === 'pick' ? replay.pickBar : undefined}>
             <ReplayBar replay={replay} />
             <AlertLines chart={chart} alerts={alerts.alerts} symbol={per.symbol} monitored={alerts.monitored}

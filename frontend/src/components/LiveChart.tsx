@@ -15,6 +15,7 @@ import { benchCount, runBench, type BenchResult } from '../drawing/bench'
 import type { CursorMode } from '../drawing/catalog'
 import type { ReplaySource } from '../replay/useReplay'
 import { useResolvedTheme } from '../theme'
+import { STALE_AFTER_MS, barCloseMs, formatCountdown, updateSkew } from '../chart/candleTimer'
 import { X } from 'lucide-react'
 
 const PERIOD: Record<Tf, Period> = {
@@ -52,6 +53,7 @@ interface Props {
   cursor?: CursorMode
   replay?: ReplaySource                       // bar replay aktif: data dari pengendali replay, bukan live
   onPickBar?: (timestamp: number) => void     // mode pilih bar awal replay: klik bar → panggil
+  candleTimer?: boolean                       // hitung mundur tutup bar di bawah label harga (opsi menu ⚙)
   children?: ReactNode                        // elemen di atas chart (properti gambar, tombol Selesai)
 }
 
@@ -97,9 +99,22 @@ export function chartStyles(theme: 'dark' | 'light') {
   }
 }
 
+/** Gaya timer candle: teks tambahan di bawah label harga terakhir; warna ikut naik/turun dari token tema. */
+export function timerStyles(theme: 'dark' | 'light', show: boolean) {
+  const c = CHART_PALETTE[theme]
+  const bg = (d: { current: KLineData | null }) => (d.current && d.current.close < d.current.open ? c.down : c.up)
+  return {
+    candle: { priceMark: { last: { extendTexts: [{
+      show, position: 'below_price', updateInterval: 1000, color: '#ffffff', size: 11, family: CHART_FONT, weight: 'normal',
+      paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2, borderSize: 0, borderStyle: 'solid', borderColor: 'transparent',
+      borderRadius: 2, backgroundColor: bg,
+    }] } } },
+  }
+}
+
 export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators, health,
                             positions = [], orders = [], canTrade = false, onChart, hideIndicators = false,
-                            hidePositions = false, cursor = 'cross', replay, onPickBar, children }: Props) {
+                            hidePositions = false, cursor = 'cross', replay, onPickBar, candleTimer = true, children }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const chartRef = useRef<Chart | null>(null)
   const [error, setError] = useState('')
@@ -238,6 +253,29 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
 
   useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
   useEffect(() => { chartRef.current?.setStyles(chartStyles(theme) as never) }, [theme])
+
+  // timer candle: skew jam server dari quote live (hanya akun/simbol aktif)
+  const skewRef = useRef<number | null>(null)
+  useEffect(() => {
+    skewRef.current = null
+    return live.subscribeQuotes(accountId, symbol, (q) => { skewRef.current = updateSkew(skewRef.current, q.time_ms - Date.now()) })
+  }, [accountId, symbol])
+  // tanpa skew (belum ada tick / pasar tutup) timer tersembunyi; jalan lagi setelah chart dibuat ulang (ready/tf/simbol)
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart) return
+    chart.setStyles(timerStyles(theme, candleTimer && !replaying) as never)
+    chart.setFormatter({
+      formatExtendText: ({ data }) => {
+        const skew = skewRef.current
+        if (!candleTimer || replayRef.current || skew === null) return ''
+        const now = Date.now() + skew
+        const close = barCloseMs(data.timestamp, tf)
+        if (now > close + STALE_AFTER_MS) return ''
+        return formatCountdown(close - now, tf) ?? ''
+      },
+    })
+  }, [theme, candleTimer, replaying, tf, symbol, digits, accountId, ready, offsetKnown])   // sama dengan deps pembuatan chart
   useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, shownIndicators, appliedRef.current) }, [shownIndicators, scriptsVersion])
 
   // lapisan gambar mendapat chart setelah data awal masuk (overlay butuh bar untuk memetakan waktu)
