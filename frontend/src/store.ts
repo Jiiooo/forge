@@ -25,7 +25,11 @@ export interface DrawingPrefs {
   favbar: boolean                 // tampilkan bar favorit di chart
 }
 
+export type ThemePref = 'system' | 'dark' | 'light'
+export const THEME_PREFS: ThemePref[] = ['system', 'dark', 'light']
+
 export interface UiPrefs {
+  theme: ThemePref
   account?: string
   perAccount: Record<string, { symbol: string; tf: Tf }>
   chartType: ChartType
@@ -101,6 +105,7 @@ function normalizeIndicators(raw: unknown): { list: IndicatorInstance[]; macd: b
 }
 
 export const DEFAULT_PREFS: UiPrefs = {
+  theme: 'system',
   perAccount: {},
   chartType: 'candle_solid',
   indicators: defaultIndicators(),
@@ -134,6 +139,7 @@ export function normalizePrefs(raw: unknown): UiPrefs {
   const ind = normalizeIndicators(r.indicators)
   const note = ind.macd || r.indicatorNote === 'macd'
   return {
+    theme: THEME_PREFS.includes(r.theme as ThemePref) ? (r.theme as ThemePref) : 'system',
     account: typeof r.account === 'string' ? r.account : undefined,
     perAccount,
     chartType: CHART_TYPES.some((c) => c.id === r.chartType) ? (r.chartType as ChartType) : DEFAULT_PREFS.chartType,

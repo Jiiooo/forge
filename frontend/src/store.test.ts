@@ -93,3 +93,13 @@ describe('migrasi indikator lama → instance MT5 (T7B-1)', () => {
     expect(p.indicators).toHaveLength(20)
   })
 })
+
+describe('normalizePrefs theme', () => {
+  it('bawaan system; nilai valid dipertahankan; rusak kembali ke system', () => {
+    expect(normalizePrefs({}).theme).toBe('system')
+    expect(normalizePrefs({ theme: 'light' }).theme).toBe('light')
+    expect(normalizePrefs({ theme: 'dark' }).theme).toBe('dark')
+    expect(normalizePrefs({ theme: 'neon' }).theme).toBe('system')
+    expect(normalizePrefs({ theme: 5 }).theme).toBe('system')
+  })
+})

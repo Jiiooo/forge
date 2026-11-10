@@ -15,3 +15,8 @@
 ## Dependensi PineTS (runtime)
 
 `acorn`, `acorn-walk`, `astring` (lisensi MIT, terkandung dalam bundel PineTS). `npm audit`: 0 kerentanan pada 2026-10-28.
+
+## Font dan ikon antarmuka (Tahap 9)
+
+- `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono` (font IBM Plex, SIL Open Font License 1.1), dibundel lokal subset latin, tanpa CDN.
+- `lucide-react` (ISC), diimpor per ikon.

@@ -14,6 +14,7 @@ import { money } from '../trading/validate'
 import { benchCount, runBench, type BenchResult } from '../drawing/bench'
 import type { CursorMode } from '../drawing/catalog'
 import type { ReplaySource } from '../replay/useReplay'
+import { useResolvedTheme } from '../theme'
 
 const PERIOD: Record<Tf, Period> = {
   M1: { type: 'minute', span: 1 }, M5: { type: 'minute', span: 5 }, M15: { type: 'minute', span: 15 },
@@ -53,6 +54,48 @@ interface Props {
   children?: ReactNode                        // elemen di atas chart (properti gambar, tombol Selesai)
 }
 
+const CHART_FONT = "'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif"
+/** Palet kanvas per tema (kanvas tidak bisa memakai var() CSS; nilai sama dengan tokens.css). */
+const CHART_PALETTE = {
+  dark: { grid: '#232733', axis: '#363a45', text: '#8f93a0', crossLine: '#787b86', crossBg: '#363a45', crossText: '#d1d4dc', sep: '#2a2e39', up: '#089981', down: '#f23645', tip: '#d1d4dc' },
+  light: { grid: '#eef0f6', axis: '#c9cdd8', text: '#5d606b', crossLine: '#787b86', crossBg: '#131722', crossText: '#ffffff', sep: '#e0e3eb', up: '#089981', down: '#f23645', tip: '#131722' },
+} as const
+
+/** Gaya KLineChart (grid, sumbu, teks, crosshair, candle) dari palet tema. Tidak menyentuh logika data. */
+export function chartStyles(theme: 'dark' | 'light') {
+  const c = CHART_PALETTE[theme]
+  const line = (color: string) => ({ color })
+  const axis = {
+    axisLine: line(c.axis), tickLine: line(c.axis),
+    tickText: { color: c.text, family: CHART_FONT, size: 11 },
+  }
+  const cross = (extra = {}) => ({
+    line: { color: c.crossLine },
+    text: { color: c.crossText, backgroundColor: c.crossBg, borderColor: c.crossBg, family: CHART_FONT, size: 11, ...extra },
+  })
+  return {
+    grid: { horizontal: line(c.grid), vertical: line(c.grid) },
+    xAxis: axis,
+    yAxis: axis,
+    separator: { color: c.sep },
+    crosshair: { horizontal: cross(), vertical: cross() },
+    candle: {
+      bar: {
+        upColor: c.up, downColor: c.down, noChangeColor: c.text,
+        upBorderColor: c.up, downBorderColor: c.down, noChangeBorderColor: c.text,
+        upWickColor: c.up, downWickColor: c.down, noChangeWickColor: c.text,
+      },
+      priceMark: {
+        last: { upColor: c.up, downColor: c.down, text: { family: CHART_FONT } },
+        high: { color: c.text, textFamily: CHART_FONT },
+        low: { color: c.text, textFamily: CHART_FONT },
+      },
+      tooltip: { title: { color: c.tip, family: CHART_FONT }, legend: { color: c.tip, family: CHART_FONT } },
+    },
+    indicator: { tooltip: { title: { color: c.tip, family: CHART_FONT }, legend: { color: c.tip, family: CHART_FONT } } },
+  }
+}
+
 export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators, health,
                             positions = [], orders = [], canTrade = false, onChart, hideIndicators = false,
                             hidePositions = false, cursor = 'cross', replay, onPickBar, children }: Props) {
@@ -73,6 +116,9 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   const appliedRef = useRef(new Map<string, string>())   // id instance → tanda terakhir yang diterapkan ke chart
   const latest = useRef({ chartType, indicators: shownIndicators })
   latest.current = { chartType, indicators: shownIndicators }
+  const theme = useResolvedTheme()
+  const themeRef = useRef(theme)
+  themeRef.current = theme
 
   useEffect(() => {
     if (!el.current || !ready) return
@@ -80,6 +126,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     const chart = init(el.current, { styles: 'dark' })
     if (!chart) return
     chartRef.current = chart
+    chart.setStyles(chartStyles(themeRef.current) as never)
     chart.setStyles({ candle: { type: latest.current.chartType } })
     appliedRef.current = new Map()
     applyIndicators(chart, latest.current.indicators, appliedRef.current)
@@ -184,6 +231,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   }, [dataReady, digits])
 
   useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
+  useEffect(() => { chartRef.current?.setStyles(chartStyles(theme) as never) }, [theme])
   useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, shownIndicators, appliedRef.current) }, [shownIndicators, scriptsVersion])
 
   // lapisan gambar mendapat chart setelah data awal masuk (overlay butuh bar untuk memetakan waktu)

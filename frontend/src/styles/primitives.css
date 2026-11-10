@@ -1,0 +1,68 @@
+/* Primitif komponen (Tahap 9). Hanya memakai token dari tokens.css. */
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--accent);
+}
+::selection { background: var(--selection); }
+code, kbd, pre, .mono { font-family: var(--font-mono); }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+* { scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 5px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); background-clip: content-box; border: 2px solid transparent; }
+
+/* fokus keyboard terlihat di semua kontrol */
+:where(button, [role='button'], a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+input:focus, select:focus { border-color: var(--accent); }
+
+/* tombol */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1);
+  height: var(--ctl-md); padding: 0 var(--sp-3);
+  border: 1px solid transparent; border-radius: var(--r-sm);
+  font-size: var(--fs-md); font-weight: var(--fw-medium); line-height: 1; white-space: nowrap; flex: none;
+  transition: background var(--dur), border-color var(--dur), color var(--dur), opacity var(--dur);
+}
+.btn--sm { height: var(--ctl-sm); padding: 0 var(--sp-2); font-size: var(--fs-sm); }
+.btn--md { height: var(--ctl-md); }
+.btn--lg { height: var(--ctl-lg); padding: 0 var(--sp-4); }
+.btn--primary { background: var(--accent); color: var(--on-accent); }
+.btn--primary:hover:not(:disabled) { background: var(--accent-hover); }
+.btn--secondary { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
+.btn--secondary:hover:not(:disabled) { background: var(--surface-3); }
+.btn--ghost { background: transparent; color: var(--text); }
+.btn--ghost:hover:not(:disabled) { background: var(--hover-bg); }
+.btn--danger { background: var(--down); color: var(--on-accent); }
+.btn--danger:hover:not(:disabled) { filter: brightness(1.1); }
+.btn--buy { background: var(--up); color: var(--on-accent); font-weight: var(--fw-semibold); }
+.btn--sell { background: var(--down); color: var(--on-accent); font-weight: var(--fw-semibold); }
+.btn--buy:hover:not(:disabled), .btn--sell:hover:not(:disabled) { filter: brightness(1.1); }
+.btn:active:not(:disabled) { transform: translateY(1px); filter: brightness(.95); }
+.btn:disabled, .icon-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--ctl-md); height: var(--ctl-md); border-radius: var(--r-sm);
+  color: var(--text-muted); background: transparent;
+  transition: background var(--dur), color var(--dur);
+}
+.icon-btn--sm { width: var(--ctl-sm); height: var(--ctl-sm); }
+.icon-btn:hover:not(:disabled) { background: var(--hover-bg); color: var(--text); }
+.icon-btn:active:not(:disabled) { background: var(--surface-3); }
+.icon-btn[aria-pressed='true'], .icon-btn.on { background: var(--surface-2); color: var(--accent); }
+
+@media (pointer: coarse) {
+  .btn, .icon-btn { min-height: var(--ctl-lg); }
+  .icon-btn { min-width: var(--ctl-lg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .icon-btn { transition: none; }
+}

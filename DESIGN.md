@@ -1,0 +1,64 @@
+# DESIGN.md — Sistem desain TradeDesk
+
+Sumber kebenaran visual frontend. Token ada di `frontend/src/styles/tokens.css`, primitif di `frontend/src/styles/primitives.css`. Rencana: `docs/designs/tahap-9-plan.md`. Gaya: antarmuka trading padat, tanpa gradien/glow, angka harga monospace.
+
+## Aturan emas
+1. Tidak ada warna heksa/`rgba()` di luar `tokens.css` (CSS dan JSX). Pakai `var(--token)`. Pengecualian: kanvas KLineChart (tidak bisa `var()`), dipusatkan di `chartStyles(theme)` di `LiveChart.tsx`.
+2. Jarak kelipatan 4 px (`--sp-*`), radius `--r-*`, tinggi kontrol `--ctl-*`.
+3. Semua tombol punya hover, active, `:focus-visible`, disabled. Jangan pernah `outline: none` tanpa pengganti.
+4. Tombol ikon wajib `aria-label` (+ `title`). Ikon dari `lucide-react`, impor per nama.
+5. Angka harga/volume/P&L: `font-family: var(--font-mono)` (kelas `.mono`/`.num`) + `tabular-nums`.
+
+## Token
+| Kelompok | Token |
+|---|---|
+| Permukaan | `--bg`, `--surface-1..3` (alias lama `--panel`, `--panel2`) |
+| Garis | `--border`, `--border-strong` |
+| Teks | `--text`, `--text-muted` (alias `--muted`), `--text-subtle`, `--on-accent` |
+| Aksen/status | `--accent`, `--accent-hover`, `--up`, `--down`, `--warn`, `--star` |
+| Latar status | `--up-bg`, `--down-bg`, `--warn-bg`, `--hover-bg`, `--overlay` |
+| Fokus | `--focus-ring` (cincin 2 px, offset 1 px) |
+| Jarak | `--sp-1` 4 … `--sp-6` 24 |
+| Radius | `--r-sm` 4, `--r-md` 6, `--r-lg` 10 |
+| Tipografi | `--font-sans` (IBM Plex Sans), `--font-mono` (IBM Plex Mono), `--fs-xs` 11, `--fs-sm` 12, `--fs-md` 13, `--fs-lg` 15; bobot 400/500/600 |
+| Bayangan | `--shadow-1`, `--shadow-pop` |
+| Kontrol | `--ctl-sm` 26, `--ctl-md` 32, `--ctl-lg` 40 (sentuh) |
+| Gerak | `--dur` 120 ms |
+
+## Tema
+- Gelap = bawaan (`:root`), terang = `:root[data-theme='light']` (`#ffffff/#f8f9fd/#e0e3eb`, teks `#131722`, redup `#5d606b`).
+- Pilihan pengguna `prefs.theme`: `system | dark | light` (bawaan `system`; nilai rusak → `system`, `normalizePrefs`). `useApplyTheme` (`src/theme.ts`) menulis `data-theme` di `<html>`, mengikuti `prefers-color-scheme` saat `system`, dan mengganti `<meta name="theme-color">`.
+- Chart: `chartStyles(theme)` diterapkan lewat `setStyles` tiap tema berubah. Tambah warna chart baru di sana, bukan di komponen.
+- Tombol tema sementara di Topbar (siklus sistem → gelap → terang); menu ⚙ final di T9-2.
+
+## Komponen
+| Komponen | Kelas / React | State |
+|---|---|---|
+| Tombol | `.btn` + `--primary \| --secondary \| --ghost \| --danger \| --buy \| --sell`, ukuran `--sm \| --md \| --lg`; `<Button variant size>` | hover, active (geser 1 px), focus-visible, disabled (opasitas .45, `not-allowed`) |
+| Tombol ikon | `.icon-btn` (`--sm`); `<IconButton aria-label icon>`; `aria-pressed=true`/`.on` = aktif | sama |
+| Input/select | elemen asli bergaya token; fokus = border aksen + cincin | focus, disabled |
+| Scrollbar, `::selection`, `caret-color` | global di `primitives.css` | — |
+| Di jalur T9-2 | `.input/.select/.tabs/.badge--*/.table/.dialog/.tooltip` | — |
+
+Di layar sentuh (`pointer: coarse`) tombol minimal 40 px.
+
+## Pola tata letak
+Topbar 3 zona, panel resize, dan timer candle dibangun di T9-2…T9-4 (lihat rencana Tahap 9). Tata letak sekarang tetap memakai `App.css`.
+
+## Contoh
+Benar:
+```tsx
+<Button variant="primary" size="sm" onClick={save}>Simpan</Button>
+<IconButton aria-label="Tutup" icon={<X size={14} aria-hidden />} onClick={close} />
+```
+```css
+.chip { padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); }
+```
+Salah:
+```css
+.chip { padding: 5px 7px; border-radius: 3px; background: #2a2e39; color: #fff; }  /* angka acak + warna heksa → tema terang bocor */
+input:focus { outline: none; }                                                    /* fokus keyboard hilang */
+```
+```tsx
+<button onClick={close}>✕</button>   {/* emoji/karakter sebagai ikon, tanpa aria-label */}
+```

@@ -1,0 +1,90 @@
+/* Token desain TradeDesk (Tahap 9). Gelap = bawaan; terang lewat [data-theme="light"]. Lihat DESIGN.md. */
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+
+:root {
+  color-scheme: dark;
+  /* warna semantik */
+  --bg: #131722;
+  --surface-1: #1e222d;
+  --surface-2: #2a2e39;
+  --surface-3: #363a45;
+  --border: #2a2e39;
+  --border-strong: #363a45;
+  --text: #d1d4dc;
+  --text-muted: #8f93a0;
+  --text-subtle: #787b86;
+  --accent: #2962ff;
+  --accent-hover: #4a7aff;
+  --on-accent: #ffffff;
+  --up: #089981;
+  --down: #f23645;
+  --warn: #ff9800;
+  --star: #ffb300;
+  --focus-ring: #4a7aff;
+  --up-bg: rgba(8, 153, 129, .15);
+  --down-bg: rgba(242, 54, 69, .15);
+  --warn-bg: rgba(255, 152, 0, .08);
+  --hover-bg: rgba(255, 255, 255, .06);
+  --overlay: rgba(0, 0, 0, .5);
+  --swatch-on: #ffffff;
+  --scrollbar: #363a45;
+  --scrollbar-hover: #4a4f5c;
+  --selection: rgba(41, 98, 255, .35);
+  /* jarak 4 px */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
+  /* radius */
+  --r-sm: 4px; --r-md: 6px; --r-lg: 10px;
+  /* tipografi */
+  --font-sans: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 15px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600;
+  /* bayangan */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-pop: 0 6px 24px rgba(0, 0, 0, .5);
+  /* tinggi kontrol (lg = target sentuh) */
+  --ctl-sm: 26px; --ctl-md: 32px; --ctl-lg: 40px;
+  /* gerak */
+  --dur: 120ms;
+
+  /* alias nama lama (App.css lama tetap jalan) */
+  --panel: var(--surface-1);
+  --panel2: var(--surface-2);
+  --muted: var(--text-muted);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface-1: #f8f9fd;
+  --surface-2: #eef0f6;
+  --surface-3: #e0e3eb;
+  --border: #e0e3eb;
+  --border-strong: #c9cdd8;
+  --text: #131722;
+  --text-muted: #5d606b;
+  --text-subtle: #787b86;
+  --accent: #2962ff;
+  --accent-hover: #1e4fd6;
+  --up: #089981;
+  --down: #f23645;
+  --warn: #c76a00;
+  --star: #e09b00;
+  --focus-ring: #2962ff;
+  --up-bg: rgba(8, 153, 129, .12);
+  --down-bg: rgba(242, 54, 69, .1);
+  --warn-bg: rgba(199, 106, 0, .08);
+  --hover-bg: rgba(19, 23, 34, .06);
+  --overlay: rgba(19, 23, 34, .4);
+  --swatch-on: #131722;
+  --scrollbar: #c9cdd8;
+  --scrollbar-hover: #aeb3c0;
+  --selection: rgba(41, 98, 255, .22);
+  --shadow-1: 0 1px 2px rgba(19, 23, 34, .12);
+  --shadow-pop: 0 6px 24px rgba(19, 23, 34, .18);
+}

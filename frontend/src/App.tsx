@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, live, setUnauthorizedHandler, type Account, type Health, type SymbolRow, type Tf, type TradeSettings } from './api'
 import { Login } from './Login'
-import { usePrefs } from './store'
+import { usePrefs, DEFAULT_PREFS } from './store'
+import { useApplyTheme } from './theme'
 import { IndicatorDialog } from './components/IndicatorDialog'
 import { LiveChart } from './components/LiveChart'
 import { MobileNav, type MobileView } from './components/MobileNav'
@@ -64,6 +65,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
   const [health, setHealth] = useState<Record<string, Health>>({})
   const [prefs, updatePrefs] = usePrefs()
+  useApplyTheme(prefs?.theme ?? DEFAULT_PREFS.theme)
   const [rows, setRows] = useState<SymbolRow[]>([])
   const [watch, setWatch] = useState<string[]>([])
   const [dialog, setDialog] = useState<Dialog>(null)
@@ -189,6 +191,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
         chartType={prefs.chartType} onChartType={(chartType) => updatePrefs((p) => ({ ...p, chartType }))}
         replayOn={replaying} onReplay={replay.toggle} onAlert={() => setDialog('alert')}
         onOpenIndicators={() => setDialog('indicators')} onOpenSymbolMap={() => setDialog('symbolmap')}
+        theme={prefs.theme} onTheme={(theme) => updatePrefs((p) => ({ ...p, theme }))}
         onLogout={() => api.logout().finally(onLogout)}
       />
       <KillSwitch />
