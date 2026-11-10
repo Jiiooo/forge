@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import {
   api, live, newClientId, sendCommand, type CalcResult, type Command, type OrderType, type Quote, type Side,
   type RealKeys, type SymbolSpec, type TradeSettings,
@@ -41,7 +41,21 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [last, setLast] = useState<{ cid: string; text: string } | null>(null)
-  const [open, setOpen] = useState(false)  // lembar bawah di HP
+  const [sheet, setSheet] = useState<0 | 1 | 2>(0)  // lembar bawah di HP: tertutup / setengah / penuh
+  const open = sheet > 0
+  const grab = useRef<{ y: number; moved: boolean } | null>(null)
+  const sheetDown = (e: RPointerEvent<HTMLButtonElement>) => { grab.current = { y: e.clientY, moved: false }; e.currentTarget.setPointerCapture?.(e.pointerId) }
+  const sheetUp = (e: RPointerEvent<HTMLButtonElement>) => {
+    const g = grab.current
+    grab.current = null
+    if (!g) return
+    const dy = e.clientY - g.y
+    if (Math.abs(dy) < 24) return   // ketukan biasa ditangani onClick
+    g.moved = true
+    suppress.current = true
+    setSheet((v) => (dy < 0 ? Math.min(2, v + 1) : Math.max(0, v - 1)) as 0 | 1 | 2)
+  }
+  const suppress = useRef(false)
 
   useEffect(() => {
     setSpec(null); setQuote(null); setRisk(null); setError(''); setPrice(''); setSl(''); setTp('')
@@ -142,8 +156,9 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
   }, [confirm, risk, quote, digits, label, accountId, isDemo, isReal, tradeMode])
 
   return (
-    <section className={`order-panel ${open ? 'open' : ''}`} aria-label="Panel order">
-      <button className="sheet-handle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+    <section className={`order-panel ${open ? 'open' : ''} ${sheet === 2 ? 'full' : ''}`} aria-label="Panel order">
+      <button className="sheet-handle" onPointerDown={sheetDown} onPointerUp={sheetUp} onPointerCancel={() => { grab.current = null }}
+              onClick={() => { if (suppress.current) { suppress.current = false; return } setSheet((v) => (v ? 0 : 1)) }} aria-expanded={open}>
         {open ? <><ChevronDown size={16} aria-hidden /> Tutup panel order</> : <><ChevronUp size={16} aria-hidden /> Order</>}
       </button>
       <div className="op-sym">

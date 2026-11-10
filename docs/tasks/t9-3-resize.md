@@ -40,5 +40,26 @@ Pengguna bisa menyeret pembatas untuk mengubah ukuran kolom kanan, pembagi watch
 - Tes lama gagal dan perbaikannya mengubah makna tes
 
 ## Laporan (diisi pelaksana)
+**Selesai kecuali sebagian screenshot (lihat "Belum").** `npm test` 580 lulus (57 berkas), `npm run build` lulus.
+
+Dibuat:
+- `store.ts`: `LayoutPrefs`, `LAYOUT_LIMITS`, `normalizeLayout` (nilai non-angka dibuang, angka di-clamp; dialog harus lengkap w+h).
+- `layout/usePanelSize.ts` (hook: state lokal saat seret, tulis prefs hanya saat `commit`, clamp ulang tiap render, lipat/reset) + `DialogSizeContext`.
+- `components/Splitter.tsx`: pointer capture, panah 16 px, Home = lipat, dobel-klik = default, ARIA lengkap, kelas `resizing` di `<body>` (canvas/iframe `pointer-events:none`, kursor, `user-select:none`), tombol lipat/buka berlabel.
+- `App.tsx`: 3 splitter (kolom kanan, watchlist↔order, panel bawah), CSS var `--side-w/--bottom-h`, default 260/200 di 821-1279 px, batas dinamis (45% viewport, 70% tinggi body, rasio dari tinggi kolom). Panel bawah terlipat = tinggal baris tab (34 px); order terlipat = hanya header.
+- `LiveChart.tsx`: `ResizeObserver` sudah ada, kini dibatasi satu `chart.resize()` per frame.
+- `Modal.tsx`: prop `resizable` + pegangan sudut (min 420x320, maks 95vw x 90vh, default 640x560, disimpan di `prefs.layout.dialog`; nonaktif di HP). Hanya aktif bila ada `DialogSizeContext`, jadi tes Modal lama tidak berubah.
+- HP: splitter mati; bottom sheet order kini 3 tahap (tertutup/setengah/penuh): ketuk = buka/tutup, seret ≥24 px naik/turun = ganti tahap. Target sentuh 40 px di `pointer: coarse`. Tombol ⚙ sticky diberi pemisah + latar opaque (bayangan lama dibuang) dan lebar pemilih akun dibatasi agar nama tidak tertimpa.
+- Tes baru: `usePanelSize.test.tsx`, `Splitter.test.tsx`, tambahan di `store.test.ts`.
+
+Di luar daftar "boleh diubah" (satu baris): `IndicatorDialog.tsx` diberi `resizable` pada `<Modal>` agar dialog indikator bisa diubah ukurannya. Dialog besar lain (mis. peta simbol) belum.
+
+Verifikasi di server uji (port 8767, DB scratchpad, password uji, akun dengan terminal fiktif): seret dengan event pointer nyata mengubah lebar 300→400 dan tinggi bawah 240→340, tersimpan di `/api/settings/ui` dan pulih setelah reload; tombol lipat/buka untuk 3 panel bekerja; kelas `resizing` dibersihkan setelah lepas; HP 390 px: splitter tersembunyi, sheet berganti tertutup→setengah→penuh→setengah lewat ketuk dan seret.
+
+Belum / catatan:
+- Screenshot di `docs/tasks/t9-3-shots/`: ada `pc-1440-default`, `hp-390-sheet-setengah`, `hp-390-sheet-penuh`, `hp-390-topbar-menu`. TIDAK ada: PC ukuran diubah, PC panel terlipat, 1024x768. Pane browser fisik hanya 480x300 dan jendela sering tersembunyi, jadi tangkapan di emulasi besar terpotong/timeout. Perilaku itu diverifikasi lewat DOM (angka di atas), bukan gambar.
+- Seret langsung di atas iframe Pine tidak diuji dengan iframe nyata; mekanismenya (kelas body) diuji unit dan dicek di DOM.
+- Animasi tinggi sheet tidak jalan di pane tersembunyi (transisi CSS tertahan); di browser terlihat normal secara desain, belum dilihat langsung.
+
 
 ## Review (diisi perancang)

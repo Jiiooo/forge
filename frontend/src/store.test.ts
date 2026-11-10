@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_PREFS, normalizePrefs } from './store'
+import { DEFAULT_PREFS, normalizeLayout, normalizePrefs } from './store'
 
 describe('normalizePrefs', () => {
   it('data kosong/rusak kembali ke bawaan', () => {
@@ -101,5 +101,24 @@ describe('normalizePrefs theme', () => {
     expect(normalizePrefs({ theme: 'dark' }).theme).toBe('dark')
     expect(normalizePrefs({ theme: 'neon' }).theme).toBe('system')
     expect(normalizePrefs({ theme: 5 }).theme).toBe('system')
+  })
+})
+
+describe('normalizeLayout (T9-3)', () => {
+  it('tanpa layout → tidak ada field layout', () => {
+    expect(normalizePrefs({}).layout).toBeUndefined()
+    expect(normalizeLayout('x')).toBeUndefined()
+  })
+  it('membuang non-angka dan meng-clamp ke batas', () => {
+    expect(normalizeLayout({ sideW: 9999, bottomH: 5, splitRatio: 0.99, sideCollapsed: 'ya', bottomCollapsed: true }))
+      .toEqual({ sideW: 520, bottomH: 120, splitRatio: 0.9, bottomCollapsed: true })
+    expect(normalizeLayout({ sideW: 'x', bottomH: NaN, splitRatio: null })).toBeUndefined()
+  })
+  it('dialog harus lengkap; ukuran di-clamp', () => {
+    expect(normalizeLayout({ dialog: { w: 100, h: 100 } })).toEqual({ dialog: { w: 420, h: 320 } })
+    expect(normalizeLayout({ dialog: { w: 500 } })).toBeUndefined()
+  })
+  it('masuk lewat normalizePrefs', () => {
+    expect(normalizePrefs({ layout: { sideW: 400 } }).layout).toEqual({ sideW: 400 })
   })
 })

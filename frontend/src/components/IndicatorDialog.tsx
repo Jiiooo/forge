@@ -169,7 +169,7 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen, on
   void scriptsVersion
 
   return (
-    <Modal title="Indikator" onClose={onClose}>
+    <Modal title="Indikator" onClose={onClose} resizable>
       {cur && curSpec ? (
         <Editor inst={cur} spec={curSpec} onChange={patch} onBack={() => setEditing(null)} />
       ) : (

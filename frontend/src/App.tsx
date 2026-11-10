@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, live, setUnauthorizedHandler, type Account, type Health, type SymbolRow, type Tf, type TradeSettings } from './api'
 import { Login } from './Login'
 import { usePrefs, DEFAULT_PREFS } from './store'
@@ -19,6 +19,9 @@ import { TradeSettingsForm } from './trading/TradeSettingsForm'
 import { OrderPanel } from './trading/OrderPanel'
 import { TradeTabs } from './trading/TradeTabs'
 import { Pencil, X } from 'lucide-react'
+import { Splitter } from './components/Splitter'
+import { DialogSizeContext, usePanelSize } from './layout/usePanelSize'
+import { LAYOUT_LIMITS, type LayoutPrefs } from './store'
 import type { Chart } from 'klinecharts'
 import { toolById, type CursorMode } from './drawing/catalog'
 import { DrawingToolbar, type Hidden } from './drawing/DrawingToolbar'
@@ -144,6 +147,34 @@ function Main({ onLogout }: { onLogout: () => void }) {
   useEffect(() => { if (drawings.activeTool) setDrawer(false) }, [drawings.activeTool])
   const setDrawingPrefs = (patch: Partial<DrawingPrefs>) => updatePrefs((p) => ({ ...p, drawing: { ...p.drawing, ...patch } }))
 
+
+  // tata letak (T9-3): ukuran dari prefs.layout, dikunci ulang ke batas dinamis tiap render
+  const layoutStore = useMemo(() => ({
+    layout: prefs?.layout,
+    update: (f: (l: LayoutPrefs) => LayoutPrefs) => updatePrefs((p) => ({ ...p, layout: f(p.layout ?? {}) })),
+  }), [prefs?.layout, updatePrefs])
+  const vp = useViewport()
+  const mid = vp.w < 1280
+  const L = LAYOUT_LIMITS
+  const sideP = usePanelSize('sideW', mid ? 260 : L.sideW.def, L.sideW.min, Math.min(L.sideW.max, Math.max(L.sideW.min, vp.w * 0.45)), layoutStore, 'sideCollapsed')
+  const bodyH = Math.max(0, vp.h - 46 - 40)   // kira-kira tinggi .body (topbar + kolom aksi)
+  const bottomP = usePanelSize('bottomH', mid ? 200 : L.bottomH.def, L.bottomH.min, Math.max(L.bottomH.min, bodyH * 0.7), layoutStore, 'bottomCollapsed')
+  const sideRef = useRef<HTMLDivElement>(null)
+  const [sideH, setSideH] = useState(600)
+  useEffect(() => {
+    const el = sideRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setSideH(el.clientHeight || 600))
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
+  const splitMin = Math.min(0.5, 120 / Math.max(sideH, 1)), splitMax = Math.max(splitMin, (sideH - 160) / Math.max(sideH, 1))
+  const splitP = usePanelSize('splitRatio', L.splitRatio.def, splitMin, splitMax, layoutStore, 'orderCollapsed')
+  const dialogCtx = useMemo(() => ({
+    size: prefs?.layout?.dialog,
+    set: (dialog: { w: number; h: number }) => updatePrefs((p) => ({ ...p, layout: { ...(p.layout ?? {}), dialog } })),
+  }), [prefs?.layout?.dialog, updatePrefs])
+
   if (error && !accounts) return <div className="splash error">{error}</div>
   if (!accounts || !prefs) return <div className="splash">Memuat akun…</div>
   if (!accounts.length) {
@@ -182,7 +213,9 @@ function Main({ onLogout }: { onLogout: () => void }) {
   )
 
   return (
-    <div className={`app view-${view}`}>
+    <DialogSizeContext.Provider value={dialogCtx}>
+    <div className={`app view-${view}`}
+         style={{ '--side-w': `${sideP.collapsed ? 0 : sideP.size}px`, '--bottom-h': `${bottomP.collapsed ? 34 : bottomP.size}px` } as import('react').CSSProperties}>
       <div className="topwrap">
       <Topbar
         accounts={accounts} health={health} accountId={accountId}
@@ -233,6 +266,10 @@ function Main({ onLogout }: { onLogout: () => void }) {
             {drawings.message && <div className="chart-error" onClick={drawings.clearMessage}>{drawings.message} <X size={12} aria-hidden /></div>}
             <button className={`draw-fab ${drawer ? 'open' : ''}`} aria-label="Alat gambar" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)}><Pencil size={18} aria-hidden /></button>
           </LiveChart>
+          <Splitter orientation="horizontal" invert label="Tinggi panel bawah" value={bottomP.size} min={L.bottomH.min} max={Math.max(L.bottomH.min, bodyH * 0.7)}
+                    collapsed={bottomP.collapsed} onDrag={bottomP.onDrag} onCommit={bottomP.commit} onCollapse={() => bottomP.setCollapsed(true)}
+                    onToggleCollapse={bottomP.toggle} toggleLabel={bottomP.collapsed ? 'Buka panel bawah' : 'Lipat panel bawah'} onReset={bottomP.reset} />
+          <div className="trade-wrap">
           <TradeTabs accountId={accountId} state={trading} digits={digits} display={display}
                      canTrade={ready && unlocked} tab={view === 'accounts' ? 'accounts' : undefined}
                      accountsPanel={statusPanel}
@@ -241,17 +278,26 @@ function Main({ onLogout }: { onLogout: () => void }) {
                                              digits={digits} reload={alerts.reload} notifyPanel={<NotifyPanel />} />}
                      alertCount={alerts.alerts.filter((a) => a.status === 'active').length}
                      replayJournal={<JournalTab accountId={accountId} refreshKey={replay.savedCount} display={display} />} />
+          </div>
         </main>
-        <div className="side">
+        <Splitter orientation="vertical" invert label="Lebar kolom kanan" value={sideP.size} min={L.sideW.min} max={Math.min(L.sideW.max, Math.max(L.sideW.min, vp.w * 0.45))}
+                  collapsed={sideP.collapsed} onDrag={sideP.onDrag} onCommit={sideP.commit} onCollapse={() => sideP.setCollapsed(true)}
+                  onToggleCollapse={sideP.toggle} toggleLabel={sideP.collapsed ? 'Buka kolom kanan' : 'Lipat kolom kanan'} onReset={sideP.reset} />
+        <div className={`side${sideP.collapsed ? ' collapsed' : ''}${splitP.collapsed ? ' order-collapsed' : ''}`} ref={sideRef}>
           <div className="side-tabs seg-ctl" role="tablist" aria-label="Panel samping">
             <button role="tab" aria-selected={sideTab === 'watch'} className={sideTab === 'watch' ? 'on' : ''} onClick={() => setSideTab('watch')}>Watchlist</button>
             <button role="tab" aria-selected={sideTab === 'bot'} className={sideTab === 'bot' ? 'on' : ''} onClick={() => setSideTab('bot')}>Bot</button>
           </div>
+          <div className="side-top" style={{ flexBasis: splitP.collapsed ? undefined : `${splitP.size * 100}%` }}>
           {sideTab === 'bot' ? <BotsTab accountId={accountId} symbol={per.symbol} tf={per.tf} realAccount={isRealMode(tradeMode)} /> : (
           <Watchlist accountId={accountId} symbols={watch} display={display} digits={digits}
                      available={rows.map((r) => r.name)} active={per.symbol}
                      onSelect={(symbol) => { setPer({ symbol }); setView('chart') }} onChange={changeWatch} />
           )}
+          </div>
+          <Splitter orientation="horizontal" label="Pembagi watchlist dan order" value={splitP.size} min={splitMin} max={splitMax} scale={sideH}
+                    collapsed={splitP.collapsed} onDrag={splitP.onDrag} onCommit={splitP.commit} onCollapse={() => splitP.setCollapsed(true)}
+                    onToggleCollapse={splitP.toggle} toggleLabel={splitP.collapsed ? 'Buka panel order' : 'Lipat panel order'} onReset={splitP.reset} />
           <OrderPanel accountId={accountId} symbol={per.symbol} label={display(per.symbol)} tradeMode={tradeMode} realKeys={realKeys}
                       ready={ready} commands={trading.commands} settings={tradeSettings} onSettings={changeTradeSettings}
                       lockedReason={replaying ? 'Chart sedang replay' : undefined} />
@@ -279,5 +325,17 @@ function Main({ onLogout }: { onLogout: () => void }) {
         <SymbolMap accountId={accountId} label={`${account.broker} · ${account.login}`} onClose={() => setDialog(null)} onSaved={loadSymbols} />
       )}
     </div>
+    </DialogSizeContext.Provider>
   )
+}
+
+/** Ukuran jendela (untuk batas dinamis panel); diperbarui saat resize. */
+function useViewport() {
+  const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight })
+  useEffect(() => {
+    const on = () => setV({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  return v
 }

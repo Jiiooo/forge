@@ -28,6 +28,25 @@ export interface DrawingPrefs {
 export type ThemePref = 'system' | 'dark' | 'light'
 export const THEME_PREFS: ThemePref[] = ['system', 'dark', 'light']
 
+/** Tata letak (T9-3): ukuran panel dalam px (splitRatio = bagian watchlist, 0..1), status lipat, ukuran dialog besar. */
+export interface LayoutPrefs {
+  sideW?: number
+  splitRatio?: number
+  bottomH?: number
+  sideCollapsed?: boolean
+  bottomCollapsed?: boolean
+  orderCollapsed?: boolean
+  dialog?: { w: number; h: number }
+}
+
+/** Batas statis (D9-6). Batas dinamis (45% viewport, 70% tinggi body) dikunci ulang saat render. */
+export const LAYOUT_LIMITS = {
+  sideW: { def: 300, min: 220, max: 520 },
+  splitRatio: { def: 0.55, min: 0.1, max: 0.9 },
+  bottomH: { def: 240, min: 120, max: 2000 },
+  dialog: { w: { def: 640, min: 420, max: 4000 }, h: { def: 560, min: 320, max: 4000 } },
+} as const
+
 export interface UiPrefs {
   theme: ThemePref
   account?: string
@@ -36,6 +55,7 @@ export interface UiPrefs {
   indicators: IndicatorInstance[]
   indicatorNote?: 'macd'          // catatan sekali tampil: MACD lama diganti MACD gaya MT5 (dihapus saat dialog dibuka)
   drawing: DrawingPrefs
+  layout?: LayoutPrefs
 }
 
 export const DEFAULT_DRAWING: DrawingPrefs = { favorites: [], lastByGroup: {}, color: '#2962ff', width: 1, magnet: 'off', stay: false, favbar: false }
@@ -129,6 +149,33 @@ function normalizeDrawing(raw: unknown): DrawingPrefs {
   }
 }
 
+function num(x: unknown, min: number, max: number): number | undefined {
+  return typeof x === 'number' && Number.isFinite(x) ? Math.min(max, Math.max(min, x)) : undefined
+}
+
+/** Layout: nilai non-angka/rusak dibuang, angka di-clamp ke batas tabel D9-6. */
+export function normalizeLayout(raw: unknown): LayoutPrefs | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const r = raw as Record<string, unknown>
+  const L = LAYOUT_LIMITS
+  const out: LayoutPrefs = {}
+  const sideW = num(r.sideW, L.sideW.min, L.sideW.max)
+  const splitRatio = num(r.splitRatio, L.splitRatio.min, L.splitRatio.max)
+  const bottomH = num(r.bottomH, L.bottomH.min, L.bottomH.max)
+  if (sideW !== undefined) out.sideW = sideW
+  if (splitRatio !== undefined) out.splitRatio = splitRatio
+  if (bottomH !== undefined) out.bottomH = bottomH
+  if (r.sideCollapsed === true) out.sideCollapsed = true
+  if (r.bottomCollapsed === true) out.bottomCollapsed = true
+  if (r.orderCollapsed === true) out.orderCollapsed = true
+  const d = r.dialog as { w?: unknown; h?: unknown } | null | undefined
+  if (d && typeof d === 'object') {
+    const w = num(d.w, L.dialog.w.min, L.dialog.w.max), h = num(d.h, L.dialog.h.min, L.dialog.h.max)
+    if (w !== undefined && h !== undefined) out.dialog = { w, h }
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
 /** Gabungkan data tersimpan dengan bawaan; nilai yang tidak dikenal diabaikan (data lama/rusak tidak merusak UI). */
 export function normalizePrefs(raw: unknown): UiPrefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<UiPrefs>
@@ -137,6 +184,7 @@ export function normalizePrefs(raw: unknown): UiPrefs {
     if (v && typeof v.symbol === 'string' && (TIMEFRAMES as readonly string[]).includes(v.tf)) perAccount[k] = v
   }
   const ind = normalizeIndicators(r.indicators)
+  const layout = normalizeLayout(r.layout)
   const note = ind.macd || r.indicatorNote === 'macd'
   return {
     theme: THEME_PREFS.includes(r.theme as ThemePref) ? (r.theme as ThemePref) : 'system',
@@ -146,6 +194,7 @@ export function normalizePrefs(raw: unknown): UiPrefs {
     indicators: ind.list,
     ...(note ? { indicatorNote: 'macd' as const } : {}),
     drawing: normalizeDrawing(r.drawing),
+    ...(layout ? { layout } : {}),
   }
 }
 

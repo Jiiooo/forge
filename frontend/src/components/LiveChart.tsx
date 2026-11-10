@@ -168,11 +168,16 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       },
       unsubscribeBar: () => unsub?.(),
     })
-    const onResize = () => chart.resize()
+    let frame = 0   // paling banyak satu resize per frame (seret splitter memicu banyak event)
+    const onResize = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => { frame = 0; chart.resize() })
+    }
     window.addEventListener('resize', onResize)
     const ro = new ResizeObserver(onResize)
     ro.observe(el.current)
     return () => {
+      if (frame) cancelAnimationFrame(frame)
       window.removeEventListener('resize', onResize)
       ro.disconnect()
       unsub?.()
