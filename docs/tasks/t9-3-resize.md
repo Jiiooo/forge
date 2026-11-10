@@ -63,3 +63,4 @@ Belum / catatan:
 
 
 ## Review (diisi perancang)
+**LULUS (Opus, 2026-11-10).** 45891ca: 17 file +490/−20. `npx vitest run` 57/580 lulus, build lulus. `OrderPanel.tsx` hanya state sheet HP (0/1/2) + handler pointer pada pegangan; tidak ada logika order yang berubah. Perilaku resize/lipat/simpan/pulih diverifikasi pelaksana lewat DOM dan API. Diterima dengan catatan ke T9-5: screenshot PC ukuran diubah, panel terlipat, 1024×768 belum ada (pane browser kecil); seret di atas iframe Pine nyata dan animasi sheet belum dilihat langsung; dialog besar lain selain indikator belum `resizable`.
