@@ -79,3 +79,4 @@ Belum terverifikasi / catatan:
 - Item "Timer candle" di menu ⚙ menyusul di T9-4. `DESIGN.md` bagian tombol tema sementara belum diperbarui.
 
 ## Review (diisi perancang)
+**LULUS (Opus, 2026-11-10).** db32274: 20 file +314/−109. `npx vitest run` 54/565 lulus, build lulus. OrderPanel hanya berubah ikon/kelas (teks "Tutup panel order"/"Order" tetap). Screenshot menu ⚙ PC gelap dan HP terang dicek: rapi, bisa dijangkau di 390 px. Catatan ke depan: (1) di HP tombol ⚙ sticky menutupi nama akun yang tergulir, rapikan di T9-3/T9-5; (2) state error watchlist + skeleton tabel dan glyph emoji `catalog.ts` dibawa ke T9-2b; (3) `DESIGN.md` bagian tema diperbarui di T9-2b.
