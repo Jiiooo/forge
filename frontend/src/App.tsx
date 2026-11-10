@@ -213,7 +213,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
             <AlertLines chart={chart} alerts={alerts.alerts} symbol={per.symbol} monitored={alerts.monitored}
                         digits={digits(per.symbol)} hidden={replaying} onMove={moveAlert} />
             <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
-            {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} ✕</div>}
+            {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} <X size={12} aria-hidden /></div>}
             {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
             <FloatingProps drawings={drawings} onAlert={replaying ? undefined : () => setDialog('drawingalert')}>
               {drawings.selected && POSITION_TOOLS.has(drawings.selected.tool) && (
@@ -230,7 +230,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
               </div>
             )}
             {drawings.blockedReason && drawings.ready && <div className="drawing-hint muted">{drawings.blockedReason}</div>}
-            {drawings.message && <div className="chart-error" onClick={drawings.clearMessage}>{drawings.message} ✕</div>}
+            {drawings.message && <div className="chart-error" onClick={drawings.clearMessage}>{drawings.message} <X size={12} aria-hidden /></div>}
             <button className={`draw-fab ${drawer ? 'open' : ''}`} aria-label="Alat gambar" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)}><Pencil size={18} aria-hidden /></button>
           </LiveChart>
           <TradeTabs accountId={accountId} state={trading} digits={digits} display={display}
@@ -258,7 +258,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
         </div>
       </div>
       <MobileNav view={view} onView={setView} />
-      {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} ✕</div>}
+      {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} <X size={12} aria-hidden /></div>}
       {dialog === 'alert' && (
         <AlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} digits={digits(per.symbol)}
                      chartTf={per.tf} instances={prefs.indicators.filter((i) => scriptIdOf(i.type) === null)} lockedInstance={alertInst ?? undefined}

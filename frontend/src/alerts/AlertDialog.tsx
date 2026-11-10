@@ -6,6 +6,7 @@ import { Modal } from '../components/Modal'
 import type { IndicatorInstance } from '../indicators/mt5/types'
 import { COND_LABEL, MAX_MESSAGE, checkDraft, sideWarning } from './alertLines'
 import { Mt5AlertForm } from './Mt5AlertForm'
+import { Button } from '../components/Button'
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`)
 
@@ -80,8 +81,8 @@ export function AlertDialog({ accountId, symbol, label, digits, chartTf = 'H1', 
             {warn && <p className="warn" role="note">{warn}</p>}
             {(error || draft.error) && (price !== '' || error) && <p className="error" role="alert">{error || draft.error}</p>}
             <div className="alert-actions">
-              <button type="button" className="ghost" onClick={onClose}>Batal</button>
-              <button type="submit" className="primary" disabled={busy || !!draft.error}>Buat alert</button>
+              <Button variant="secondary" size="sm" type="button" onClick={onClose}>Batal</Button>
+              <Button variant="primary" size="sm" type="submit" disabled={busy || !!draft.error}>Buat alert</Button>
             </div>
           </form>
         )}

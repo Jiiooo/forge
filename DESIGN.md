@@ -29,7 +29,7 @@ Sumber kebenaran visual frontend. Token ada di `frontend/src/styles/tokens.css`,
 - Gelap = bawaan (`:root`), terang = `:root[data-theme='light']` (`#ffffff/#f8f9fd/#e0e3eb`, teks `#131722`, redup `#5d606b`).
 - Pilihan pengguna `prefs.theme`: `system | dark | light` (bawaan `system`; nilai rusak → `system`, `normalizePrefs`). `useApplyTheme` (`src/theme.ts`) menulis `data-theme` di `<html>`, mengikuti `prefers-color-scheme` saat `system`, dan mengganti `<meta name="theme-color">`.
 - Chart: `chartStyles(theme)` diterapkan lewat `setStyles` tiap tema berubah. Tambah warna chart baru di sana, bukan di komponen.
-- Pilihan tema ada di menu ⚙ (Topbar): Sistem/Gelap/Terang. Item Timer candle ditambah di T9-4.
+- Pilihan tema ada di menu ⚙ (Topbar, kanan atas): Sistem/Gelap/Terang, lalu Peta simbol dan Keluar. Menu memakai `position: fixed` dari koordinat tombol ⚙ agar tidak terpotong topbar. Item Timer candle ditambah di T9-4.
 
 ## Komponen
 | Komponen | Kelas / React | State |
@@ -38,12 +38,20 @@ Sumber kebenaran visual frontend. Token ada di `frontend/src/styles/tokens.css`,
 | Tombol ikon | `.icon-btn` (`--sm`); `<IconButton aria-label icon>`; `aria-pressed=true`/`.on` = aktif | sama |
 | Input/select | elemen asli bergaya token; fokus = border aksen + cincin | focus, disabled |
 | Scrollbar, `::selection`, `caret-color` | global di `primitives.css` | — |
-| Di jalur T9-2 | `.input/.select/.tabs/.badge--*/.table/.dialog/.tooltip` | — |
+| Modal | `<Modal title onClose footer?>` (`components/Modal.tsx`), `.modal-wrap/.modal/.modal-head/.modal-body/.modal-foot` | Esc dan klik overlay menutup; fokus masuk ke kontrol pertama badan dan terperangkap (Tab/Shift+Tab), kembali ke pemicu saat ditutup |
+| Ikon alat gambar | `<ToolGlyph tool>` (`drawing/ToolGlyph.tsx`) | alat yang glyph katalognya emoji → lucide; sisanya glyph geometri teks |
+| Di jalur T9-3+ | `.input/.select/.tabs/.badge--*/.table/.dialog/.tooltip` | — |
 
 Di layar sentuh (`pointer: coarse`) tombol minimal 40 px.
 
 ## Pola tata letak
 Topbar 3 zona, panel resize, dan timer candle dibangun di T9-2…T9-4 (lihat rencana Tahap 9). Tata letak sekarang tetap memakai `App.css`.
+
+## Pola Modal
+- Header: judul (`--fs-lg`, semibold) + `IconButton` X `aria-label="Tutup dialog"`. Badan scroll sendiri; `footer` opsional untuk baris tombol (dialog lama menaruh tombol di badan lewat `.row-actions`/`.confirm-actions`, tetap sah).
+- Tombol aksi: `Button size="sm"`; utama `primary`, batal `secondary`, destruktif/real `danger`, konfirmasi order `buy`/`danger` sesuai sisi. Jangan memakai kelas lama `.primary/.ghost/.tone-*` pada kode baru.
+- Layar ≤ 768 px: dialog menjadi bottom sheet. Ukuran dapat diubah ditunda ke T9-3.
+- Ikon: lucide per nama; emoji hanya untuk data pengguna (alat Ikon, `COLORS`) dan teks kanvas chart.
 
 ## Contoh
 Benar:

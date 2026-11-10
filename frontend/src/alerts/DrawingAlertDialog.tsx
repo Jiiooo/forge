@@ -4,6 +4,7 @@ import { api, ApiError, type AlertCond, type Tf } from '../api'
 import { Modal } from '../components/Modal'
 import type { Drawing } from '../drawing/store'
 import { COND_LABEL, MAX_MESSAGE } from './alertLines'
+import { Button } from '../components/Button'
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`)
 
@@ -55,8 +56,8 @@ export function DrawingAlertDialog({ accountId, symbol, label, drawing, tf, onCl
         </label>
         {(error || tooLong) && <p className="error" role="alert">{error || `Pesan maksimal ${MAX_MESSAGE} karakter`}</p>}
         <div className="alert-actions">
-          <button type="button" className="ghost" onClick={onClose}>Batal</button>
-          <button type="submit" className="primary" disabled={busy || tooLong}>Buat alert</button>
+          <Button variant="secondary" size="sm" type="button" onClick={onClose}>Batal</Button>
+          <Button variant="primary" size="sm" type="submit" disabled={busy || tooLong}>Buat alert</Button>
         </div>
       </form>
     </Modal>

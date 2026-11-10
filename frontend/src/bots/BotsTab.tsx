@@ -5,6 +5,7 @@ import { Modal } from '../components/Modal'
 import { isRealMode } from '../trading/realKeys'
 import { RulesForm } from './RulesForm'
 import { describeBot } from './botRules'
+import { Button } from '../components/Button'
 
 const POLL_MS = 5000
 const STATE_TEXT: Record<string, string> = {
@@ -51,7 +52,7 @@ function LimitsForm({ bot, onDone }: { bot: BotRow; onDone: () => void }) {
         </label>
       ))}
       {err && <p className="error" role="alert">{err}</p>}
-      <button className="primary" onClick={save}>Simpan batas</button>
+      <Button variant="primary" size="sm" onClick={save}>Simpan batas</Button>
     </div>
   )
 }
@@ -88,7 +89,7 @@ function FlatParamsForm({ bot, onDone }: { bot: BotRow; onDone: () => void }) {
         </label>
       ))}
       {err && <p className="error" role="alert">{err}</p>}
-      <button className="primary" onClick={save}>Simpan parameter</button>
+      <Button variant="primary" size="sm" onClick={save}>Simpan parameter</Button>
     </div>
   )
 }
@@ -127,19 +128,19 @@ function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; on
         {pnl && <> (terealisasi {money(pnl.realized)}, mengambang {money(pnl.floating)})</>} · posisi terbuka {bot.open_count}
       </div>
       <div className="bot-actions">
-        {canStart && <button disabled={busy} onClick={() => act(() => api.bots.start(bot.id))}>Mulai</button>}
-        {canPause && <button disabled={busy} onClick={() => act(() => api.bots.pause(bot.id))}>Jeda</button>}
+        {canStart && <Button variant="secondary" size="sm" disabled={busy} onClick={() => act(() => api.bots.start(bot.id))}>Mulai</Button>}
+        {canPause && <Button variant="secondary" size="sm" disabled={busy} onClick={() => act(() => api.bots.pause(bot.id))}>Jeda</Button>}
         {bot.state === 'BLOCKED_REAL' && bot.allow_real && (
-          <button disabled={busy} onClick={() => act(() => api.bots.unblock(bot.id))}>Buka blokir</button>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => act(() => api.bots.unblock(bot.id))}>Buka blokir</Button>
         )}
         {isRealMode(bot.mode) && (bot.allow_real
-          ? <button disabled={busy} onClick={() => act(() => api.bots.allowReal(bot.id, false))}>Matikan bot di real</button>
-          : <button className="danger" disabled={busy} onClick={() => { setTypedId(''); setRealDlg(true) }}>Izinkan bot di real</button>)}
-        <button onClick={() => setEditing((x) => !x)}>Batas</button>
-        <button onClick={() => setEditingParams((x) => !x)}>Parameter</button>
-        <button onClick={() => { if (events === null) loadEvents(); else setEvents(null) }}>Kejadian</button>
-        {bot.open_count > 0 && <button className="danger" onClick={() => setConfirmClose(true)}>Tutup posisi bot</button>}
-        <button className="danger" disabled={busy} onClick={() => act(() => api.bots.remove(bot.id))}>Hapus</button>
+          ? <Button variant="secondary" size="sm" disabled={busy} onClick={() => act(() => api.bots.allowReal(bot.id, false))}>Matikan bot di real</Button>
+          : <Button variant="danger" size="sm" disabled={busy} onClick={() => { setTypedId(''); setRealDlg(true) }}>Izinkan bot di real</Button>)}
+        <Button variant="secondary" size="sm" onClick={() => setEditing((x) => !x)}>Batas</Button>
+        <Button variant="secondary" size="sm" onClick={() => setEditingParams((x) => !x)}>Parameter</Button>
+        <Button variant="secondary" size="sm" onClick={() => { if (events === null) loadEvents(); else setEvents(null) }}>Kejadian</Button>
+        {bot.open_count > 0 && <Button variant="danger" size="sm" onClick={() => setConfirmClose(true)}>Tutup posisi bot</Button>}
+        <Button variant="danger" size="sm" disabled={busy} onClick={() => act(() => api.bots.remove(bot.id))}>Hapus</Button>
       </div>
       {editing && <LimitsForm bot={bot} onDone={() => { setEditing(false); reload() }} />}
       {editingParams && <ParamsForm bot={bot} onDone={() => { setEditingParams(false); reload() }} />}
@@ -156,9 +157,9 @@ function BotCard({ bot, reload, onError }: { bot: BotRow; reload: () => void; on
             <input value={typedId} onChange={(e) => setTypedId(e.target.value)} aria-label="Ketik id bot" autoFocus />
           </label>
           <div className="row-actions">
-            <button className="primary tone-sell" disabled={busy || typedId !== bot.id}
-                    onClick={() => act(async () => { await api.bots.allowReal(bot.id, true, typedId); setRealDlg(false) })}>Izinkan bot di real</button>
-            <button onClick={() => setRealDlg(false)}>Batal</button>
+            <Button variant="danger" size="sm" disabled={busy || typedId !== bot.id}
+                    onClick={() => act(async () => { await api.bots.allowReal(bot.id, true, typedId); setRealDlg(false) })}>Izinkan bot di real</Button>
+            <Button variant="secondary" size="sm" onClick={() => setRealDlg(false)}>Batal</Button>
           </div>
         </Modal>
       )}
@@ -204,7 +205,7 @@ function NewBot({ listing, accountId, symbol, tf, real, onCreated, onError }: {
       </select>
       {rules
         ? <RulesForm accountId={accountId} symbol={symbol} tf={tf} submitLabel="Buat bot" onSubmit={async (p) => { await api.bots.create({ strategy, account_id: accountId, symbol, tf, params: p, limits: listing.defaults.limits }); onError(''); onCreated() }} />
-        : <button className="primary" onClick={() => create()}>Buat bot</button>}
+        : <Button variant="primary" size="sm" onClick={() => create()}>Buat bot</Button>}
     </div>
   )
 }

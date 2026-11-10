@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { registerOverlay, type Chart, type OverlayEvent, type OverlayFigure } from 'klinecharts'
 import { ALERT_COLOR, ALERT_COLOR_OFF, alertLinesFor, alertLinesKey, type AlertLine } from './alertLines'
 import type { AlertRow } from '../api'
+import { Bell, Check, X } from 'lucide-react'
+import { IconButton } from '../components/Button'
 
 const NAME = 'tdAlertLine'
 const GROUP = 'td-alert'
@@ -136,10 +138,10 @@ export function AlertLines({ chart, alerts, symbol, monitored, digits, hidden, o
   if (!move) return null
   return (
     <div className="line-chip" style={{ top: Math.max(4, move.y - 18) }} role="dialog" aria-label="Konfirmasi geser alert">
-      <span><b>⏰ Alert</b> → <b>{move.price.toFixed(digits)}</b></span>
+      <span><b><Bell size={12} aria-hidden /> Alert</b> → <b>{move.price.toFixed(digits)}</b></span>
       {error ? <span className="error">{error}</span> : <span className="muted small">{busy ? 'Menyimpan…' : 'konfirmasi?'}</span>}
-      <button className="ok" onClick={() => void confirm()} disabled={busy} aria-label="Konfirmasi geser alert">✓</button>
-      <button className="no" onClick={() => close(true)} disabled={busy} aria-label="Batalkan geser alert">✕</button>
+      <IconButton size="sm" className="ok" onClick={() => void confirm()} disabled={busy} aria-label="Konfirmasi geser alert" icon={<Check size={14} aria-hidden />} />
+      <IconButton size="sm" className="no" onClick={() => close(true)} disabled={busy} aria-label="Batalkan geser alert" icon={<X size={14} aria-hidden />} />
     </div>
   )
 }

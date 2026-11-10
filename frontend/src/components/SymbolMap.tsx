@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type MapRow } from '../api'
 import { Modal } from './Modal'
+import { Button } from './Button'
 
 export function SymbolMap({ accountId, label, onClose, onSaved }: {
   accountId: string; label: string; onClose: () => void; onSaved: () => void
@@ -42,10 +43,10 @@ export function SymbolMap({ accountId, label, onClose, onSaved }: {
       )}
       <div className="map-actions">
         <input className="search" placeholder="Saring…" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <button className="primary" disabled={!proposed.length}
+        <Button variant="primary" size="sm" disabled={!proposed.length}
                 onClick={() => save(proposed.map((r) => ({ broker_symbol: r.broker_symbol, canonical: r.canonical })))}>
           Konfirmasi semua usulan ({proposed.length})
-        </button>
+        </Button>
       </div>
       {!rows ? <div className="muted pad">Memuat…</div> : (
         <table className="map">
@@ -57,8 +58,8 @@ export function SymbolMap({ accountId, label, onClose, onSaved }: {
                 <td><input value={edits[r.broker_symbol] ?? r.canonical} aria-label={`Kanonik ${r.broker_symbol}`}
                            onChange={(e) => setEdits({ ...edits, [r.broker_symbol]: e.target.value.toUpperCase() })} /></td>
                 <td><span className={`tag ${r.status}`}>{r.status === 'confirmed' ? 'terkonfirmasi' : 'usulan'}</span></td>
-                <td><button onClick={() => save([{ broker_symbol: r.broker_symbol, canonical: edits[r.broker_symbol] ?? r.canonical }])}>
-                  Konfirmasi</button></td>
+                <td><Button variant="secondary" size="sm" onClick={() => save([{ broker_symbol: r.broker_symbol, canonical: edits[r.broker_symbol] ?? r.canonical }])}>
+                  Konfirmasi</Button></td>
               </tr>
             ))}
           </tbody>

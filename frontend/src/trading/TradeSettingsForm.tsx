@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type TradeSettings } from '../api'
+import { Button } from '../components/Button'
 
 /** Setelan trading akun: batas lot dan deviation (point). Aturan sama dengan server (PUT /trade-settings). */
 export function TradeSettingsForm({ accountId }: { accountId: string }) {
@@ -38,8 +39,8 @@ export function TradeSettingsForm({ accountId }: { accountId: string }) {
       <strong style={{ flexBasis: '100%' }}>Setelan trading akun</strong>
       <label>Batas lot (0–100)<br /><input aria-label="Batas lot" inputMode="decimal" value={maxLot} onChange={(e) => setMaxLot(e.target.value)} disabled={!loaded} /></label>
       <label>Deviation (point, 0–1000)<br /><input aria-label="Deviation" inputMode="numeric" value={deviation} onChange={(e) => setDeviation(e.target.value)} disabled={!loaded} /></label>
-      <button type="submit" disabled={!loaded || busy || !lotOk || !devOk}>Simpan</button>
-      {msg && <span role="status" style={{ color: msg.ok ? 'var(--up, #2a9d5c)' : 'var(--down, #e5484d)' }}>{msg.text}</span>}
+      <Button variant="secondary" size="sm" type="submit" disabled={!loaded || busy || !lotOk || !devOk}>Simpan</Button>
+      {msg && <span role="status" style={{ color: msg.ok ? 'var(--up)' : 'var(--down)' }}>{msg.text}</span>}
     </form>
   )
 }

@@ -5,6 +5,7 @@ import {
 } from '../api'
 import { Modal } from '../components/Modal'
 import { money, parseNum } from '../trading/validate'
+import { Button } from '../components/Button'
 
 const STALE_MS = 60_000
 const STALE_TEXT = 'Hitung ulang: harga/lot sudah lebih dari 60 detik'
@@ -153,23 +154,23 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
         <input list="cockpit-symbols" aria-label="Simbol kanonik" placeholder="Simbol (kanonik)" value={canonical}
                onChange={(e) => setCanonical(e.target.value)} />
         <datalist id="cockpit-symbols">{known.map((k) => <option key={k} value={k} />)}</datalist>
-        <div className="seg small-seg">
+        <div className="seg seg-ctl small-seg">
           <button className={side === 'buy' ? 'on' : ''} onClick={() => setSide('buy')}>BUY</button>
           <button className={side === 'sell' ? 'on' : ''} onClick={() => setSide('sell')}>SELL</button>
         </div>
-        <div className="seg small-seg">
+        <div className="seg seg-ctl small-seg">
           <button className={etype === 'market' ? 'on' : ''} onClick={() => setEtype('market')}>Market</button>
           <button className={etype === 'limit' ? 'on' : ''} onClick={() => setEtype('limit')}>Limit</button>
         </div>
         {etype === 'limit' && <input aria-label="Entry" inputMode="decimal" placeholder="Entry" value={entry} onChange={(e) => setEntry(e.target.value)} />}
         <input aria-label="SL" inputMode="decimal" placeholder="SL" value={sl} onChange={(e) => setSl(e.target.value)} />
         <input aria-label="TP" inputMode="decimal" placeholder="TP (opsional)" value={tp} onChange={(e) => setTp(e.target.value)} />
-        <div className="seg small-seg">
+        <div className="seg seg-ctl small-seg">
           <button className={riskMode === 'pct' ? 'on' : ''} onClick={() => setRiskMode('pct')}>Risiko %</button>
           <button className={riskMode === 'usd' ? 'on' : ''} onClick={() => setRiskMode('usd')}>Risiko $</button>
         </div>
         <input aria-label="Nilai risiko" inputMode="decimal" value={riskVal} onChange={(e) => setRiskVal(e.target.value)} />
-        <button className="primary" onClick={calc} disabled={calcBusy}>{calcBusy ? 'Menghitung…' : 'Hitung'}</button>
+        <Button variant="primary" size="sm" onClick={calc} disabled={calcBusy}>{calcBusy ? 'Menghitung…' : 'Hitung'}</Button>
       </div>
       {error && <p className="error small" role="alert">{error}</p>}
       {rows && (
@@ -195,9 +196,9 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
             </tbody>
           </table>
           <div className="cockpit-actions">
-            <button className="primary" disabled={selected.length === 0 || sending || stale} onClick={() => setConfirming(true)}>
+            <Button variant="primary" size="sm" disabled={selected.length === 0 || sending || stale} onClick={() => setConfirming(true)}>
               Kirim ke {selected.length} akun
-            </button>
+            </Button>
             {stale && <span className="warn-t small" role="status">{STALE_TEXT}</span>}
           </div>
         </>
@@ -218,17 +219,17 @@ export function CockpitPanel({ accountId }: { accountId: string }) {
                     </div>
                     {res && <div className={`small ${res.state === 'ok' ? 'up' : res.state === 'sending' ? 'muted' : 'down'}`} role="status">{res.text}</div>}
                   </div>
-                  <button className="primary" disabled={sending || done || stale} onClick={() => sendOne(r)}
-                          aria-label={`Konfirmasi ${r.account_id}`}>{done ? 'Selesai' : 'Konfirmasi'}</button>
+                  <Button variant="primary" size="sm" disabled={sending || done || stale} onClick={() => sendOne(r)}
+                          aria-label={`Konfirmasi ${r.account_id}`}>{done ? 'Selesai' : 'Konfirmasi'}</Button>
                 </div>
               )
             })}
             {stale && <p className="warn-t small" role="status">{STALE_TEXT}</p>}
             <div className="confirm-actions">
-              <button className="ghost" disabled={sending} onClick={() => setConfirming(false)}>Tutup</button>
-              <button className="primary" disabled={sending || stale || selected.length === 0} onClick={sendAll}>
+              <Button variant="secondary" size="sm" disabled={sending} onClick={() => setConfirming(false)}>Tutup</Button>
+              <Button variant="primary" size="sm" disabled={sending || stale || selected.length === 0} onClick={sendAll}>
                 {sending ? 'Mengirim…' : 'Konfirmasi semua yang dicentang'}
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>

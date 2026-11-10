@@ -6,6 +6,7 @@ import { Mt5Picker } from './Mt5Picker'
 import { defaultInputs, normalizeInputs, specOf, SPECS } from '../indicators/mt5/specs'
 import type { IndicatorInstance, IndicatorSpec, Inputs, InputValue } from '../indicators/mt5/types'
 import { ALERT_TFS, colorName, MAX_MESSAGE, mt5BufferText } from './alertLines'
+import { Button } from '../components/Button'
 
 /** Sama dengan ABSOLUTE_LEVEL_TYPES / ABSOLUTE_MSG di backend/tradedesk/alerts.py (R6). */
 const ABSOLUTE_TYPES = ['MT5_AD', 'MT5_OBV']
@@ -203,8 +204,8 @@ export function Mt5AlertForm({ accountId, symbol, chartTf, instance, instances, 
       <span className="muted small">{message.length}/{MAX_MESSAGE} · Dihitung server saat bar {tf} tutup, dari 2000 bar</span>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="alert-actions">
-        <button type="button" className="ghost" onClick={onClose}>Batal</button>
-        <button type="submit" className="primary" disabled={busy}>Buat alert</button>
+        <Button variant="secondary" size="sm" type="button" onClick={onClose}>Batal</Button>
+        <Button variant="primary" size="sm" type="submit" disabled={busy}>Buat alert</Button>
       </div>
     </form>
   )

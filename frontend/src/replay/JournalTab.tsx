@@ -1,6 +1,9 @@
 // Daftar sesi replay tersimpan di tab Jurnal (Tahap 4 T4): daftar, detail trade, hapus dengan konfirmasi.
 import { useCallback, useEffect, useState } from 'react'
 import { api, type ReplaySessionRow } from '../api'
+import { Button } from '../components/Button'
+import { Trash2 } from 'lucide-react'
+import { IconButton } from '../components/Button'
 
 const fmt = (v: number | null | undefined, d = 2) => (v === null || v === undefined ? '—' : v.toFixed(d))
 const when = (ms: number) => new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -40,8 +43,8 @@ export function JournalTab({ accountId, refreshKey, display = (s: string) => s }
             <span className="muted">WR {r.win_rate === null ? '—' : `${Math.round(r.win_rate)}%`}</span>
             <time className="muted">{when(r.created_at)}</time>
             {confirm === r.id
-              ? <span><button className="danger" onClick={() => remove(r.id)}>Ya, hapus</button> <button onClick={() => setConfirm(null)}>Batal</button></span>
-              : <button aria-label={`Hapus sesi ${r.symbol}`} title="Hapus sesi" onClick={() => setConfirm(r.id)}>🗑</button>}
+              ? <span><Button variant="danger" size="sm" onClick={() => remove(r.id)}>Ya, hapus</Button> <Button variant="secondary" size="sm" onClick={() => setConfirm(null)}>Batal</Button></span>
+              : <IconButton size="sm" aria-label={`Hapus sesi ${r.symbol}`} title="Hapus sesi" onClick={() => setConfirm(r.id)} icon={<Trash2 size={14} aria-hidden />} />}
           </div>
           {open?.id === r.id && open.trades && (
             <table className="tt rdetail">

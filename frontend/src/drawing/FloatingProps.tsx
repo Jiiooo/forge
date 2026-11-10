@@ -6,6 +6,10 @@ import type { Drawing } from './store'
 import type { DrawingsApi } from './useDrawings'
 import { TemplateMenu } from './TemplateMenu'
 import { DRAWING_ALERT_TOOLS } from '../alerts/alertLines'
+import { Button } from '../components/Button'
+import { Bell, Copy, Eye, Lock, Settings, Trash2 } from 'lucide-react'
+import { Minus } from 'lucide-react'
+import { IconButton } from '../components/Button'
 
 export const COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0', '#d1d4dc']
 
@@ -25,18 +29,18 @@ export function FloatingProps({ drawings, children, onAlert }: { drawings: Drawi
       <select value={d.style.width} aria-label="Tebal garis" onChange={(e) => style({ width: Number(e.target.value) })}>
         {[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w}px</option>)}
       </select>
-      <button className={d.style.dashed ? 'on' : ''} aria-label="Garis putus-putus" title="Garis putus-putus"
-              onClick={() => style({ dashed: !d.style.dashed })}>┄</button>
+      <button className={`icon-btn icon-btn--sm${d.style.dashed ? ' on' : ''}`} aria-label="Garis putus-putus" title="Garis putus-putus"
+              onClick={() => style({ dashed: !d.style.dashed })}><Minus size={14} strokeDasharray="3 2" aria-hidden /></button>
       <TemplateMenu d={d} onApply={(s) => set({ style: s })} />
-      <button className={d.locked ? 'on' : ''} aria-label={d.locked ? 'Buka kunci' : 'Kunci'} title="Kunci"
-              onClick={() => set({ locked: !d.locked })}>🔒</button>
-      <button aria-label="Sembunyikan" title="Sembunyikan" onClick={() => set({ visible: false })}>👁</button>
-      <button aria-label="Klon" title="Klon" onClick={() => drawings.clone(d.id)}>⧉</button>
+      <IconButton size="sm" className={d.locked ? 'on' : ''} aria-label={d.locked ? 'Buka kunci' : 'Kunci'} title="Kunci"
+              onClick={() => set({ locked: !d.locked })} icon={<Lock size={14} aria-hidden />} />
+      <IconButton size="sm" aria-label="Sembunyikan" title="Sembunyikan" onClick={() => set({ visible: false })} icon={<Eye size={14} aria-hidden />} />
+      <IconButton size="sm" aria-label="Klon" title="Klon" onClick={() => drawings.clone(d.id)} icon={<Copy size={14} aria-hidden />} />
       {onAlert && DRAWING_ALERT_TOOLS.has(d.tool) && (
-        <button aria-label="Tambah alert pada gambar" title="Tambah alert pada gambar" onClick={onAlert}>⏰</button>
+        <IconButton size="sm" aria-label="Tambah alert pada gambar" title="Tambah alert pada gambar" onClick={onAlert} icon={<Bell size={14} aria-hidden />} />
       )}
-      <button aria-label="Pengaturan" title="Pengaturan" onClick={() => setDialog(true)}>⚙</button>
-      <button className="danger" aria-label="Hapus gambar" title="Hapus (Delete)" onClick={() => drawings.remove(d.id)}>🗑</button>
+      <IconButton size="sm" aria-label="Pengaturan" title="Pengaturan" onClick={() => setDialog(true)} icon={<Settings size={14} aria-hidden />} />
+      <IconButton size="sm" className="danger" aria-label="Hapus gambar" title="Hapus (Delete)" onClick={() => drawings.remove(d.id)} icon={<Trash2 size={14} aria-hidden />} />
       {children}
       {dialog && <PropsDialog d={d} onSave={(patch) => { set(patch); setDialog(false) }} onClose={() => setDialog(false)} />}
     </div>
@@ -77,11 +81,11 @@ export function PropsDialog({ d, onSave, onClose }: { d: Drawing; onSave: (patch
       )}
       {!valid && <p className="error small">Pilih minimal satu timeframe</p>}
       <div className="confirm-actions">
-        <button className="ghost" onClick={onClose}>Batal</button>
-        <button className="primary" disabled={!valid} onClick={() => onSave({
+        <Button variant="secondary" size="sm" onClick={onClose}>Batal</Button>
+        <Button variant="primary" size="sm" disabled={!valid} onClick={() => onSave({
           style: { ...d.style, color, width, ...(tool?.needsText ? { text } : {}) },
           tf_visibility: allTf ? 'all' : TIMEFRAMES.filter((tf) => tfs.includes(tf)),
-        })}>Simpan</button>
+        })}>Simpan</Button>
       </div>
     </Modal>
   )

@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 import { api, ApiError, type AlertRow } from '../api'
 import { COND_LABEL, describeAlert, isLegacyIndicator } from './alertLines'
 import { browserEnv, disablePush, enablePush, INSECURE_TEXT, isSubscribed, PENDING_TEXT, PERMISSION_HELP, PERMISSION_TIMEOUT_MS, pushSupport, UNSUPPORTED_TEXT, type PushEnv } from './notify'
+import { Button } from '../components/Button'
+import { RotateCw, X } from 'lucide-react'
+import { IconButton } from '../components/Button'
 
 const when = (ms: number) => new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -41,13 +44,13 @@ export function NotifyPanel({ env = browserEnv() }: { env?: PushEnv }) {
       {on
         ? <>
             <span className="up">Notifikasi aktif di perangkat ini.</span>
-            <button disabled={busy} onClick={() => void run(async () => {
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run(async () => {
               try { const r = await api.push.test(); return { ok: true, message: `Notifikasi uji dikirim ke ${r.sent_to} perangkat.` } }
               catch (e) { return { ok: false, message: (e as Error).message } }
-            }, () => {})}>Kirim uji</button>
-            <button disabled={busy} onClick={() => void run(() => disablePush(api.push, env), (ok) => ok && setOn(false))}>Matikan</button>
+            }, () => {})}>Kirim uji</Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void run(() => disablePush(api.push, env), (ok) => ok && setOn(false))}>Matikan</Button>
           </>
-        : <button disabled={busy} onClick={() => void enable()}>Aktifkan notifikasi</button>}
+        : <Button variant="secondary" size="sm" disabled={busy} onClick={() => void enable()}>Aktifkan notifikasi</Button>}
       {msg && <span className="muted small" role="status">{msg}</span>}
       {help && !on && <span className="warn-t small" role="note">{PERMISSION_HELP}</span>}
     </div>
@@ -71,7 +74,7 @@ export function AlertsTab({ alerts, monitored, accountId, display, digits, reloa
       {error && <p className="error" role="alert">{error}</p>}
       {notifyPanel}
       {!alerts.length
-        ? <div className="empty">Belum ada alert. Klik ⏰ Alert di atas atau Alt+A.</div>
+        ? <div className="empty">Belum ada alert. Klik tombol Alert di atas atau Alt+A.</div>
         : (
           <table className="tt alerts-table">
             <thead><tr><th>Simbol</th><th>Kondisi</th><th>Harga</th><th>Pesan</th><th>Status</th><th className="hide-m">Dibuat</th><th /></tr></thead>
@@ -97,10 +100,10 @@ export function AlertsTab({ alerts, monitored, accountId, display, digits, reloa
                   <td className="muted hide-m c-made">{when(a.created_at)}</td>
                   <td className="c-act">
                     {a.status === 'fired' && (
-                      <button aria-label={`Aktifkan ulang alert ${a.symbol}`} title="Aktifkan ulang"
-                              onClick={() => void act(api.alerts.update(a.id, { version: a.version, reactivate: true }))}>↻</button>
+                      <IconButton size="sm" aria-label={`Aktifkan ulang alert ${a.symbol}`} title="Aktifkan ulang"
+                              onClick={() => void act(api.alerts.update(a.id, { version: a.version, reactivate: true }))} icon={<RotateCw size={14} aria-hidden />} />
                     )}
-                    <button aria-label={`Hapus alert ${a.symbol}`} title="Hapus" onClick={() => void act(api.alerts.remove(accountId, a.id))}>✕</button>
+                    <IconButton size="sm" aria-label={`Hapus alert ${a.symbol}`} title="Hapus" onClick={() => void act(api.alerts.remove(accountId, a.id))} icon={<X size={14} aria-hidden />} />
                   </td>
                 </tr>
               ))}

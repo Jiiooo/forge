@@ -1,3 +1,4 @@
+import { ToolGlyph } from './ToolGlyph'
 import { useEffect, useRef } from 'react'
 import { Check, Star } from 'lucide-react'
 import type { ToolGroup } from './catalog'
@@ -38,7 +39,7 @@ export function ToolFlyout({ group, active, favorites, onPick, onToggleFav, onCl
           {s.tools.map((t) => (
             <div key={t.id} className={`flyout-row ${active === t.id ? 'on' : ''}`}>
               <button className="flyout-pick" role="menuitem" onClick={() => onPick(t.id)}>
-                <span className="flyout-icon">{t.icon}</span>
+                <span className="flyout-icon"><ToolGlyph tool={t} /></span>
                 <span className="grow">{t.name}</span>
                 {t.key && <span className="kbd">{t.key}</span>}
               </button>

@@ -6,6 +6,7 @@ import { colorName } from '../alerts/alertLines'
 import { defaultInputs, normalizeInputs, specOf } from '../indicators/mt5/specs'
 import type { InputValue } from '../indicators/mt5/types'
 import { type CondDraft, isBufferOp, isColorOp, isValueOp, needsDir, RULE_OP_LABEL, RULE_OPS, type RuleOp } from './botRules'
+import { Button } from '../components/Button'
 
 export function ConditionEditor({ draft, label, onChange, onRemove }: {
   draft: CondDraft; label: string; onChange: (d: CondDraft) => void; onRemove: () => void
@@ -35,7 +36,7 @@ export function ConditionEditor({ draft, label, onChange, onRemove }: {
   return (
     <div className="cond-editor" role="group" aria-label={label}>
       <div className="cond-head"><b>{label}</b>
-        <button type="button" className="ghost" aria-label={`Hapus ${label}`} onClick={onRemove}>Hapus</button>
+        <Button variant="secondary" size="sm" type="button" aria-label={`Hapus ${label}`} onClick={onRemove}>Hapus</Button>
       </div>
       <Mt5Picker type={draft.type} spec={spec} inputs={draft.inputs} ariaLabel={`Indikator ${label}`} onType={pickType} onInput={pickInput} />
       <label>Kondisi

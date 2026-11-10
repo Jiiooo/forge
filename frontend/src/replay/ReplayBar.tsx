@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 import { SPEEDS } from './controller'
 import { DEFAULT_LOT } from './sim'
 import { fmtMoney, type ReplayApi } from './useReplay'
+import { FastForward, Scissors, SkipBack, SkipForward, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Pause, Play } from 'lucide-react'
+import { Button, IconButton } from '../components/Button'
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
@@ -43,9 +46,9 @@ export function ReplayBar({ replay: r }: { replay: ReplayApi }) {
     return (
       <div className="rbar" role="toolbar" aria-label="Bar replay">
         <span className="rb-tag">REPLAY</span>
-        <span className="rb-hint">✂ Klik bar awal di chart, atau lompat ke tanggal:</span>
+        <span className="rb-hint"><Scissors size={12} aria-hidden /> Klik bar awal di chart, atau lompat ke tanggal:</span>
         <input type="datetime-local" aria-label="Tanggal mulai" onChange={(e) => e.target.value && jump(e.target.value)} />
-        <button aria-label="Batal" title="Batal (Esc)" onClick={r.exit}>✕</button>
+        <IconButton size="sm" aria-label="Batal" title="Batal (Esc)" onClick={r.exit} icon={<X size={14} aria-hidden />} />
       </div>
     )
   }
@@ -60,27 +63,27 @@ export function ReplayBar({ replay: r }: { replay: ReplayApi }) {
   return (
     <div className="rbar" role="toolbar" aria-label="Bar replay">
       <span className="rb-tag">REPLAY</span>
-      <button aria-label="Pilih bar awal lagi" title="Pilih bar awal lagi" onClick={r.repick}>✂</button>
+      <IconButton size="sm" aria-label="Pilih bar awal lagi" title="Pilih bar awal lagi" onClick={r.repick} icon={<Scissors size={14} aria-hidden />} />
       <input type="datetime-local" aria-label="Lompat ke tanggal" title="Lompat ke tanggal" value={cur ? localValue(cur) : ''}
              onChange={(e) => e.target.value && jump(e.target.value)} />
       <span className="vs" />
-      <button aria-label="Mundur 1 bar" title="Mundur 1 bar (Shift+←)" disabled={s.loading} onClick={() => r.step(-1)}>⏮</button>
+      <IconButton size="sm" aria-label="Mundur 1 bar" title="Mundur 1 bar (Shift+←)" disabled={s.loading} onClick={() => r.step(-1)} icon={<SkipBack size={14} aria-hidden />} />
       <button className="rb-play" aria-label={s.playing ? 'Jeda' : 'Putar'} title="Play / pause (Spasi)" disabled={s.loading}
-              onClick={r.togglePlay}>{s.playing ? '⏸' : '▶'}</button>
-      <button aria-label="Maju 1 bar" title="Maju 1 bar (Shift+→)" disabled={s.loading} onClick={() => r.step(1)}>⏭</button>
+              onClick={r.togglePlay}>{s.playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}</button>
+      <IconButton size="sm" aria-label="Maju 1 bar" title="Maju 1 bar (Shift+→)" disabled={s.loading} onClick={() => r.step(1)} icon={<SkipForward size={14} aria-hidden />} />
       <select aria-label="Kecepatan" value={s.speed} onChange={(e) => r.setSpeed(Number(e.target.value))}>
         {SPEEDS.map((v) => <option key={v} value={v}>{v} bar/dtk</option>)}
       </select>
       <span className="rb-time" aria-live="off">{s.loading ? 'Memuat…' : cur ? fmtTime(cur) : '—'}</span>
-      {s.atEnd && <span className="rb-hint">Bar terakhir — tekan ⏩ untuk realtime</span>}
+      {s.atEnd && <span className="rb-hint">Bar terakhir — tekan tombol realtime</span>}
       {s.message && <span className="rb-hint" role="status">{s.message}</span>}
       <span className={`rb-slot${more ? ' open' : ''}`} data-slot="trading">
         <input className="rb-num" aria-label="Lot replay" title="Lot replay" inputMode="decimal" value={lot} onChange={(e) => setLot(e.target.value)} />
         <input className="rb-num" aria-label="SL replay" placeholder="SL" title="SL (opsional)" inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} />
         <input className="rb-num" aria-label="TP replay" placeholder="TP" title="TP (opsional)" inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} />
-        <button className="rb-sell" disabled={!r.sim.ready || s.loading} onClick={() => place('sell')}>SELL</button>
-        <button className="rb-buy" disabled={!r.sim.ready || s.loading} onClick={() => place('buy')}>BUY</button>
-        <button disabled={!r.sim.hasOpen} title="Tutup semua posisi replay" onClick={r.flat}>Flat</button>
+        <Button variant="sell" size="sm" disabled={!r.sim.ready || s.loading} onClick={() => place('sell')}>SELL</Button>
+        <Button variant="buy" size="sm" disabled={!r.sim.ready || s.loading} onClick={() => place('buy')}>BUY</Button>
+        <Button variant="secondary" size="sm" disabled={!r.sim.hasOpen} title="Tutup semua posisi replay" onClick={r.flat}>Flat</Button>
         <span className="rb-pl" aria-label="Ringkasan replay">
           Terbuka <b className={r.sim.floating >= 0 ? 'up' : 'down'}>{fmtMoney(r.sim.floating)}</b> · Hasil <b className={sm.result >= 0 ? 'up' : 'down'}>{fmtMoney(sm.result)}</b> {cur$}
           {' '}· {sm.n} trx{sm.winRate !== null && <>, WR {Math.round(sm.winRate)}%</>}
@@ -88,15 +91,15 @@ export function ReplayBar({ replay: r }: { replay: ReplayApi }) {
         {r.sim.positions.map((p) => (
           <span key={p.id} className="rb-pos">
             <span className={`side-b ${p.side}`}>{p.side.toUpperCase()}</span> {p.lot} <b className={p.pl >= 0 ? 'up' : 'down'}>{fmtMoney(p.pl)}</b>
-            <button aria-label={`Tutup posisi ${p.side} ${p.lot}`} title="Tutup posisi ini" onClick={() => r.closePos(p.id)}>✕</button>
+            <IconButton size="sm" aria-label={`Tutup posisi ${p.side} ${p.lot}`} title="Tutup posisi ini" onClick={() => r.closePos(p.id)} icon={<X size={14} aria-hidden />} />
           </span>
         ))}
         {(err || r.sim.message) && <span className="rb-hint" role="alert">{err || r.sim.message}</span>}
       </span>
       <span className="vs" />
-      <button className="rb-more" aria-label="Kontrol trading replay" aria-expanded={more} onClick={() => setMore((v) => !v)}>BUY/SELL {more ? '▴' : '▾'}</button>
-      <button className="rb-rt" aria-label="Kembali ke realtime" title="Kembali ke realtime" onClick={r.exit}>⏩</button>
-      <button aria-label="Keluar replay" title="Keluar replay" onClick={r.exit}>✕</button>
+      <button className="rb-more" aria-label="Kontrol trading replay" aria-expanded={more} onClick={() => setMore((v) => !v)}>BUY/SELL {more ? <ChevronUp size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}</button>
+      <IconButton className="rb-rt" aria-label="Kembali ke realtime" title="Kembali ke realtime" onClick={r.exit} icon={<FastForward size={14} aria-hidden />} />
+      <IconButton size="sm" aria-label="Keluar replay" title="Keluar replay" onClick={r.exit} icon={<X size={14} aria-hidden />} />
     </div>
   )
 }

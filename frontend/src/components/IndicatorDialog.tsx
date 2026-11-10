@@ -7,6 +7,8 @@ import { pineSnapshot, subscribePine } from '../pine/chart'
 import { scriptIdOf, scriptsStore } from '../pine/scripts'
 import { pineSpec, withPlotStyles } from '../pine/spec'
 import { MAX_INSTANCES, type BufferStyle, type IndicatorInstance, type IndicatorSpec, type InputDef, type InputValue } from '../indicators/mt5/types'
+import { Bell, Eye, EyeOff, Settings, Trash2, X } from 'lucide-react'
+import { Button, IconButton } from './Button'
 
 const GROUPS: IndicatorSpec['group'][] = ['trend', 'oscillator', 'volume', 'billwilliams']
 const DRAW_STYLES: { value: BufferStyle; label: string }[] = [
@@ -71,7 +73,7 @@ function Editor({ inst, spec, onChange, onBack }: { inst: IndicatorInstance; spe
   return (
     <div className="ind-editor">
       <div className="ind-editor-head">
-        <button onClick={onBack}>← Kembali</button>
+        <Button variant="secondary" size="sm" onClick={onBack}>← Kembali</Button>
         <b>{spec.label}</b>
       </div>
       <h4>Parameter</h4>
@@ -175,7 +177,7 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen, on
           {showNote && (
             <p className="ind-note" role="status">
               MACD kini mengikuti MT5: histogram (MACD) + garis Signal (SMA), bukan DIF/DEA/histogram gaya lama.
-              <button onClick={() => setShowNote(false)} aria-label="Tutup catatan">✕</button>
+              <IconButton size="sm" aria-label="Tutup catatan" icon={<X size={14} aria-hidden />} onClick={() => setShowNote(false)} />
             </p>
           )}
           <h4>Aktif ({value.length}/{MAX_INSTANCES})</h4>
@@ -190,13 +192,13 @@ export function IndicatorDialog({ value, onChange, onClose, note, onNoteSeen, on
                   {pineStat(inst.id) && <span className="muted small pine-stat"> · {pineStat(inst.id)}</span>}
                 </span>
                 <span className="ind-actions">
-                  <button onClick={() => patch({ ...inst, visible: !inst.visible })} aria-label={`${inst.visible ? 'Sembunyikan' : 'Tampilkan'} ${name}`}>{inst.visible ? '👁' : '—'}</button>
+                  <IconButton size="sm" onClick={() => patch({ ...inst, visible: !inst.visible })} aria-label={`${inst.visible ? 'Sembunyikan' : 'Tampilkan'} ${name}`} icon={inst.visible ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />} />
                   {onCreateAlert && spec && scriptIdOf(inst.type) === null && (
-                    <button className="ind-alert" onClick={() => onCreateAlert(inst)} aria-label={`Buat alert ${name}`}>⏰ Buat alert</button>
+                    <Button variant="secondary" size="sm" className="ind-alert" onClick={() => onCreateAlert(inst)} aria-label={`Buat alert ${name}`}><Bell size={14} aria-hidden /> Buat alert</Button>
                   )}
                   {scriptIdOf(inst.type) !== null && <span className="muted small" title="Alert tidak tersedia untuk Pine">Alert tidak tersedia untuk Pine</span>}
-                  {spec && <button onClick={() => setEditing(inst.id)} aria-label={`Ubah ${name}`}>⚙</button>}
-                  <button onClick={() => { setMsg(''); onChange(value.filter((v) => v.id !== inst.id)) }} aria-label={`Hapus ${name}`}>✕</button>
+                  {spec && <IconButton size="sm" onClick={() => setEditing(inst.id)} aria-label={`Ubah ${name}`} icon={<Settings size={14} aria-hidden />} />}
+                  <IconButton size="sm" onClick={() => { setMsg(''); onChange(value.filter((v) => v.id !== inst.id)) }} aria-label={`Hapus ${name}`} icon={<Trash2 size={14} aria-hidden />} />
                 </span>
               </div>
             )

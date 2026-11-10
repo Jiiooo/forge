@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, ApiError, type Account, type DeleteResult } from '../api'
 import { Modal } from '../components/Modal'
+import { Button } from '../components/Button'
 
 /** Hapus akun: ketik nama akun; kotak "sudah memastikan" hanya muncul bila server menolak karena akun tidak tersambung. */
 export function DeleteAccountDialog({ account, onClose, onDeleted }: { account: Account; onClose: () => void; onDeleted: () => void }) {
@@ -28,7 +29,7 @@ export function DeleteAccountDialog({ account, onClose, onDeleted }: { account: 
         <p>Akun <b>{account.id}</b> dihapus.</p>
         {done.folder_deleted ? <p className="muted small">{done.folder_detail}</p> : <p className="warn">{done.folder_detail}</p>}
         {done.from_file && <p className="muted small">Akun ini berasal dari accounts.json; sebaiknya hapus barisnya dari file itu.</p>}
-        <div className="row-actions"><button onClick={onClose}>Tutup</button></div>
+        <div className="row-actions"><Button variant="secondary" size="sm" onClick={onClose}>Tutup</Button></div>
       </Modal>
     )
   }
@@ -47,8 +48,8 @@ export function DeleteAccountDialog({ account, onClose, onDeleted }: { account: 
       )}
       {error && <div className="error small" role="alert">{error}</div>}
       <div className="row-actions">
-        <button className="primary tone-sell" disabled={busy || typed !== account.id || (needForce && !force)} onClick={submit}>Hapus</button>
-        <button onClick={onClose}>Batal</button>
+        <Button variant="danger" size="sm" disabled={busy || typed !== account.id || (needForce && !force)} onClick={submit}>Hapus</Button>
+        <Button variant="secondary" size="sm" onClick={onClose}>Batal</Button>
       </div>
     </Modal>
   )

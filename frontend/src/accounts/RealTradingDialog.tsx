@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, type Account, type RealKeys } from '../api'
 import { Modal } from '../components/Modal'
+import { Button } from '../components/Button'
 
 /** Kunci 2 (T7A-5): ketik id akun + password aplikasi untuk mengizinkan trading real di akun ini. */
 export function RealTradingDialog({ account, onClose, onDone }: { account: Account; onClose: () => void; onDone: (k: RealKeys) => void }) {
@@ -30,8 +31,8 @@ export function RealTradingDialog({ account, onClose, onDone }: { account: Accou
       </label>
       {error && <div className="error small" role="alert">{error}</div>}
       <div className="row-actions">
-        <button className="primary tone-sell" disabled={busy || typed !== account.id || !password} onClick={submit}>Izinkan trading real</button>
-        <button onClick={onClose}>Batal</button>
+        <Button variant="danger" size="sm" disabled={busy || typed !== account.id || !password} onClick={submit}>Izinkan trading real</Button>
+        <Button variant="secondary" size="sm" onClick={onClose}>Batal</Button>
       </div>
     </Modal>
   )

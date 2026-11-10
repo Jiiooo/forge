@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api, type BotPreview } from '../api'
 import { buildParams, type CondDraft, emptyRules, type ExitDraft, MAX_CONDS, newDraft, type RulesDraft, rulesFromParams } from './botRules'
 import { ConditionEditor } from './ConditionEditor'
+import { Button } from '../components/Button'
 
 const fmtT = (t: number) => new Date(t).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 const px = (v: number | null) => (v === null ? '—' : String(Math.round(v * 1e5) / 1e5))
@@ -39,7 +40,7 @@ function Side({ title, list, onChange }: { title: string; list: CondDraft[]; onC
         <ConditionEditor key={i} draft={d} label={`${title} kondisi ${i + 1}`}
                          onChange={(nd) => onChange(list.map((x, j) => (j === i ? nd : x)))} onRemove={() => onChange(list.filter((_, j) => j !== i))} />
       ))}
-      <button type="button" disabled={list.length >= MAX_CONDS} onClick={() => onChange([...list, newDraft()])}>Tambah kondisi {title}</button>
+      <Button variant="secondary" size="sm" type="button" disabled={list.length >= MAX_CONDS} onClick={() => onChange([...list, newDraft()])}>Tambah kondisi {title}</Button>
     </fieldset>
   )
 }
@@ -79,8 +80,8 @@ export function RulesForm({ accountId, symbol, tf, strategy = 'indicator_rules',
       <div className="small muted">Ukuran order mengikuti "Risiko/order %" di Batas. Disarankan klik Pratinjau dulu sebelum menyimpan.</div>
       {err && <p className="error" role="alert">{err}</p>}
       <div className="row-actions">
-        <button type="button" disabled={busy} onClick={preview}>Pratinjau</button>
-        <button type="button" className="primary" disabled={busy} onClick={save}>{submitLabel}</button>
+        <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={preview}>Pratinjau</Button>
+        <Button variant="primary" size="sm" type="button" disabled={busy} onClick={save}>{submitLabel}</Button>
       </div>
       {prev && (
         <div className="rules-preview" aria-label="Hasil pratinjau">

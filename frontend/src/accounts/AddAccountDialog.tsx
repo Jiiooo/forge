@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type PendingAccount } from '../api'
 import { Modal } from '../components/Modal'
+import { Button } from '../components/Button'
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{2,31}$/
 const ACTIVE = ['COPYING', 'WAITING_LOGIN', 'IDENTIFIED']
@@ -87,10 +88,10 @@ export function AddAccountDialog({ onClose, onAdded }: { onClose: () => void; on
       {body}
       {error && <div className="error small" role="alert">{error}</div>}
       <div className="row-actions">
-        {!flow && <button className="primary" disabled={!idOk || busy} onClick={() => run(() => api.startAddAccount(id, label))}>Mulai</button>}
-        {flow?.state === 'IDENTIFIED' && <button className="primary" disabled={busy} onClick={() => run(api.confirmAddAccount)}>Simpan</button>}
-        {active && <button disabled={busy} onClick={() => run(api.cancelAddAccount)}>Batal</button>}
-        {!active && <button onClick={onClose}>Tutup</button>}
+        {!flow && <Button variant="primary" size="sm" disabled={!idOk || busy} onClick={() => run(() => api.startAddAccount(id, label))}>Mulai</Button>}
+        {flow?.state === 'IDENTIFIED' && <Button variant="primary" size="sm" disabled={busy} onClick={() => run(api.confirmAddAccount)}>Simpan</Button>}
+        {active && <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(api.cancelAddAccount)}>Batal</Button>}
+        {!active && <Button variant="secondary" size="sm" onClick={onClose}>Tutup</Button>}
       </div>
     </Modal>
   )

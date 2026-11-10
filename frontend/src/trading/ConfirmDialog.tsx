@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Modal } from '../components/Modal'
+import { Button } from '../components/Button'
 
 export interface ConfirmRow { label: string; value: ReactNode }
 
@@ -23,8 +24,8 @@ export function ConfirmDialog({ title, rows, confirmLabel, tone, busy, error, on
       {children}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="confirm-actions">
-        <button className="ghost" onClick={onClose} disabled={busy}>Batal</button>
-        <button className={`primary tone-${tone}`} onClick={onConfirm} disabled={busy}>{busy ? 'Mengirim…' : confirmLabel}</button>
+        <Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>Batal</Button>
+        <Button variant={tone === 'sell' ? 'danger' : tone === 'buy' ? 'buy' : 'primary'} size="sm" onClick={onConfirm} disabled={busy}>{busy ? 'Mengirim…' : confirmLabel}</Button>
       </div>
     </Modal>
   )

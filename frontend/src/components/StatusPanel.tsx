@@ -1,6 +1,7 @@
 import type { Account, Health } from '../api'
 import { HealthBadge } from './HealthBadge'
 import { isRealMode, missingKeys } from '../trading/realKeys'
+import { Button } from './Button'
 
 export function StatusPanel({ accounts, health, onRetry, onAdd, onDelete, onAllowReal, onDisableReal }: {
   accounts: Account[]; health: Record<string, Health>; onRetry: (id: string) => void
@@ -25,8 +26,8 @@ export function StatusPanel({ accounts, health, onRetry, onAdd, onDelete, onAllo
                       <b className="down">REAL</b>{' '}
                       {missingKeys(a.real_trading).length === 0 ? 'trading real diizinkan' : `terkunci: ${missingKeys(a.real_trading).join('; ')}`}
                       {onAllowReal && onDisableReal && (a.real_trading?.account_enabled
-                        ? <button onClick={() => onDisableReal(a)}>Matikan trading real</button>
-                        : <button className="danger" onClick={() => onAllowReal(a)}>Izinkan trading real</button>)}
+                        ? <Button variant="secondary" size="sm" onClick={() => onDisableReal(a)}>Matikan trading real</Button>
+                        : <Button variant="danger" size="sm" onClick={() => onAllowReal(a)}>Izinkan trading real</Button>)}
                     </div>
                   )}
                 </td>
@@ -34,8 +35,8 @@ export function StatusPanel({ accounts, health, onRetry, onAdd, onDelete, onAllo
                 <td>{h?.restarts ?? 0}</td>
                 {onDelete && (
                   <td>
-                    <button disabled={a.deletable === false} onClick={() => onDelete(a)}
-                            title={a.deletable === false ? 'Minimal satu akun harus tersisa' : `Hapus akun ${a.id}`}>Hapus</button>
+                    <Button variant="secondary" size="sm" disabled={a.deletable === false} onClick={() => onDelete(a)}
+                            title={a.deletable === false ? 'Minimal satu akun harus tersisa' : `Hapus akun ${a.id}`}>Hapus</Button>
                   </td>
                 )}
               </tr>
@@ -43,7 +44,7 @@ export function StatusPanel({ accounts, health, onRetry, onAdd, onDelete, onAllo
           })}
         </tbody>
       </table>
-      {onAdd && <div className="row-actions"><button className="primary" onClick={onAdd}>Tambah akun</button></div>}
+      {onAdd && <div className="row-actions"><Button variant="primary" size="sm" onClick={onAdd}>Tambah akun</Button></div>}
     </section>
   )
 }

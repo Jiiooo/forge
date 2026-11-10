@@ -7,6 +7,8 @@ import { MAX_INSTANCES, type IndicatorInstance } from '../indicators/mt5/types'
 import { newScriptId, PINE_ENGINE_VERSION, scriptIdOf, scriptsStore } from '../pine/scripts'
 import { pineSpec } from '../pine/spec'
 import { validatePine, type PineIssue } from '../pine/validate'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Button, IconButton } from './Button'
 
 const MAX_NAME = 60
 const MAX_SOURCE = 64 * 1024
@@ -65,7 +67,7 @@ export function PineSection({ scripts, loaded, value, onChange, onEdit, onMsg }:
     return (
       <div className="pine-draft">
         <div className="ind-editor-head">
-          <button onClick={() => { setDraft(null); setIssues(null); setErr('') }}>← Batal</button>
+          <Button variant="secondary" size="sm" onClick={() => { setDraft(null); setIssues(null); setErr('') }}>← Batal</Button>
           <b>{scripts.some((s) => s.id === draft.id) ? 'Ubah skrip' : 'Skrip baru'}</b>
         </div>
         <label className="ind-field"><span>Nama</span>
@@ -74,8 +76,8 @@ export function PineSection({ scripts, loaded, value, onChange, onEdit, onMsg }:
         <textarea className="pine-source" aria-label="Source Pine" spellCheck={false} rows={14} placeholder={'//@version=5\nindicator("Contoh", overlay=true)\nplot(ta.sma(close, 20))'}
                   value={draft.source} onChange={(e) => { setDraft({ ...draft, source: e.target.value }); setIssues(null) }} />
         <div className="pine-actions">
-          <button onClick={() => check(draft)}>Periksa</button>
-          <button onClick={() => void save()} disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
+          <Button variant="secondary" size="sm" onClick={() => check(draft)}>Periksa</Button>
+          <Button variant="primary" size="sm" onClick={() => void save()} disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan'}</Button>
         </div>
         {issues && issues.length === 0 && <p className="muted small" role="status">Tidak ada masalah yang terdeteksi.</p>}
         {issues && issues.length > 0 && (
@@ -97,16 +99,16 @@ export function PineSection({ scripts, loaded, value, onChange, onEdit, onMsg }:
         <div key={s.id} className="ind-row">
           <span className="ind-name"><b>{s.name}</b><span className="muted small"> v{s.version}</span></span>
           <span className="ind-actions">
-            <button onClick={() => install(s)} aria-label={`Pasang ${s.name}`}>＋</button>
-            <button onClick={() => { setErr(''); setIssues(null); setDraft({ id: s.id, name: s.name, source: s.source }) }} aria-label={`Ubah skrip ${s.name}`}>✎</button>
+            <IconButton size="sm" onClick={() => install(s)} aria-label={`Pasang ${s.name}`} icon={<Plus size={14} aria-hidden />} />
+            <IconButton size="sm" onClick={() => { setErr(''); setIssues(null); setDraft({ id: s.id, name: s.name, source: s.source }) }} aria-label={`Ubah skrip ${s.name}`} icon={<Pencil size={14} aria-hidden />} />
             {confirmDel === s.id ? (
               <>
                 <span className="small">{countUsing(s.id) > 0 ? `Dipakai ${countUsing(s.id)} indikator, ikut dihapus.` : 'Hapus skrip?'}</span>
-                <button onClick={() => void remove(s)} aria-label={`Ya, hapus ${s.name}`}>Ya</button>
-                <button onClick={() => setConfirmDel(null)} aria-label="Batal hapus">Batal</button>
+                <Button variant="danger" size="sm" onClick={() => void remove(s)} aria-label={`Ya, hapus ${s.name}`}>Ya</Button>
+                <Button variant="secondary" size="sm" onClick={() => setConfirmDel(null)} aria-label="Batal hapus">Batal</Button>
               </>
             ) : (
-              <button onClick={() => setConfirmDel(s.id)} aria-label={`Hapus skrip ${s.name}`}>✕</button>
+              <IconButton size="sm" onClick={() => setConfirmDel(s.id)} aria-label={`Hapus skrip ${s.name}`} icon={<Trash2 size={14} aria-hidden />} />
             )}
           </span>
         </div>

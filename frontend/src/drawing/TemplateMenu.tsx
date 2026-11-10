@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { ApiError } from '../api'
 import type { Drawing } from './store'
 import { applyTemplate, forTool, fromDrawing, removeTemplate, saveTemplate, useTemplates, type DrawingTemplate } from './templates'
+import { Button } from '../components/Button'
+import { Star, X } from 'lucide-react'
+import { IconButton } from '../components/Button'
 
 /** Menu "Template ▾" untuk gambar terpilih: terapkan, simpan sebagai template, jadikan bawaan, hapus. */
 export function TemplateMenu({ d, onApply }: { d: Drawing; onApply: (style: Drawing['style']) => void }) {
@@ -36,15 +39,15 @@ export function TemplateMenu({ d, onApply }: { d: Drawing; onApply: (style: Draw
               <button role="menuitem" className="tpl-apply" onClick={() => { onApply(applyTemplate(d.style, t) as Drawing['style']); setOpen(false) }}>
                 {t.name}{t.is_default ? ' ★' : ''}
               </button>
-              <button aria-label={t.is_default ? `Lepas bawaan ${t.name}` : `Jadikan bawaan ${t.name}`}
-                      title="Jadikan bawaan" className={t.is_default ? 'on' : ''} onClick={() => toggleDefault(t)}>★</button>
-              <button aria-label={`Hapus template ${t.name}`} className="danger" onClick={() => del(t)}>✕</button>
+              <IconButton size="sm" aria-label={t.is_default ? `Lepas bawaan ${t.name}` : `Jadikan bawaan ${t.name}`}
+                      title="Jadikan bawaan" className={t.is_default ? 'on' : ''} onClick={() => toggleDefault(t)} icon={<Star size={14} aria-hidden />} />
+              <IconButton size="sm" aria-label={`Hapus template ${t.name}`} className="danger" onClick={() => del(t)} icon={<X size={14} aria-hidden />} />
             </div>
           ))}
           <div className="tpl-save">
             <input aria-label="Nama template" placeholder="Nama template" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
             <label className="op-check"><input type="checkbox" checked={asDefault} onChange={(e) => setAsDefault(e.target.checked)} /> Jadikan bawaan</label>
-            <button className="primary" onClick={save}>Simpan sebagai template…</button>
+            <Button variant="primary" size="sm" onClick={save}>Simpan sebagai template…</Button>
           </div>
           {err && <p className="error small">{err}</p>}
         </div>

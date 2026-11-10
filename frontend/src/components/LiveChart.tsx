@@ -15,6 +15,7 @@ import { benchCount, runBench, type BenchResult } from '../drawing/bench'
 import type { CursorMode } from '../drawing/catalog'
 import type { ReplaySource } from '../replay/useReplay'
 import { useResolvedTheme } from '../theme'
+import { X } from 'lucide-react'
 
 const PERIOD: Record<Tf, Period> = {
   M1: { type: 'minute', span: 1 }, M5: { type: 'minute', span: 5 }, M15: { type: 'minute', span: 15 },
@@ -377,7 +378,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       {replaying && <div className="replay-badge" role="status">REPLAY</div>}
       {picking && <div className="drawing-hint" role="status">Klik bar awal replay · Esc batal</div>}
       {!ready && <div className="placeholder">Menunggu akun terhubung…</div>}
-      {error && <div className="chart-error" onClick={() => setError('')}>{error} ✕</div>}
+      {error && <div className="chart-error" onClick={() => setError('')}>{error} <X size={12} aria-hidden /></div>}
       {bench && (
         <div className="bench-result" role="status">
           {bench.frames < 10
