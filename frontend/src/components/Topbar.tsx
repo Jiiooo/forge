@@ -1,14 +1,72 @@
 import { TIMEFRAMES, type Account, type Health, type Tf } from '../api'
-import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun } from 'lucide-react'
-import { CHART_TYPES, THEME_PREFS, type ChartType, type ThemePref } from '../store'
+import { useEffect, useRef, useState } from 'react'
+import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check } from 'lucide-react'
+import { CHART_TYPES, type ChartType, type ThemePref } from '../store'
 import { IconButton } from './Button'
 
 const DOT: Record<string, string> = {
   HEALTHY: 'var(--up)', DEGRADED: 'var(--warn)', RESTARTING: 'var(--warn)', STARTING: 'var(--text-subtle)',
   NEEDS_LOGIN: 'var(--down)', IDENTITY_MISMATCH: 'var(--down)', FAILED: 'var(--down)',
 }
-const THEME_LABEL: Record<ThemePref, string> = { system: 'Tema: ikuti sistem', dark: 'Tema: gelap', light: 'Tema: terang' }
-const THEME_ICON: Record<ThemePref, typeof Sun> = { system: Monitor, dark: Moon, light: Sun }
+const THEME_ITEMS: [ThemePref, string, typeof Sun][] = [['system', 'Sistem', Monitor], ['dark', 'Gelap', Moon], ['light', 'Terang', Sun]]
+
+/** Menu ⚙: tema, peta simbol, keluar. Keyboard: panah/Home/End, Esc menutup, klik di luar menutup. */
+function SettingsMenu({ theme, onTheme, onOpenSymbolMap, onLogout }: {
+  theme: ThemePref; onTheme: (t: ThemePref) => void; onOpenSymbolMap: () => void; onLogout: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; right: number }>({ top: 46, right: 8 })
+  const wrap = useRef<HTMLDivElement>(null)
+  const btn = useRef<HTMLButtonElement>(null)
+  const items = () => Array.from(wrap.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus() } }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    items()[0]?.focus()
+    return () => { window.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey) }
+  }, [open])
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    const list = items()
+    const i = list.indexOf(document.activeElement as HTMLElement)
+    const go = (n: number) => { e.preventDefault(); list[(n + list.length) % list.length]?.focus() }
+    if (e.key === 'ArrowDown') go(i + 1)
+    else if (e.key === 'ArrowUp') go(i - 1)
+    else if (e.key === 'Home') go(0)
+    else if (e.key === 'End') go(list.length - 1)
+    else if (e.key === 'Tab') setOpen(false)
+  }
+  const run = (fn: () => void) => () => { setOpen(false); fn() }
+  return (
+    <div className="menu-wrap" ref={wrap}>
+      <IconButton ref={btn} aria-label="Pengaturan" aria-haspopup="menu" aria-expanded={open} icon={<Settings size={16} aria-hidden />}
+                  className={open ? 'on' : ''} onClick={() => {
+                    const b = btn.current?.getBoundingClientRect()   // menu fixed: topbar overflow-x memotong anak absolut
+                    if (b) setPos({ top: b.bottom + 4, right: Math.max(8, window.innerWidth - b.right) })
+                    setOpen((v) => !v)
+                  }} />
+      {open && (
+        <div className="menu" role="menu" aria-label="Menu pengaturan" style={pos} onKeyDown={onMenuKey}>
+          <div className="menu-title">Tema</div>
+          {THEME_ITEMS.map(([id, label, Icon]) => (
+            <button key={id} role="menuitemradio" aria-checked={theme === id} className="menu-item" onClick={() => onTheme(id)}>
+              <Icon size={14} aria-hidden /><span className="grow">{label}</span>{theme === id && <Check size={14} aria-hidden />}
+            </button>
+          ))}
+          <div className="menu-sep" role="separator" />
+          <button role="menuitem" className="menu-item" onClick={run(onOpenSymbolMap)} title="Pengaturan → Simbol">
+            <MapIcon size={14} aria-hidden /><span className="grow">Peta simbol</span>
+          </button>
+          <button role="menuitem" className="menu-item" onClick={run(onLogout)} title="Keluar">
+            <LogOut size={14} aria-hidden /><span className="grow">Keluar</span>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 interface Props {
   accounts: Account[]
@@ -34,10 +92,9 @@ interface Props {
 export function Topbar(p: Props) {
   const h = p.health[p.accountId]
   const real = h?.trade_mode === 'real'
-  const ThemeIcon = THEME_ICON[p.theme]
   return (
     <header className="topbar">
-      <div className="brand"><span className="logo">◆</span><span className="hide-m">TradeDesk</span></div>
+      <div className="brand"><span className="logo" aria-hidden>◆</span><span className="hide-m">TradeDesk</span></div>
       <label className="acct" title="Akun aktif">
         <span className="dot" style={{ background: DOT[h?.state ?? 'STARTING'] }} />
         <span className={`badge ${real ? 'real' : 'demo'}`}>{real ? 'REAL' : 'DEMO'}</span>
@@ -45,24 +102,21 @@ export function Topbar(p: Props) {
           {p.accounts.map((a) => <option key={a.id} value={a.id}>{a.broker} · {a.login}</option>)}
         </select>
       </label>
-      <button className="tb sym" onClick={p.onOpenSymbol} title="Cari simbol"><Search size={14} aria-hidden /> <b>{p.symbolLabel}</b></button>
-      <div className="tfs" role="group" aria-label="Timeframe">
+      <button className="btn btn--ghost btn--sm sym" onClick={p.onOpenSymbol} title="Cari simbol"><Search size={14} aria-hidden /> <b>{p.symbolLabel}</b></button>
+      <div className="tfs seg-ctl" role="group" aria-label="Timeframe">
         {TIMEFRAMES.map((t) => (
-          <button key={t} className={`tb ${t === p.tf ? 'on' : ''}`} onClick={() => p.onTf(t)}>{t}</button>
+          <button key={t} className={t === p.tf ? 'on' : ''} aria-pressed={t === p.tf} onClick={() => p.onTf(t)}>{t}</button>
         ))}
       </div>
-      <select className="ctype" value={p.chartType} onChange={(e) => p.onChartType(e.target.value as ChartType)} aria-label="Tipe chart">
+      <select className="ctype select-sm" value={p.chartType} onChange={(e) => p.onChartType(e.target.value as ChartType)} aria-label="Tipe chart">
         {CHART_TYPES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
       </select>
-      <button className="tb" onClick={p.onOpenIndicators}><Sigma size={14} aria-hidden /><span className="hide-m"> Indikator</span></button>
-      <button className="tb" onClick={p.onAlert} title="Tambah alert harga (Alt+A)"><BellRing size={14} aria-hidden /><span className="hide-m"> Alert</span></button>
-      <button className={`tb ${p.replayOn ? 'on' : ''}`} aria-pressed={p.replayOn} onClick={p.onReplay}
+      <button className="btn btn--ghost btn--sm" onClick={p.onOpenIndicators}><Sigma size={14} aria-hidden /><span className="hide-m"> Indikator</span></button>
+      <button className="btn btn--ghost btn--sm" onClick={p.onAlert} title="Tambah alert harga (Alt+A)"><BellRing size={14} aria-hidden /><span className="hide-m"> Alert</span></button>
+      <button className={`btn btn--ghost btn--sm ${p.replayOn ? 'on' : ''}`} aria-pressed={p.replayOn} onClick={p.onReplay}
               title="Replay — putar ulang pasar bar demi bar (Shift+→ maju, Spasi play/pause)"><Rewind size={14} aria-hidden /><span className="hide-m"> Replay</span></button>
       <div className="grow" />
-      <IconButton aria-label={THEME_LABEL[p.theme]} icon={<ThemeIcon size={16} aria-hidden />}
-                  onClick={() => p.onTheme(THEME_PREFS[(THEME_PREFS.indexOf(p.theme) + 1) % THEME_PREFS.length])} />
-      <button className="tb hide-m" onClick={p.onOpenSymbolMap} title="Pengaturan → Simbol"><Settings size={14} aria-hidden /> Simbol</button>
-      <button className="tb" onClick={p.onLogout} title="Keluar"><LogOut size={14} aria-hidden /><span className="hide-m"> Keluar</span></button>
+      <SettingsMenu theme={p.theme} onTheme={p.onTheme} onOpenSymbolMap={p.onOpenSymbolMap} onLogout={p.onLogout} />
     </header>
   )
 }

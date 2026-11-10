@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'buy' | 'sell'
 export type ButtonSize = 'sm' | 'md' | 'lg'
@@ -17,6 +17,7 @@ export function Button({ variant = 'secondary', size = 'md', className, type = '
 type IconBtnProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'aria-label' | 'children'> & {
   'aria-label': string
   icon: ReactNode
+  ref?: Ref<HTMLButtonElement>
   size?: 'sm' | 'md'
   className?: string
 }

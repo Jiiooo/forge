@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Check, Star } from 'lucide-react'
 import type { ToolGroup } from './catalog'
 
 /** Submenu grup alat (seperti TradingView): daftar alat per seksi, shortcut, dan bintang favorit. */
@@ -42,7 +43,7 @@ export function ToolFlyout({ group, active, favorites, onPick, onToggleFav, onCl
                 {t.key && <span className="kbd">{t.key}</span>}
               </button>
               <button className={`fav ${favorites.includes(t.id) ? 'on' : ''}`} onClick={() => onToggleFav(t.id)}
-                      aria-label={`${favorites.includes(t.id) ? 'Hapus' : 'Tambah'} favorit ${t.name}`}>★</button>
+                      aria-label={`${favorites.includes(t.id) ? 'Hapus' : 'Tambah'} favorit ${t.name}`}><Star size={14} aria-hidden /></button>
             </div>
           ))}
         </div>
@@ -69,7 +70,7 @@ export function ActionFlyout({ title, items, onClose }: {
       {items.map((it) => (
         <button key={it.id} className={`flyout-pick wide ${it.on ? 'on' : ''}`} role="menuitem"
                 onClick={() => { it.onClick(); onClose() }}>
-          <span className="grow">{it.label}</span>{it.on && <span>✓</span>}
+          <span className="grow">{it.label}</span>{it.on && <Check size={14} aria-hidden />}
         </button>
       ))}
     </div>

@@ -18,6 +18,7 @@ import { Watchlist } from './components/Watchlist'
 import { TradeSettingsForm } from './trading/TradeSettingsForm'
 import { OrderPanel } from './trading/OrderPanel'
 import { TradeTabs } from './trading/TradeTabs'
+import { Pencil, X } from 'lucide-react'
 import type { Chart } from 'klinecharts'
 import { toolById, type CursorMode } from './drawing/catalog'
 import { DrawingToolbar, type Hidden } from './drawing/DrawingToolbar'
@@ -196,7 +197,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
       />
       <KillSwitch />
       </div>
-      {error && <div className="banner" onClick={() => setError('')}>{error} ✕</div>}
+      {error && <div className="banner" onClick={() => setError('')}>{error} <X size={14} aria-hidden /></div>}
       <div className="body">
         <DrawingToolbar chart={chart} drawings={drawings} prefs={dprefs} onPrefs={setDrawingPrefs}
                         cursor={cursor} onCursor={setCursor} lockAll={lockAll} onLockAll={setLockAll}
@@ -230,7 +231,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
             )}
             {drawings.blockedReason && drawings.ready && <div className="drawing-hint muted">{drawings.blockedReason}</div>}
             {drawings.message && <div className="chart-error" onClick={drawings.clearMessage}>{drawings.message} ✕</div>}
-            <button className={`draw-fab ${drawer ? 'open' : ''}`} aria-label="Alat gambar" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)}>✎</button>
+            <button className={`draw-fab ${drawer ? 'open' : ''}`} aria-label="Alat gambar" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)}><Pencil size={18} aria-hidden /></button>
           </LiveChart>
           <TradeTabs accountId={accountId} state={trading} digits={digits} display={display}
                      canTrade={ready && unlocked} tab={view === 'accounts' ? 'accounts' : undefined}
@@ -242,7 +243,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      replayJournal={<JournalTab accountId={accountId} refreshKey={replay.savedCount} display={display} />} />
         </main>
         <div className="side">
-          <div className="side-tabs" role="tablist" aria-label="Panel samping">
+          <div className="side-tabs seg-ctl" role="tablist" aria-label="Panel samping">
             <button role="tab" aria-selected={sideTab === 'watch'} className={sideTab === 'watch' ? 'on' : ''} onClick={() => setSideTab('watch')}>Watchlist</button>
             <button role="tab" aria-selected={sideTab === 'bot'} className={sideTab === 'bot' ? 'on' : ''} onClick={() => setSideTab('bot')}>Bot</button>
           </div>

@@ -59,5 +59,23 @@ Kerangka utama memakai token dan primitif dari T9-1 sehingga tampil elegan dan k
 - Tes lama gagal dan perbaikannya mengubah makna tes
 
 ## Laporan (diisi pelaksana)
+**Selesai (Sonnet).** `npm test` 54 file / 565 tes lulus (561 lama tanpa diubah + 4 tes baru `Topbar.test.tsx`), `npm run build` lulus, hex baru di file lingkup: 0 (`grep` bersih).
+
+Yang dikerjakan:
+- **Topbar**: menu ⚙ (`role="menu"`, tombol `aria-label="Pengaturan"`) berisi Tema (Sistem/Gelap/Terang, `menuitemradio`), Peta simbol, Keluar. Keyboard: panah/Home/End, Esc menutup dan mengembalikan fokus, klik di luar menutup. Menu `position: fixed` (topbar `overflow-x` memotong anak absolut). Toggle tema sementara T9-1 dihapus. TF jadi kontrol segmen (`aria-pressed`), Indikator/Alert/Replay/Simbol memakai `.btn--ghost`. Di HP ⚙ menempel (`sticky`) di kanan topbar sehingga selalu terjangkau di 390 px.
+- **Toolbar gambar + flyout**: emoji diganti ikon lucide (kursor, grup alat via peta `GROUP_ICON`, ukur, zoom, magnet, kunci, mata, tong sampah, undo/redo, bintang, `›`). `.tool` punya state hover/aktif/`aria-pressed`. Tombol alat Ikon tetap menampilkan emoji pilihan pengguna (tes lama mengunci ini, dan itu isi gambar, bukan ikon UI). Glyph katalog (`catalog.ts`) di dalam flyout tidak diubah (di luar lingkup file).
+- **Kolom kanan**: tab Watchlist/Bot segmen; watchlist mono + `tabular-nums`, hover baris, state kosong ("Watchlist kosong" + tombol "Tambah simbol" yang memfokuskan input), skeleton `.skel` pada harga sebelum tick pertama.
+- **Panel order**: BUY/SELL `.btn--buy/--sell` (harga mono), Market/Limit/Stop segmen, stepper ikon Minus/Plus, "Lot dari %" `.btn--secondary`. Logika, label, aria tidak berubah.
+- **Panel bawah**: tab garis bawah aktif (`role="tab"`), `.tt` angka mono rata kanan + header sticky + hover, tombol ✕ ikon X, state kosong lama dipertahankan.
+- **HealthBadge**: warna status dan DEMO/REAL ke token; `MobileNav`: ikon lucide, target ≥40 px, `aria-current`.
+- Banner galat atas dan FAB ✎ HP memakai ikon.
+- Perubahan kecil di luar daftar langkah: `IconButton` menerima prop `ref` (`Button.tsx`); di HP view Chart tab Watchlist/Bot disembunyikan karena isinya memang tersembunyi di tampilan itu.
+
+Screenshot: `docs/tasks/t9-2a-shots/` (PC dan HP, gelap dan terang, menu ⚙ terbuka di PC gelap dan HP terang). Server uji port 8765, DB di scratchpad, password uji sendiri, akun palsu tanpa terminal MT5; server dimatikan, server pengguna (8000) tidak disentuh.
+
+Belum terverifikasi / catatan:
+- Karena tanpa terminal MT5: chart tanpa data, watchlist kosong, tabel posisi kosong. Tampilan baris watchlist/tabel berisi data, flyout alat gambar terbuka, dan BUY/SELL berharga hanya diverifikasi lewat tes unit dan CSS, bukan foto.
+- State error watchlist dan skeleton baris tabel (D9-11) belum dibuat: tidak ada sumber error/loading di komponennya tanpa menyentuh logika data; ajukan ke T9-2b bila diperlukan.
+- Item "Timer candle" di menu ⚙ menyusul di T9-4. `DESIGN.md` bagian tombol tema sementara belum diperbarui.
 
 ## Review (diisi perancang)

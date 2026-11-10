@@ -29,7 +29,7 @@ Sumber kebenaran visual frontend. Token ada di `frontend/src/styles/tokens.css`,
 - Gelap = bawaan (`:root`), terang = `:root[data-theme='light']` (`#ffffff/#f8f9fd/#e0e3eb`, teks `#131722`, redup `#5d606b`).
 - Pilihan pengguna `prefs.theme`: `system | dark | light` (bawaan `system`; nilai rusak → `system`, `normalizePrefs`). `useApplyTheme` (`src/theme.ts`) menulis `data-theme` di `<html>`, mengikuti `prefers-color-scheme` saat `system`, dan mengganti `<meta name="theme-color">`.
 - Chart: `chartStyles(theme)` diterapkan lewat `setStyles` tiap tema berubah. Tambah warna chart baru di sana, bukan di komponen.
-- Tombol tema sementara di Topbar (siklus sistem → gelap → terang); menu ⚙ final di T9-2.
+- Pilihan tema ada di menu ⚙ (Topbar): Sistem/Gelap/Terang. Item Timer candle ditambah di T9-4.
 
 ## Komponen
 | Komponen | Kelas / React | State |

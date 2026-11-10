@@ -3,6 +3,7 @@ import {
   api, live, newClientId, sendCommand, type CalcResult, type Command, type OrderType, type Quote, type Side,
   type RealKeys, type SymbolSpec, type TradeSettings,
 } from '../api'
+import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react'
 import { ConfirmDialog } from './ConfirmDialog'
 import { blockingCommand } from './useTrading'
 import { isRealMode, missingKeys, tradeUnlocked } from './realKeys'
@@ -143,7 +144,7 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
   return (
     <section className={`order-panel ${open ? 'open' : ''}`} aria-label="Panel order">
       <button className="sheet-handle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        {open ? '▼ Tutup panel order' : '▲ Order'}
+        {open ? <><ChevronDown size={16} aria-hidden /> Tutup panel order</> : <><ChevronUp size={16} aria-hidden /> Order</>}
       </button>
       <div className="op-sym">
         <b>{label}</b>
@@ -156,7 +157,7 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
           Order diblokir untuk akun ini ({tradeMode.toUpperCase()}){isReal ? `: ${missingKeys(realKeys).join('; ')}` : ''}
         </p>
       )}
-      <div className="seg" role="tablist" aria-label="Tipe order">
+      <div className="seg seg-ctl" role="tablist" aria-label="Tipe order">
         {(['market', 'limit', 'stop'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={type === t} className={type === t ? 'on' : ''} onClick={() => setType(t)}>
             {t === 'market' ? 'Market' : t === 'limit' ? 'Limit' : 'Stop'}
@@ -164,21 +165,21 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
         ))}
       </div>
       <div className="bs">
-        <button className="sell" disabled={disabled} onClick={() => click('sell')} aria-label="SELL">
-          <small>SELL</small><b>{fmt(quote?.bid, digits)}</b>
+        <button className="btn btn--sell bs-btn sell" disabled={disabled} onClick={() => click('sell')} aria-label="SELL">
+          <small>SELL</small><b className="mono">{fmt(quote?.bid, digits)}</b>
         </button>
         <span className="spr">{spread ?? ''}</span>
-        <button className="buy" disabled={disabled} onClick={() => click('buy')} aria-label="BUY">
-          <small>BUY</small><b>{fmt(quote?.ask, digits)}</b>
+        <button className="btn btn--buy bs-btn buy" disabled={disabled} onClick={() => click('buy')} aria-label="BUY">
+          <small>BUY</small><b className="mono">{fmt(quote?.ask, digits)}</b>
         </button>
       </div>
       <div className="fld">
         <label htmlFor="op-lot">Lot</label>
         <div className="stepper">
-          <button onClick={() => stepLot(-1)} aria-label="Kurangi lot">−</button>
+          <button className="icon-btn" onClick={() => stepLot(-1)} aria-label="Kurangi lot"><Minus size={14} aria-hidden /></button>
           <input id="op-lot" inputMode="decimal" value={lot} onChange={(e) => setLot(e.target.value)}
                  onBlur={() => spec && Number.isFinite(volume) && setLot(String(roundLot(volume, spec)))} />
-          <button onClick={() => stepLot(1)} aria-label="Tambah lot">＋</button>
+          <button className="icon-btn" onClick={() => stepLot(1)} aria-label="Tambah lot"><Plus size={14} aria-hidden /></button>
         </div>
       </div>
       {type !== 'market' && (
@@ -199,7 +200,7 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
         <label htmlFor="op-risk">Risiko %</label>
         <div className="row-inline">
           <input id="op-risk" inputMode="decimal" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} />
-          <button className="ghost" onClick={lotFromRisk} disabled={!spec}>Lot dari %</button>
+          <button className="btn btn--secondary btn--sm" onClick={lotFromRisk} disabled={!spec}>Lot dari %</button>
         </div>
       </div>
       <div className="op-info">

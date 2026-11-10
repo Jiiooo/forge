@@ -3,6 +3,7 @@ import {
   api, newClientId, sendCommand, type Command, type CommandKind, type Deal, type PendingOrder, type Position,
   type SymbolSpec,
 } from '../api'
+import { X } from 'lucide-react'
 import { CockpitPanel } from '../cockpit/CockpitPanel'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { TradingState } from './useTrading'
@@ -47,9 +48,9 @@ export function TradeTabs({ accountId, state, digits, display, canTrade, tab: fo
 
   return (
     <section className="trade" aria-label="Posisi dan order">
-      <div className="btabs">
+      <div className="btabs" role="tablist" aria-label="Panel bawah">
         {TABS.filter(([id]) => (id !== 'drawings' || drawingsPanel) && (id !== 'alerts' || alertsPanel)).map(([id, label]) => (
-          <button key={id} className={active === id ? 'on' : ''} onClick={() => setTab(id)}>
+          <button key={id} role="tab" aria-selected={active === id} className={active === id ? 'on' : ''} onClick={() => setTab(id)}>
             {label}
             {id === 'positions' && state.positions.length > 0 && <span className="cnt">{state.positions.length}</span>}
             {id === 'orders' && state.orders.length > 0 && <span className="cnt">{state.orders.length}</span>}
@@ -113,7 +114,7 @@ function PositionsTable({ list, digits, display, canTrade, onAction }: {
                 <button className="x" disabled={!canTrade} onClick={() => onAction({ kind: 'modify_sltp', pos: p })}
                         aria-label={`Ubah SL/TP ${p.ticket}`}>SL/TP</button>
                 <button className="x close" disabled={!canTrade} onClick={() => onAction({ kind: 'close', pos: p })}
-                        aria-label={`Tutup ${p.ticket}`}>✕</button>
+                        aria-label={`Tutup ${p.ticket}`}><X size={14} aria-hidden /></button>
               </td>
             </tr>
           )
@@ -146,7 +147,7 @@ function OrdersTable({ list, digits, display, canTrade, onAction }: {
                 <button className="x" disabled={!canTrade || o.type === 'other'} onClick={() => onAction({ kind: 'modify_pending', ord: o })}
                         aria-label={`Ubah order ${o.ticket}`}>Ubah</button>
                 <button className="x close" disabled={!canTrade} onClick={() => onAction({ kind: 'cancel_pending', ord: o })}
-                        aria-label={`Batal order ${o.ticket}`}>✕</button>
+                        aria-label={`Batal order ${o.ticket}`}><X size={14} aria-hidden /></button>
               </td>
             </tr>
           )
@@ -171,7 +172,7 @@ function HistoryTable({ accountId, digits, display }: { accountId: string; digit
   }, [accountId, days])
   return (
     <>
-      <div className="seg small-seg">
+      <div className="seg seg-ctl small-seg">
         {RANGES.map(([label, d]) => <button key={d} className={days === d ? 'on' : ''} onClick={() => setDays(d)}>{label}</button>)}
       </div>
       {error && <div className="empty error">{error}</div>}
@@ -258,8 +259,8 @@ function UnknownRow({ c, display }: { c: Command; display: (s: string) => string
           <input placeholder="Tiket order/posisi" inputMode="numeric" value={ticket} onChange={(e) => setTicket(e.target.value)}
                  aria-label="Tiket" />
         )}
-        <button className="primary" disabled={busy} onClick={() => resolve(true)}>Sudah tereksekusi</button>
-        <button className="ghost" disabled={busy} onClick={() => resolve(false)}>Tidak tereksekusi</button>
+        <button className="btn btn--primary btn--sm" disabled={busy} onClick={() => resolve(true)}>Sudah tereksekusi</button>
+        <button className="btn btn--secondary btn--sm" disabled={busy} onClick={() => resolve(false)}>Tidak tereksekusi</button>
       </div>
       {error && <p className="error small">{error}</p>}
     </div>
