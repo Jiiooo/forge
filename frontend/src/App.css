@@ -554,3 +554,14 @@ body.resizing canvas, body.resizing iframe { pointer-events: none !important; }
   .modal-grip { display: none; }
 }
 @media (pointer: coarse) { .sheet-handle, .btabs > button, .side-tabs button { min-height: 40px; } }
+
+/* QA T9-5: lebar 821-1400 px, label tombol topbar disingkat agar ⚙ dan tombol bot tidak terdorong keluar */
+@media (min-width: 821px) and (max-width: 1400px) { .topbar .hide-m { display: none; } }
+.menu-wrap { position: sticky; right: 0; z-index: 2; background: var(--panel); }
+@media (min-width: 821px) and (max-width: 1100px) {
+  .killsw-st { display: none; }
+  .killsw-btn { padding: 0 var(--sp-2); font-size: var(--fs-xs); }
+  .topbar .acct select { max-width: 104px; text-overflow: ellipsis; }
+  .topbar .sym { padding: 0 var(--sp-1); }
+  .topbar .brand { display: none; }
+}

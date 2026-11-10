@@ -32,7 +32,7 @@ export function SymbolMap({ accountId, label, onClose, onSaved }: {
   const shown = (rows ?? []).filter((r) => !filter || r.broker_symbol.includes(filter.toUpperCase()) || r.canonical.includes(filter.toUpperCase()))
 
   return (
-    <Modal title={`Pengaturan → Simbol · ${label}`} onClose={onClose}>
+    <Modal title={`Pengaturan → Simbol · ${label}`} onClose={onClose} resizable>
       <p className="muted small">
         Nama kanonik memasangkan simbol yang sama di broker berbeda (mis. XAUUSDm dan XAUUSD.raw → XAUUSD).
         Angka untuk hitungan order tidak pernah diambil dari peta ini.

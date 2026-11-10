@@ -119,8 +119,8 @@ export function Topbar(p: Props) {
       <select className="ctype select-sm" value={p.chartType} onChange={(e) => p.onChartType(e.target.value as ChartType)} aria-label="Tipe chart">
         {CHART_TYPES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
       </select>
-      <button className="btn btn--ghost btn--sm" onClick={p.onOpenIndicators}><Sigma size={14} aria-hidden /><span className="hide-m"> Indikator</span></button>
-      <button className="btn btn--ghost btn--sm" onClick={p.onAlert} title="Tambah alert harga (Alt+A)"><BellRing size={14} aria-hidden /><span className="hide-m"> Alert</span></button>
+      <button className="btn btn--ghost btn--sm" onClick={p.onOpenIndicators} title="Indikator" aria-label="Indikator"><Sigma size={14} aria-hidden /><span className="hide-m"> Indikator</span></button>
+      <button className="btn btn--ghost btn--sm" onClick={p.onAlert} title="Tambah alert harga (Alt+A)" aria-label="Alert"><BellRing size={14} aria-hidden /><span className="hide-m"> Alert</span></button>
       <button className={`btn btn--ghost btn--sm ${p.replayOn ? 'on' : ''}`} aria-pressed={p.replayOn} onClick={p.onReplay}
               title="Replay — putar ulang pasar bar demi bar (Shift+→ maju, Spasi play/pause)"><Rewind size={14} aria-hidden /><span className="hide-m"> Replay</span></button>
       <div className="grow" />

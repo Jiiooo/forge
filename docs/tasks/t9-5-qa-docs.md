@@ -56,5 +56,15 @@ Seluruh tampilan Tahap 9 dicek di PC (1440, 1280, 1024) dan HP (390×844) dalam 
 - Tes lama gagal dan perbaikannya mengubah makna tes
 
 ## Laporan (diisi pelaksana)
+**PARSIAL — dihentikan karena batas penggunaan. T9-5 BELUM selesai.**
+Server uji (port 8769, DB scratchpad, password uji sendiri) sudah dimatikan.
+
+Selesai:
+- Kerangka PC 1440/1280/1024 gelap+terang diperiksa; foto di `docs/tasks/t9-5-shots/`.
+- **Temuan diperbaiki:** topbar meluap di 1280 dan 1024 (⚙, Replay, Alert terdorong keluar). Perbaikan di `App.css`: label tombol topbar disingkat di 821-1400 px, di <=1100 px status bot dan logo disembunyikan, ⚙ sticky di kanan; `aria-label` ditambah pada tombol Indikator/Alert. `SymbolMap` diberi `resizable`.
+- Resize panel (seret kolom kanan dan panel bawah), simpan, pulih setelah reload, lipat+pulih, dobel-klik = ukuran awal: lulus. Seret di atas iframe: lulus (300 -> 476). 
+- Warna label harga/timer: sudah ikut arah candle (compareRule `current_open` bawaan + callback timer); tidak perlu perubahan.
+
+Belum dikerjakan: replay dan opsi-mati di PC, HP 390x844 (tab, bottom sheet, dialog), kontras dan fokus keyboard, panduan pengguna + PDF (make-pdf). Tes frontend sempat dijalankan, hasil ringkas tidak terbaca; jalankan ulang `npm test` dan `npm run build` sebelum review.
 
 ## Review (diisi perancang)
