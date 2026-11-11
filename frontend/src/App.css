@@ -565,3 +565,12 @@ body.resizing canvas, body.resizing iframe { pointer-events: none !important; }
   .topbar .sym { padding: 0 var(--sp-1); }
   .topbar .brand { display: none; }
 }
+@media (max-width: 820px) {
+  .killsw { padding: 0 var(--sp-1); }
+  .killsw-st { display: none; }
+  .killsw-btn { width: 76px; height: 36px; padding: 0 var(--sp-1); white-space: normal; line-height: 1.15; font-size: var(--fs-xs); }
+}
+@media (max-width: 820px) and (pointer: coarse) {
+  .topbar .ctype, .topbar .acct select { height: var(--ctl-lg); }
+  .topbar .btn { min-width: var(--ctl-lg); }
+}

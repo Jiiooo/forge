@@ -45,26 +45,36 @@ Seluruh tampilan Tahap 9 dicek di PC (1440, 1280, 1024) dan HP (390×844) dalam 
 7. Simpan semua screenshot di `docs/tasks/t9-5-shots/`.
 
 ## Kriteria selesai
-- [ ] `npm test` lulus (tes lama tidak diubah maknanya)
-- [ ] `npm run build` lulus
-- [ ] Daftar periksa langkah 3 terisi (lulus/diperbaiki/dicatat)
-- [ ] Panduan + PDF diperbarui
-- [ ] Commit dengan pesan jelas, lalu `git push origin main`
+- [x] `npm test` lulus (tes lama tidak diubah maknanya)
+- [x] `npm run build` lulus
+- [x] Daftar periksa langkah 3 terisi (lulus/diperbaiki/dicatat)
+- [x] Panduan + PDF diperbarui
+- [x] Commit dengan pesan jelas, lalu `git push origin main`
 
 ## Berhenti dan lapor bila
 - Butuh keputusan pengguna, atau perubahan menyentuh logika order/akun/bot
 - Tes lama gagal dan perbaikannya mengubah makna tes
 
 ## Laporan (diisi pelaksana)
-**PARSIAL — dihentikan karena batas penggunaan. T9-5 BELUM selesai.**
-Server uji (port 8769, DB scratchpad, password uji sendiri) sudah dimatikan.
+Selesai (dua sesi; yang pertama terhenti batas penggunaan). `npm test` 58 berkas / 589 lulus, `npm run build` lulus. Server uji (port 8769, DB scratchpad, password uji sendiri, akun demo, tanpa order) dimatikan; port 8000 tidak disentuh.
 
-Selesai:
-- Kerangka PC 1440/1280/1024 gelap+terang diperiksa; foto di `docs/tasks/t9-5-shots/`.
-- **Temuan diperbaiki:** topbar meluap di 1280 dan 1024 (⚙, Replay, Alert terdorong keluar). Perbaikan di `App.css`: label tombol topbar disingkat di 821-1400 px, di <=1100 px status bot dan logo disembunyikan, ⚙ sticky di kanan; `aria-label` ditambah pada tombol Indikator/Alert. `SymbolMap` diberi `resizable`.
-- Resize panel (seret kolom kanan dan panel bawah), simpan, pulih setelah reload, lipat+pulih, dobel-klik = ukuran awal: lulus. Seret di atas iframe: lulus (300 -> 476). 
-- Warna label harga/timer: sudah ikut arah candle (compareRule `current_open` bawaan + callback timer); tidak perlu perubahan.
+**Daftar periksa**
+| Butir | Hasil |
+|---|---|
+| Kerangka 1440/1280/1024 gelap+terang | **Diperbaiki:** topbar meluap di 1280/1024 (⚙/Replay/Alert keluar layar). Label tombol disingkat 821-1400 px, logo dan status bot disembunyikan <=1100 px, ⚙ sticky. Lulus setelahnya (foto `pc*`). |
+| Panel resize, lipat, pulih setelah reload | Lulus (kolom kanan 300->412, bawah 240->331 tersimpan; lipat tersimpan; dobel-klik reset) |
+| Seret di atas iframe | Lulus (iframe uji buatan, bukan Pine nyata): 300->476 |
+| Dialog besar | Indikator sudah resizable; **SymbolMap diberi `resizable`**; dialog lain kecil/konfirmasi, dibiarkan |
+| Timer saat replay / opsi mati | Lulus: hilang saat replay (`pc-replay-timer-hilang.jpg`) dan saat opsi mati; hidup lagi tersimpan `true`. Kondisi pasar tutup tidak teruji (pasar buka). |
+| Warna label harga/timer vs arah candle | Lulus tanpa perubahan: `compareRule` bawaan KLineChart = `current_open`, timer pakai callback close<open; M15 merah/hijau cocok |
+| HP 390x844 | Tab Chart/Watchlist/Akun dan sheet order tahap 2/3, menu ⚙ terang, dialog indikator sebagai sheet: lulus. **Diperbaiki:** tombol "Matikan semua bot" memakan 138 px dari topbar (hanya 252 px tersisa) -> 76 px dua baris; select akun/tipe chart 26 px -> 40 px (target sentuh). |
+| Kontras | `--text-muted` >=5,2 di kedua tema. **Diperbaiki:** `--text-subtle` 3,8-4,2 -> `#8a8e9a` (gelap) / `#6b6e79` (terang) >=4,5. Dicatat, tidak diubah: teks `--up`/`--down` di tema terang 3,4/3,7 (warna kandel standar), `--accent` sebagai teks di gelap 3,2. |
+| Fokus keyboard | Cincin fokus terlihat di item menu, tombol dialog, tombol topbar. |
 
-Belum dikerjakan: replay dan opsi-mati di PC, HP 390x844 (tab, bottom sheet, dialog), kontras dan fokus keyboard, panduan pengguna + PDF (make-pdf). Tes frontend sempat dijalankan, hasil ringkas tidak terbaca; jalankan ulang `npm test` dan `npm run build` sebelum review.
+**Catatan:** setelah build baru, PWA/browser bisa menyajikan CSS lama; muat ulang sekali lagi (terlihat saat uji). Tab Trade HP dan bottom sheet tahap 1 saja yang tidak difoto terpisah; foto HP terang hanya menu ⚙.
+
+**Panduan:** `docs/panduan-pengguna.md` diperbarui (bilah atas baru, menu Pengaturan: tema dan timer candle, resize/lipat panel dengan dobel-klik/Home/panah, sheet order HP, rujukan "⚙ Simbol" dan emoji Replay diganti). PDF dibuat ulang dengan make-pdf (sampul + daftar isi). `docs/instalasi-laptop-baru.md` tidak berubah (perintah tetap).
+
+**Foto:** `docs/tasks/t9-5-shots/` (pc1440/1280/1024 gelap+terang, replay, hp-*).
 
 ## Review (diisi perancang)

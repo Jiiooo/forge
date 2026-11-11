@@ -2,6 +2,8 @@
 
 Panduan ini menjelaskan cara memakai TradeDesk sehari-hari, dari membuka aplikasi sampai fitur lanjutan. Untuk memasang TradeDesk di laptop baru, baca [instalasi-laptop-baru.md](instalasi-laptop-baru.md).
 
+> **Tampilan baru (Tahap 9, 2026-11-11):** tema gelap/terang, timer candle, panel yang bisa diubah ukurannya, dan lembar order HP. Sudah diuji di PC dan emulasi HP 390x844; uji di HP fisik belum.
+>
 > **Status uji (2026-11-06).** Semua fitur di bawah sudah diuji di PC dengan akun demo. Yang **belum diuji nyata**:
 > - Bot `indicator_rules` berjalan sehari penuh dengan sinyal pasar sungguhan (uji T8C-2 ditunda).
 > - Di HP: pasang PWA, risk cockpit, template gambar, dan indikator Pine.
@@ -55,13 +57,38 @@ cd backend
 ### Bilah atas
 | Bagian | Fungsi |
 |---|---|
+| Pemilih akun + label **DEMO**/**REAL** | Akun aktif untuk chart dan order (titik hijau = akun sehat) |
+| 🔍 nama simbol | Cari simbol |
+| Timeframe | Ganti timeframe |
+| **Indikator** (ikon Σ) | Dialog indikator |
+| **Alert** (ikon lonceng, Alt+A) | Tambah alert harga |
+| **Replay** (ikon putar-mundur) | Mode replay |
+| **Pengaturan** (ikon roda gigi) | Menu: tema, timer candle, peta simbol, keluar (lihat di bawah) |
+| **Matikan semua bot** | Saklar darurat bot |
+
+Di layar lebar 821-1400 px, tulisan di tombol Indikator, Alert, dan Replay disembunyikan supaya semua tombol muat; arahkan kursor ke ikon untuk melihat namanya. Di bawah 1100 px, logo dan status bot juga disembunyikan.
+
+### Menu Pengaturan (roda gigi)
+- **Tema:** Sistem (mengikuti perangkat), Gelap, atau Terang. Pilihan disimpan di server, jadi berlaku juga di HP.
+- **Timer candle:** centang untuk menampilkan hitung mundur penutupan candle di bawah label harga terakhir. Warna label mengikuti arah candle (hijau naik, merah turun). Timer **hilang otomatis** saat replay, saat opsi dimatikan, dan saat pasar tutup atau data terlambat lebih dari 2 menit. Matikan lewat menu yang sama (hilangnya langsung terlihat).
+- **Peta simbol** dan **Keluar**.
+
+### Mengubah ukuran dan melipat panel (PC)
+- **Seret** pembatas antara chart dan kolom kanan, antara chart dan panel bawah, serta antara watchlist dan panel order.
+- **Dobel-klik** pembatas = kembali ke ukuran awal.
+- **Keyboard:** fokuskan pembatas dengan Tab, lalu panah untuk menggeser, **Home** untuk ukuran awal.
+- Tombol kecil di pembatas **melipat/membuka** panel. Ukuran dan lipatan tersimpan dan pulih saat dibuka lagi.
+- Dialog Indikator dan Peta simbol bisa diubah ukurannya lewat pegangan di pojok kanan bawah.
+- Layout ini hanya berlaku di layar lebar (di atas 820 px); HP memakai tab bawah.
+
+---|---|
 | Pemilih akun + label **DEMO**/**REAL** | Akun aktif untuk chart dan order |
 | 🔍 | Cari simbol |
 | Timeframe | Ganti timeframe |
 | **ƒ Indikator** | Dialog indikator |
-| **⏪ Replay** | Mode replay |
+| **Replay** | Mode replay |
 | **⏰ Alert** (Alt+A) | Tambah alert harga |
-| **⚙ Simbol** | Pengaturan → pemetaan simbol |
+| **Pengaturan → Peta simbol** | Pengaturan → pemetaan simbol |
 | Badge kesehatan | Status akun (lihat [Pemecahan masalah](#14-pemecahan-masalah)) |
 | **⎋ Keluar** | Keluar sesi |
 
@@ -73,7 +100,7 @@ cd backend
 - **Ganti timeframe:** pilih di bilah atas.
 - **Riwayat:** chart memuat 1000 bar; geser ke kiri untuk memuat bar lebih lama (maks 5000 per permintaan).
 - **Watchlist (per akun):** di panel samping tab **Watchlist**. Ketik di kolom "Tambah simbol…" lalu Enter atau **＋**. Klik baris untuk membuka simbolnya di chart. **✕** menghapus dari watchlist. Kolom: Simbol, Bid, Chg%.
-- **Pemetaan simbol (⚙ Simbol):** menghubungkan nama simbol broker ke nama kanonik (misalnya `XAUUSDm` → `XAUUSD`). Dipakai risk cockpit untuk order ke beberapa akun. Periksa dan konfirmasi usulan pemetaan di sini.
+- **Pemetaan simbol (Pengaturan → Peta simbol):** menghubungkan nama simbol broker ke nama kanonik (misalnya `XAUUSDm` → `XAUUSD`). Dipakai risk cockpit untuk order ke beberapa akun. Periksa dan konfirmasi usulan pemetaan di sini.
 - **Di HP:** navigasi bawah berisi Chart, Watchlist, Trade, Akun.
 
 ---
@@ -144,7 +171,7 @@ Di panel gambar ada menu **Template ▾**:
 
 Replay memutar ulang pasar bar demi bar untuk latihan. Tidak ada order sungguhan yang dikirim.
 
-1. Klik **⏪ Replay**.
+1. Klik **Replay**.
 2. **✂** Klik bar awal di chart, atau ketik tanggal ("Lompat ke tanggal").
 3. Kendali di bilah replay:
    - **Putar/Jeda** (Spasi), **⏭ Maju 1 bar** (Shift+→), **⏮ Mundur 1 bar** (Shift+←).
@@ -208,6 +235,8 @@ Gambar alat Long/Short Position di chart, lalu pilih **Kirim order dari gambar**
 | Jurnal | Semua perintah yang dikirim aplikasi dan hasilnya, plus sesi replay |
 | Alert, Gambar, Cockpit, Akun | Lihat bagian masing-masing |
 
+Tinggi panel bawah bisa diseret atau dilipat (lihat bagian Bilah atas).
+
 Bagian atas panel menampilkan Balance, Equity, Margin, Free, dan P/L.
 
 ### Geser-untuk-ubah SL/TP
@@ -218,7 +247,7 @@ Garis posisi, SL, TP, dan pending order tampil di chart. Seret garis SL/TP (atau
 ## 8. Risk cockpit multi-akun
 
 Tab **Cockpit** untuk membuka posisi yang sama di beberapa akun sekaligus dengan risiko terukur.
-1. Isi **Simbol (kanonik)** (misalnya `XAUUSD`; pemetaan ke nama tiap broker diambil dari ⚙ Simbol), arah **BUY/SELL**, **Market** atau **Limit** (Limit wajib isi Entry), **SL** (wajib), TP (opsional), dan risiko.
+1. Isi **Simbol (kanonik)** (misalnya `XAUUSD`; pemetaan ke nama tiap broker diambil dari Pengaturan → Peta simbol), arah **BUY/SELL**, **Market** atau **Limit** (Limit wajib isi Entry), **SL** (wajib), TP (opsional), dan risiko.
 2. Klik **Hitung**. Tiap akun mendapat baris: Lot, Risiko $, Risiko %, Margin, Free sesudah, Spread.
 3. Centang akun yang ingin dipakai, lalu **Konfirmasi semua yang dicentang**.
    - Bila hitungan sudah lebih dari 60 detik, Anda diminta **Hitung** ulang.
@@ -327,6 +356,9 @@ Server mode PC saja (Tailscale mati saat dinyalakan) tidak bisa dibuka dari HP. 
 Nama menu di atas berasal dari browser, bukan TradeDesk, dan bisa sedikit berbeda per versi. Pemasangan PWA di HP **belum diuji nyata**.
 
 ---
+
+### Panel order di HP
+Panel order muncul sebagai lembar dari bawah dengan tiga tahap: tertutup (hanya tombol **Order**), setengah (BUY/SELL dan jenis order), dan penuh (semua isian). Ketuk pegangan di atas lembar untuk berpindah tahap, ketuk **Tutup panel order** untuk menutup. Tab bawah **Chart, Watchlist, Trade, Akun** berpindah halaman. Semua tombol di HP minimal 40 px.
 
 ## 13. Backup dan pemulihan
 
