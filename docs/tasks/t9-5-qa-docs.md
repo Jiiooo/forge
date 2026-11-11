@@ -78,3 +78,4 @@ Selesai (dua sesi; yang pertama terhenti batas penggunaan). `npm test` 58 berkas
 **Foto:** `docs/tasks/t9-5-shots/` (pc1440/1280/1024 gelap+terang, replay, hp-*).
 
 ## Review (diisi perancang)
+**LULUS (Opus, 2026-11-11).** 6723e00 + ce0d858. `npx vitest run` 58/589 lulus, build lulus. Hanya CSS/token + `resizable` SymbolMap + dokumen; tidak ada logika tersentuh. Daftar periksa terisi. Sisa terbuka (TODOS): uji HP fisik, timer saat pasar tutup, kontras teks `--up/--down` di tema terang (3,4/3,7) dan `--accent` sebagai teks di gelap (3,2).

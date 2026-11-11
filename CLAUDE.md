@@ -16,6 +16,7 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 - **Tahap 6 (2026-10-20)**: autostart PC (T6-1) dan bot demo-only (T6-2..T6-4c) selesai di PC; T6-4 uji 1 hari masih berjalan. Uji HP (PWA, cockpit, template), uji tutup posisi bot, dan rugi harian masih tertunda. VPS ditunda pengguna (docs/vps-checklist.md). Rencana: docs/designs/tahap-6-plan.md.
 - **Tahap 7 selesai di PC (2026-10-28)**: tambah/hapus akun dari UI (uji nyata akun demo ke-3), trading real dengan kunci tiga lapis (belum pernah dipakai; order real pertama oleh pengguna setelah `/cso --code` penuh), 38 indikator MT5 cocok CSV emas MT5 (`tools/mql5/TDExportIndicators.mq5`, `frontend/src/indicators/mt5/`), indikator Pine lewat PineTS 0.13.1 (AGPL-3.0, `THIRD_PARTY_NOTICES.md`) di iframe sandbox (`frontend/src/pine/`, isolasi terbukti di HTTPS PC). Tertunda (TODOS): uji HP Pine (loop, isolasi, waktu), pembanding TradingView. Rencana: docs/designs/tahap-7-plan.md, tugas docs/tasks/t7*.
 - **Tahap 8 selesai di PC (2026-11-06)**: alert dan bot server memakai 38 indikator MT5. `backend/tradedesk/mt5ind/` (port Python, lulus CSV emas 1e-9; skema dari `shared/mt5_specs.json` via `npm run export-specs`), `bar_history.py` (riwayat bar bersama, simpan 5000, jendela MT5/bot 2000), alert MT5 4 op di executor 5 dtk (uji nyata demo lulus), strategi bot `indicator_rules` (maks 2 kondisi AND per sisi, niat close, `POST /api/bots/preview`) + UI. Tertunda (TODOS): uji bot nyata oleh pengguna (T8C-2), perbaikan kecil P3. Rencana: docs/designs/tahap-8-plan.md, tugas docs/tasks/t8*.
+- **Tahap 9 selesai di PC (2026-11-11)**: perombakan tampilan (token + tema gelap/terang/sistem, IBM Plex, ikon lucide, tombol primitif, `DESIGN.md`), topbar 3 zona + menu ⚙, panel bisa di-resize/dilipat/disimpan (`Splitter`, `usePanelSize`), bottom sheet order HP, timer candle (extendTexts KLineChart + skew jam broker). Tertunda: uji HP fisik, timer saat pasar tutup, kontras teks up/down tema terang. Rencana: docs/designs/tahap-9-plan.md, tugas docs/tasks/t9*.
 - Setiap tahap berikutnya: **wajib `/plan-eng-review` sendiri sebelum dibangun**. Jangan eksekusi tahap berikutnya sebelum pengguna menyetujui.
 - Uji di luar database pengguna: jalankan server dengan `TRADEDESK_DB=<file lain>` dan password uji sendiri. Jangan pernah menimpa password aplikasi pengguna.
 
@@ -32,6 +33,7 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 | 6 | VPS, EA & bot | VPS + autostart (D2 Tahap 5), lalu EA & bot setelah tahap 0–5 stabil |
 | 7 | Akun, indikator MT5, Pine | Tambah/hapus akun dari UI, kunci tiga lapis trading real, 38 indikator MT5 (CSV emas), Pine di sandbox (rencana: docs/designs/tahap-7-plan.md) |
 | 8 | Alert & bot indikator MT5 | Port Python 38 indikator, riwayat bar bersama, alert MT5 4 op, bot `indicator_rules` + pratinjau (rencana: docs/designs/tahap-8-plan.md) |
+| 9 | Perombakan tampilan | Sistem desain + tema, panel resize, timer candle (rencana: docs/designs/tahap-9-plan.md) |
 
 ## Arsitektur (Tahap 1a)
 ```

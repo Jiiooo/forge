@@ -194,3 +194,8 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **What:** (1) `indicator_rules`: exception `mt5ind.compute` kini menjadikan kondisi salah tanpa event, jadi bot diam tanpa tanda; catat sebagai `strategy_error` (review T8C-0). (2) Close intent bisa terkirim dua kali bila posisi masih di snapshot pada bar berikutnya (kecil). (3) `sys.setswitchinterval(0.0005)` global di supervisor (review T8B-0); alternatif `ProcessPoolExecutor` bila bermasalah. (4) Bandingkan nilai alert dengan Data Window MT5 secara langsung (T8B-2 belum).
 
 **Why:** Catatan review T8B-0, T8B-2, T8C-0. **Effort:** S · **Priority:** P3
+
+## Tahap 9 (sisa)
+- Uji HP fisik tampilan baru (menu ⚙, sheet order 3 tahap, resize mati di HP).
+- Timer candle saat pasar tutup (harus tersembunyi > 2 menit setelah bar tutup).
+- Kontras teks `--up/--down` tema terang (3,4/3,7) dan `--accent` sebagai teks di tema gelap (3,2).
