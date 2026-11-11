@@ -308,6 +308,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
           <div className="trade-wrap">
           <TradeTabs accountId={accountId} state={trading} digits={digits} display={display}
                      canTrade={ready && unlocked} tab={view === 'accounts' ? 'accounts' : undefined}
+                     chartSymbol={per.symbol} bulkLock={replaying ? 'Tidak tersedia saat replay' : undefined}
                      accountsPanel={statusPanel}
                      drawingsPanel={<ObjectTree drawings={drawings} digits={digits(per.symbol)} />}
                      alertsPanel={<AlertsTab alerts={alerts.alerts} monitored={alerts.monitored} accountId={accountId} display={display}

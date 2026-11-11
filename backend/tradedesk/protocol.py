@@ -86,6 +86,13 @@ class GetSymbolInfo:
 
 
 @dataclass(frozen=True)
+class GetPositions:
+    """Baca posisi langsung dari terminal (bukan snapshot 500 ms); dipakai Bulk close-by."""
+    req_id: str
+    symbol: str | None = None
+
+
+@dataclass(frozen=True)
 class GetHistory:
     req_id: str
     from_ms: int  # UTC ms
@@ -182,6 +189,7 @@ class AccountSnapshot:
     currency: str
     leverage: int
     trade_mode: str | None
+    margin_mode: str | None = None  # "hedging" | "netting" | "exchange" (T11: Close by hanya hedging)
 
 
 @dataclass(frozen=True)

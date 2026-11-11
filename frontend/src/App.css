@@ -620,3 +620,10 @@ body.resizing canvas, body.resizing iframe { pointer-events: none !important; }
   .cs-tabs button { flex: 1; }
   .modal:has(.cs) .modal-foot { flex-wrap: wrap; }
 }
+
+/* T11 Bulk Operations */
+.bulk-btn { display: inline-flex; align-items: center; gap: 4px; margin-left: var(--sp-2, 8px); padding: 2px 8px; font-size: var(--fs-sm, 12px); background: transparent; color: var(--text-muted); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.bulk-btn:hover { color: var(--text); background: var(--surface-2, var(--surface)); }
+.bulk-result, .bulk-tickets { list-style: none; margin: 8px 0; padding: 0; max-height: 40dvh; overflow-y: auto; font-size: 12px; }
+.bulk-result li, .bulk-tickets li { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed var(--border); }
+.real-warn { display: grid; gap: 4px; margin: 10px 0; padding: 8px; border: 1px solid var(--down, #c33); border-radius: 6px; }

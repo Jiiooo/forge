@@ -1,10 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   api, newClientId, sendCommand, type Command, type CommandKind, type Deal, type PendingOrder, type Position,
   type SymbolSpec,
 } from '../api'
-import { X } from 'lucide-react'
+import { Layers, X } from 'lucide-react'
+import { useLongPress } from '../chart/useLongPress'
 import { CockpitPanel } from '../cockpit/CockpitPanel'
+import { BulkDialog } from './BulkDialog'
+import { BulkMenu } from './BulkMenu'
+import { bulkMenuItems, bulkTargets, type BulkSpec } from './bulk'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { TradingState } from './useTrading'
 import { checkSlTp, fmt, money, parseNum, roundLot } from './validate'
@@ -15,7 +19,7 @@ const TABS: [TradeTab, string][] = [
   ['positions', 'Posisi'], ['orders', 'Order'], ['history', 'Riwayat'], ['journal', 'Jurnal'], ['alerts', 'Alert'], ['drawings', 'Gambar'], ['cockpit', 'Cockpit'], ['accounts', 'Akun'],
 ]
 const KIND_TEXT: Record<CommandKind, string> = {
-  open: 'Buka', close: 'Tutup', modify_sltp: 'Ubah SL/TP', modify_pending: 'Ubah order', cancel_pending: 'Batal order',
+  open: 'Buka', close: 'Tutup', modify_sltp: 'Ubah SL/TP', modify_pending: 'Ubah order', cancel_pending: 'Batal order', close_by: 'Close by',
 }
 const STATUS_CLASS: Record<string, string> = { FILLED: 'up', PLACED: 'up', DONE: 'up', REJECTED: 'down', UNKNOWN: 'warn-t', NOT_EXECUTED: 'muted' }
 
@@ -31,6 +35,8 @@ interface Props {
   alertsPanel?: ReactNode                   // tab Alert (Tahap 4)
   alertCount?: number                       // badge jumlah alert aktif
   replayJournal?: ReactNode                 // sesi replay tersimpan (Tahap 4), di bawah jurnal perintah
+  chartSymbol?: string                      // T11: simbol konteks Bulk bila tidak ada baris yang diklik
+  bulkLock?: string                         // T11: alasan Bulk nonaktif (mis. saat replay)
 }
 
 type Action =
@@ -39,12 +45,23 @@ type Action =
   | { kind: 'modify_pending'; ord: PendingOrder }
   | { kind: 'cancel_pending'; ord: PendingOrder }
 
-export function TradeTabs({ accountId, state, digits, display, canTrade, tab: forced, accountsPanel, drawingsPanel, replayJournal, alertsPanel, alertCount = 0 }: Props) {
+export function TradeTabs({ accountId, state, digits, display, canTrade, tab: forced, accountsPanel, drawingsPanel, replayJournal, alertsPanel, alertCount = 0, chartSymbol, bulkLock }: Props) {
   const [tab, setTab] = useState<TradeTab>('positions')
   const [action, setAction] = useState<Action | null>(null)
   const active = forced ?? tab
   const unknown = state.commands.filter((c) => c.status === 'UNKNOWN').length
   const a = state.account
+  const [bulkMenu, setBulkMenu] = useState<{ x: number; y: number; symbol?: string } | null>(null)
+  const [bulkSpec, setBulkSpec] = useState<BulkSpec | null>(null)
+  const [bulkRunning, setBulkRunning] = useState(false)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const bulkOn = (active === 'positions' || active === 'orders')
+  const bulkReason = !canTrade ? 'Akun belum bisa trading' : bulkLock ?? (bulkRunning ? 'Bulk lain masih berjalan' : undefined)
+  const openBulk = (x: number, y: number, target?: EventTarget | null) => {
+    const row = (target as HTMLElement | null)?.closest?.('tr[data-symbol]') as HTMLElement | null
+    setBulkMenu({ x, y, symbol: row?.dataset.symbol || chartSymbol })
+  }
+  useLongPress(bodyRef, (x, y) => { if (bulkOn) openBulk(x, y, document.elementFromPoint(x, y)) }, bulkOn)
 
   return (
     <section className="trade" aria-label="Posisi dan order">
@@ -58,6 +75,12 @@ export function TradeTabs({ accountId, state, digits, display, canTrade, tab: fo
             {id === 'journal' && unknown > 0 && <span className="cnt warn-bg">{unknown}</span>}
           </button>
         ))}
+        {bulkOn && (
+          <button className="bulk-btn" aria-haspopup="menu" title={bulkReason ?? 'Aksi massal: tutup/hapus banyak sekaligus'}
+                  onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setBulkMenu({ x: r.left, y: r.bottom + 4, symbol: chartSymbol }) }}>
+            <Layers size={14} aria-hidden /> Bulk
+          </button>
+        )}
         <span className="grow" />
         {a && (
           <span className="acctsum" aria-label="Ringkasan akun">
@@ -69,7 +92,7 @@ export function TradeTabs({ accountId, state, digits, display, canTrade, tab: fo
           </span>
         )}
       </div>
-      <div className="bbody">
+      <div className="bbody" ref={bodyRef} onContextMenu={(e) => { if (!bulkOn) return; e.preventDefault(); openBulk(e.clientX, e.clientY, e.target) }}>
         {active === 'positions' && <PositionsTable list={state.positions} digits={digits} display={display}
                                                    canTrade={canTrade} onAction={setAction} />}
         {active === 'orders' && <OrdersTable list={state.orders} digits={digits} display={display}
@@ -81,6 +104,16 @@ export function TradeTabs({ accountId, state, digits, display, canTrade, tab: fo
         {active === 'cockpit' && <CockpitPanel accountId={accountId} />}
         {active === 'accounts' && accountsPanel}
       </div>
+      {bulkMenu && (
+        <BulkMenu x={bulkMenu.x} y={bulkMenu.y} onClose={() => setBulkMenu(null)} onPick={setBulkSpec}
+                  items={bulkMenuItems(state.positions, state.orders, { symbol: bulkMenu.symbol }, { hedging: a?.margin_mode === 'hedging', lock: bulkReason, display })} />
+      )}
+      {bulkSpec && (() => {
+        const { targets, botExcluded } = bulkTargets(bulkSpec, state.positions, state.orders)
+        return <BulkDialog accountId={accountId} spec={bulkSpec} targets={targets} botExcluded={botExcluded}
+                           real={a?.trade_mode !== 'demo'} display={display} digits={digits} onRunning={setBulkRunning}
+                           onClose={() => setBulkSpec(null)} />
+      })()}
       {action && <ActionDialog accountId={accountId} action={action} digits={digits} display={display}
                                onClose={() => setAction(null)} />}
     </section>
@@ -100,7 +133,7 @@ function PositionsTable({ list, digits, display, canTrade, onAction }: {
         {list.map((p) => {
           const d = digits(p.symbol)
           return (
-            <tr key={p.ticket}>
+            <tr key={p.ticket} data-symbol={p.symbol}>
               <td>{display(p.symbol)} <span className="muted small hide-m">#{p.ticket}</span></td>
               <td><span className={`side-b ${p.side}`}>{p.side.toUpperCase()}</span></td>
               <td>{p.volume}</td>
@@ -136,7 +169,7 @@ function OrdersTable({ list, digits, display, canTrade, onAction }: {
         {list.map((o) => {
           const d = digits(o.symbol)
           return (
-            <tr key={o.ticket}>
+            <tr key={o.ticket} data-symbol={o.symbol}>
               <td>{display(o.symbol)} <span className="muted small hide-m">#{o.ticket}</span></td>
               <td><span className={`side-b ${o.side}`}>{o.side.toUpperCase()} {o.type.toUpperCase()}</span></td>
               <td>{o.volume}</td>
@@ -144,7 +177,7 @@ function OrdersTable({ list, digits, display, canTrade, onAction }: {
               <td>{o.sl ? fmt(o.sl, d) : '—'}</td>
               <td>{o.tp ? fmt(o.tp, d) : '—'}</td>
               <td className="acts">
-                <button className="x" disabled={!canTrade || o.type === 'other'} onClick={() => onAction({ kind: 'modify_pending', ord: o })}
+                <button className="x" disabled={!canTrade || o.type === 'other' || o.type === 'stop_limit'} onClick={() => onAction({ kind: 'modify_pending', ord: o })}
                         aria-label={`Ubah order ${o.ticket}`}>Ubah</button>
                 <button className="x close" disabled={!canTrade} onClick={() => onAction({ kind: 'cancel_pending', ord: o })}
                         aria-label={`Batal order ${o.ticket}`}><X size={14} aria-hidden /></button>

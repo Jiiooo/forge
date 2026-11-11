@@ -15,7 +15,7 @@ from typing import Callable
 from . import orders, terminals
 from .mt5gw import ACCOUNT_TRADE_MODE, Gateway
 from .protocol import (
-    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo, GetTickProfile,
+    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetPositions, GetSymbolInfo, GetTickProfile,
     GetSymbols,
     Heartbeat, OffsetUpdate, Orders, Positions, Reconcile, Reply, Shutdown, State, Subscribe, Tick, TIMEFRAMES,
     Unsubscribe,
@@ -32,6 +32,9 @@ BUSY_GRACE_S = 30           # D5: supervisor tidak me-restart selama order_send 
 DEFAULT_DEVIATION = 10
 TICK_BUSY_S = 20            # T5-5: anggaran copy_ticks_range + agregasi; supervisor tidak me-restart selama itu
 MAX_TICKS = 3_000_000
+
+
+MARGIN_MODE = {0: "netting", 1: "exchange", 2: "hedging"}   # ACCOUNT_MARGIN_MODE_RETAIL_NETTING/EXCHANGE/RETAIL_HEDGING
 
 
 def poc_value_area(vol: list[float], *, median: float, pmin: float, width: float, pct: float = 0.70) -> tuple[int, int, int]:
@@ -199,6 +202,8 @@ class WorkerCore:
             self.emit(self.symbol_info(cmd))
         elif isinstance(cmd, GetHistory):
             self.emit(self.history(cmd))
+        elif isinstance(cmd, GetPositions):
+            self.emit(self.positions_fresh(cmd))
         elif isinstance(cmd, GetTickProfile):
             self.emit(self.tick_profile(cmd))
         elif isinstance(cmd, CalcRisk):
@@ -367,6 +372,13 @@ class WorkerCore:
                                         "margin": float(margin) if margin is not None else None,
                                         "currency": str(getattr(ai, "currency", "")), "note": ""})
 
+    def positions_fresh(self, cmd: GetPositions) -> Reply:
+        pos = self.gw.positions_get()
+        if pos is None:
+            code, msg = self.gw.last_error()
+            return Reply(cmd.req_id, False, error=f"positions_get gagal ({code}): {msg}")
+        return Reply(cmd.req_id, True, [self._position(p) for p in pos if cmd.symbol in (None, str(p.symbol))])
+
     def symbol_info(self, cmd: GetSymbolInfo) -> Reply:
         info = self.gw.symbol_info(cmd.symbol)
         if info is None:
@@ -515,7 +527,7 @@ class WorkerCore:
             self._emit_if_changed("account", AccountSnapshot(
                 self.spec.id, float(g("balance")), float(g("equity")), float(g("margin")), float(g("margin_free")),
                 float(g("margin_level")), float(g("profit")), str(g("currency", "")), int(g("leverage") or 0),
-                self.trade_mode))
+                self.trade_mode, MARGIN_MODE.get(int(g("margin_mode", -1)))))
         pos = self.gw.positions_get()
         if pos is not None:
             self._emit_if_changed("positions", Positions(self.spec.id, tuple(self._position(p) for p in pos)))
@@ -538,7 +550,7 @@ class WorkerCore:
     def _order(self, o) -> dict:
         t = int(o.type)
         return {"ticket": int(o.ticket), "symbol": str(o.symbol), "side": "buy" if t % 2 == 0 else "sell",
-                "type": {2: "limit", 3: "limit", 4: "stop", 5: "stop"}.get(t, "other"),
+                "type": {2: "limit", 3: "limit", 4: "stop", 5: "stop", 6: "stop_limit", 7: "stop_limit"}.get(t, "other"),
                 "volume": float(o.volume_current), "price_open": float(o.price_open), "sl": float(o.sl),
                 "tp": float(o.tp), "time_setup_ms": self.to_utc_ms(int(o.time_setup_msc)),
                 "comment": str(getattr(o, "comment", "")), "magic": int(getattr(o, "magic", 0))}

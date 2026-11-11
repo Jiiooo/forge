@@ -50,7 +50,7 @@ import type { DrawingTemplate } from './drawing/templates'
 // ---- Tahap 2: trading ----
 export type Side = 'buy' | 'sell'
 export type OrderType = 'market' | 'limit' | 'stop'
-export type CommandKind = 'open' | 'close' | 'modify_sltp' | 'modify_pending' | 'cancel_pending'
+export type CommandKind = 'open' | 'close' | 'modify_sltp' | 'modify_pending' | 'cancel_pending' | 'close_by'
 export type CommandStatus = 'QUEUED' | 'SENDING' | 'FILLED' | 'PLACED' | 'DONE' | 'REJECTED' | 'NOT_EXECUTED' | 'UNKNOWN'
 export interface Command {
   client_id: string; account_id: string; kind: CommandKind; request: Record<string, any>; status: CommandStatus
@@ -61,14 +61,16 @@ export interface Command {
 export interface Position {
   ticket: number; symbol: string; side: Side; volume: number; price_open: number; price_current: number
   sl: number; tp: number; swap: number; profit: number; time_ms: number; comment: string; magic: number
+  bot?: boolean   // T11: dibuka bot (server menandai); Bulk Operations tidak menyentuhnya
 }
 export interface PendingOrder {
-  ticket: number; symbol: string; side: Side; type: 'limit' | 'stop' | 'other'; volume: number; price_open: number
-  sl: number; tp: number; time_setup_ms: number; comment: string; magic: number
+  ticket: number; symbol: string; side: Side; type: 'limit' | 'stop' | 'stop_limit' | 'other'; volume: number; price_open: number
+  sl: number; tp: number; time_setup_ms: number; comment: string; magic: number; bot?: boolean
 }
 export interface AccountSnap {
   account_id: string; balance: number; equity: number; margin: number; margin_free: number; margin_level: number
   profit: number; currency: string; leverage: number; trade_mode: string | null
+  margin_mode?: 'hedging' | 'netting' | 'exchange' | null   // T11: Close by hanya hedging
 }
 export interface SymbolSpec {
   name: string; digits: number; point: number; volume_min: number; volume_max: number; volume_step: number
@@ -139,6 +141,20 @@ export type TradeEvent =
   | { type: 'orders'; account_id: string; items: PendingOrder[] }
   | { type: 'command'; account_id: string; command: Command }
 
+
+// ---- T11: Bulk Operations ----
+export type BulkActionId = 'close_all' | 'close_profit' | 'close_loss' | 'close_side' | 'close_symbol' | 'close_symbol_side' | 'close_by'
+  | 'delete_all' | 'delete_limit' | 'delete_stop' | 'delete_stop_limit'
+export interface BulkItem {
+  id: number; ticket: number; ticket_by: number | null; client_id: string | null
+  status: 'PENDING' | 'SENDING' | 'OK' | 'FAILED' | 'SKIPPED' | 'UNKNOWN'
+  reason: string; pnl: number | null; volume: number | null; symbol: string | null
+}
+export interface BulkRun {
+  bulk_id: string; account_id: string; action: BulkActionId; status: 'RUNNING' | 'DONE' | 'STOPPED'; summary: string
+  items: BulkItem[]; total: number; done: number; ok: number; failed: number
+}
+export interface BulkBody { account_id: string; bulk_id: string; action: BulkActionId; symbol?: string; side?: Side; tickets: number[] }
 
 // ---- bot strategi demo-only (Tahap 6, T6-3) ----
 export type BotState = 'STOPPED' | 'RUNNING' | 'PAUSED' | 'PAUSED_UNCERTAIN' | 'HALTED_DAILY_LOSS' | 'BLOCKED_REAL'
@@ -274,6 +290,8 @@ export const api = {
     req<{ command: Command; created: boolean }>('POST', '/commands', { client_id, account_id, kind, request }, true),
   resolve: (client_id: string, executed: boolean, ticket?: number) =>
     req<{ command: Command }>('POST', `/commands/${q(client_id)}/resolve`, { executed, ticket }, true),
+  bulk: (body: BulkBody) => req<{ run: BulkRun; created: boolean }>('POST', '/bulk', body, true),
+  getBulk: (bulkId: string) => req<BulkRun>('GET', `/bulk/${q(bulkId)}`),
   positions: (id: string) => req<Position[]>('GET', `/positions?account_id=${q(id)}`),
   orders: (id: string) => req<PendingOrder[]>('GET', `/orders?account_id=${q(id)}`),
   accountSnapshot: (id: string) => req<AccountSnap>('GET', `/account-snapshot?account_id=${q(id)}`),

@@ -29,6 +29,7 @@ from .alerts import (AlertChecker, AlertConflict, AlertError, AlertNotFound, Ale
 from .bar_history import HIST_BARS, BarHistory, HistoryError
 from .account_admin import AccountAdmin, AdminError
 from .bots import BotError, BotRunner, BotStore
+from .bulk import BulkError, BulkRunner, BulkStore, bot_client_id, run_view
 from .backup import BackupState, due as backup_due, run_once as backup_once, INTERVAL_S as BACKUP_INTERVAL_S
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
@@ -53,7 +54,7 @@ MAX_WATCHLIST = 50
 MAX_UI_SETTINGS_BYTES = 20_000
 DEFAULT_WATCHLIST = ("XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD")
 CANONICAL_RE = re.compile(r"^[A-Z0-9._-]{1,20}$")
-TRADE_EVENTS = ("account", "positions", "orders", "command", "drawings_changed", "alert_fired", "alerts_changed")
+TRADE_EVENTS = ("account", "positions", "orders", "command", "drawings_changed", "alert_fired", "alerts_changed", "bulk")
 TRADE_FLUSH_EVERY = 2            # flush event trading tiap 2 × 250 ms (≤ 2/dtk per kunci)
 SYMBOL_INFO_CACHE_S = 60
 MAX_HISTORY_MS = 90 * 86_400_000
@@ -65,6 +66,7 @@ REQUEST_FIELDS = {   # field request yang boleh dikirim browser per jenis perint
     "modify_sltp": {"symbol", "side", "ticket", "sl", "tp"},
     "modify_pending": {"symbol", "side", "ticket", "price", "sl", "tp"},
     "cancel_pending": {"symbol", "ticket"},
+    "close_by": {"symbol", "ticket", "ticket_by", "volume", "volume_by"},
 }
 
 
@@ -103,6 +105,8 @@ class Client:
                 key = evt["command"]["client_id"]
             elif t == "drawings_changed":
                 key = f'{evt["account_id"]}|{evt["symbol_key"]}'  # D6: per akun + simbol
+            elif t == "bulk":
+                key = evt["bulk_id"]                              # T11: kemajuan tiap run tidak saling menimpa
             elif t == "alert_fired":
                 key = evt["id"]                                   # T4-1: tiap alert terpicu tidak boleh saling menimpa
             else:
@@ -169,6 +173,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                 return
             evt = {"type": "command", "account_id": row["account_id"], "command": row}
         elif t in ("account", "positions", "orders"):
+            if t != "account" and st.get("bot_store") is not None:   # T11: tandai posisi/order milik bot untuk UI Bulk
+                bs = st["bot_store"]
+                evt = {**evt, "items": [{**it, "bot": (c := bot_client_id(it)) is not None and bs.owner(c) is not None}
+                                        for it in evt["items"]]}
             snapshots[(t, evt["account_id"])] = evt
         alerts = st.get("alerts")
         if alerts is not None:
@@ -236,6 +244,23 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                          max_lot=lambda acc_id: float(trade_settings(acc_id)["max_lot"]), notify=notify or pusher.notify,
                          history=history)
         st["bots"] = app.state.bots = bots
+        bulk_store = BulkStore(settings.db_path)
+        bulk_store.recover(int(time.time() * 1000))       # T11: run yang terputus restart tidak menggantung RUNNING
+
+        async def fresh_positions(acc_id: str, symbol: str) -> list[dict] | None:
+            reply = await sup.positions_fresh(acc_id, symbol)
+            return reply.data if reply.ok else None
+        st["bulk_store"] = bulk_store
+        st["bot_store"] = bot_store
+        st["bulk"] = BulkRunner(
+            store=bulk_store, submit=st["submit_command"], cmd_get=store.get,
+            snapshot=lambda acc_id, kind: snapshots.get((kind, acc_id), {}).get("items", []),
+            positions_fresh=fresh_positions,
+            is_bot=lambda it: (bot_client_id(it) is not None and bot_store.owner(bot_client_id(it)) is not None),  # D8
+            block_reason=sup.trade_block_reason,
+            margin_mode=lambda acc_id: (snapshots.get(("account", acc_id)) or {}).get("margin_mode"),
+            journal=lambda acc_id, kind, detail: registry.add_account_event(acc_id, kind, detail),
+            emit=on_sup_event, rejected_exc=CommandRejected)
         st["admin"] = app.state.admin = AccountAdmin(settings=settings, st=st, snapshots=snapshots, broadcast=hub.broadcast,
                                                       probe_spawn=probe_spawn, ops=terminal_ops, now=now)
         sup.start()
@@ -262,6 +287,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             metrics.flush()
             store.close()
             bot_store.close()
+            bulk_store.close()
             drawings.close()
             templates.close()
             custom_indicators.close()
@@ -624,12 +650,12 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             if k in ("symbol", "side", "type"):
                 if not isinstance(v, str) or not 0 < len(v) <= 32:
                     raise HTTPException(422, f"{k} tidak valid")
-            elif k == "ticket":
+            elif k in ("ticket", "ticket_by"):
                 if not isinstance(v, int) or isinstance(v, bool):
                     raise HTTPException(422, "ticket harus bilangan bulat")
             elif not isinstance(v, (int, float)) or isinstance(v, bool):
                 raise HTTPException(422, f"{k} harus angka")
-            req[k] = float(v) if k in ("volume", "price", "sl", "tp") else v
+            req[k] = float(v) if k in ("volume", "volume_by", "price", "sl", "tp") else v
         if "symbol" not in req:
             raise HTTPException(422, "symbol wajib diisi")
         if kind in ("open", "close"):
@@ -868,6 +894,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         block = sup.trade_block_reason(acc_id)
         if block:
             raise HTTPException(403, block)
+        if kind == "close_by" and (snapshots.get(("account", acc_id)) or {}).get("margin_mode") != "hedging":
+            raise HTTPException(422, "Close by hanya untuk akun hedging")   # T11 D6
         info = await fresh_symbol_info(acc_id, req["symbol"])
         try:
             validate(kind, req, info, info.get("bid") or None, info.get("ask") or None,
@@ -896,6 +924,25 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         except CommandRejected as e:
             raise HTTPException(e.status, e.message)
         return {"command": row, "created": created}
+
+    @api.post("/bulk", dependencies=[Depends(require_csrf)])
+    async def create_bulk(body: dict = Body(...)) -> dict:
+        """T11: aksi massal. Daftar tiket dikunci dari dialog; server mengeksekusi hanya irisannya (D1)."""
+        acc_id = str(body.get("account_id", ""))
+        account(acc_id)
+        try:
+            run, created = st["bulk"].create(acc_id, body.get("bulk_id"), body.get("action"), body.get("symbol"),
+                                             body.get("side"), body.get("tickets"))
+        except BulkError as e:
+            raise HTTPException(e.status, e.message)
+        return {"run": run, "created": created}
+
+    @api.get("/bulk/{bulk_id}")
+    def get_bulk(bulk_id: str) -> dict:
+        run = run_view(st["bulk_store"], bulk_id)
+        if run is None:
+            raise HTTPException(404, "Bulk tidak ditemukan")
+        return run
 
     @api.get("/commands")
     def list_commands(account_id: str, limit: int = Query(100, ge=1, le=500)) -> list[dict]:

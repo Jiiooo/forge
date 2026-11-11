@@ -17,7 +17,7 @@ from typing import Any, Callable, Protocol
 from .orders import CommandStore
 from .worker import TICK_BUSY_S
 from .protocol import (
-    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetSymbolInfo, GetTickProfile,
+    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetPositions, GetSymbolInfo, GetTickProfile,
     GetSymbols,
     Heartbeat, HealthView, OffsetUpdate, Orders, Positions, Reconcile, Reply, Shutdown, State, Subscribe, Tick,
     Unsubscribe,
@@ -343,6 +343,9 @@ class Supervisor:
 
     async def symbol_info(self, account_id: str, symbol: str) -> Reply:
         return await self.request(account_id, lambda rid: GetSymbolInfo(rid, symbol))
+
+    async def positions_fresh(self, account_id: str, symbol: str | None = None) -> Reply:
+        return await self.request(account_id, lambda rid: GetPositions(rid, symbol))
 
     async def history(self, account_id: str, from_ms: int, to_ms: int) -> Reply:
         return await self.request(account_id, lambda rid: GetHistory(rid, from_ms, to_ms))

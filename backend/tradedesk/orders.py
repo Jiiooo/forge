@@ -25,6 +25,7 @@ from typing import Any, Iterable
 
 # ---------- konstanta MetaTrader5 (nilai dari paket 5.0.6231; disalin agar modul ini murni) ----------
 TRADE_ACTION_DEAL, TRADE_ACTION_PENDING, TRADE_ACTION_SLTP, TRADE_ACTION_MODIFY, TRADE_ACTION_REMOVE = 1, 5, 6, 7, 8
+TRADE_ACTION_CLOSE_BY = 10
 ORDER_TYPE = {("buy", "market"): 0, ("sell", "market"): 1, ("buy", "limit"): 2, ("sell", "limit"): 3,
               ("buy", "stop"): 4, ("sell", "stop"): 5}
 ORDER_TIME_GTC = 0
@@ -44,7 +45,7 @@ LOOKBACK_MS = 5 * 60_000                 # langkah 2: send_started_at − 5 meni
 FALLBACK_WINDOW_MS = 2 * 60_000          # langkah 3: ±2 menit
 UNKNOWN_OFFSET_PAD_S = 14 * 3600         # D4: offset belum diketahui → rentang diperlebar ±14 jam
 
-KINDS = ("open", "close", "modify_sltp", "modify_pending", "cancel_pending")
+KINDS = ("open", "close", "modify_sltp", "modify_pending", "cancel_pending", "close_by")
 FINAL = ("FILLED", "PLACED", "DONE", "REJECTED", "NOT_EXECUTED")
 STATUSES = ("QUEUED", "SENDING", "UNKNOWN", *FINAL)
 
@@ -135,7 +136,7 @@ def classify_retcode(kind: str, req: dict, retcode: int | None) -> tuple[str | N
     """
     if retcode is None:
         return None, "Tidak ada hasil dari terminal"
-    done = "PLACED" if is_pending_open(kind, req) else ("FILLED" if kind in ("open", "close") else "DONE")
+    done = "PLACED" if is_pending_open(kind, req) else ("FILLED" if kind in ("open", "close", "close_by") else "DONE")
     if retcode in (RC_DONE, RC_PLACED):
         return done, "Tereksekusi" if done == "FILLED" else ("Order terpasang" if done == "PLACED" else "Selesai")
     if retcode == RC_DONE_PARTIAL:
@@ -217,6 +218,16 @@ def validate(kind: str, req: dict, info: dict, bid: float | None, ask: float | N
                 raise ValidationError(f"Harga {otype} {side} berada di sisi yang salah atau terlalu dekat harga sekarang")
             ref = price
         _check_sl_tp(side, req.get("sl"), req.get("tp"), ref, stops)
+    elif kind == "close_by":
+        t1, t2 = req.get("ticket"), req.get("ticket_by")
+        if not all(isinstance(t, int) and not isinstance(t, bool) and t > 0 for t in (t1, t2)):
+            raise ValidationError("Dua tiket posisi wajib diisi")
+        if t1 == t2:
+            raise ValidationError("Dua tiket harus berbeda")
+        for k in ("volume", "volume_by"):
+            v = req.get(k)
+            if v is not None and (not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0):
+                raise ValidationError("Volume tidak valid")
     elif kind in ("close", "modify_sltp", "modify_pending", "cancel_pending"):
         if not isinstance(req.get("ticket"), int) or req["ticket"] <= 0:
             raise ValidationError("Tiket wajib diisi")
@@ -283,6 +294,9 @@ def build_request(client_id: str, kind: str, req: dict, *, filling_mode: int, bi
                 "type": ORDER_TYPE[(closing, "market")], "volume": float(req["volume"]),
                 "price": float(bid if req["side"] == "buy" else ask), "deviation": int(deviation),
                 "type_time": ORDER_TIME_GTC, "type_filling": pick_filling(filling_mode)}
+    if kind == "close_by":
+        return {**base, "action": TRADE_ACTION_CLOSE_BY, "position": int(req["ticket"]),
+                "position_by": int(req["ticket_by"])}
     if kind == "modify_sltp":
         return {**base, "action": TRADE_ACTION_SLTP, "position": int(req["ticket"]), "sl": sl, "tp": tp}
     if kind == "modify_pending":
@@ -449,7 +463,7 @@ class CommandStore:
             if not isinstance(ticket, int) or ticket <= 0:
                 raise ValidationError("Pilih atau ketik tiket order/posisi yang tereksekusi")
             kind, req = row["kind"], row["request"]
-            status = "PLACED" if is_pending_open(kind, req) else ("FILLED" if kind in ("open", "close") else "DONE")
+            status = "PLACED" if is_pending_open(kind, req) else ("FILLED" if kind in ("open", "close", "close_by") else "DONE")
             outcome = Outcome(status, "Dikonfirmasi pengguna: tereksekusi", order_ticket=ticket)
         else:
             outcome = Outcome("NOT_EXECUTED", "Dikonfirmasi pengguna: tidak tereksekusi")
@@ -487,6 +501,8 @@ def reconcile(row: dict, gw: Any, *, now_ms: int, offset_s: int | None, offset_k
     kind, req = row["kind"], row["request"]
     if kind in ("modify_sltp", "modify_pending", "cancel_pending"):
         return _reconcile_modify(kind, req, gw)
+    if kind == "close_by":
+        return _reconcile_close_by(req, gw)
 
     sent = int(row["send_started_at"] or row["created_at"])
     frm, to = history_window_s(sent, now_ms, offset_s, offset_known)
@@ -618,6 +634,23 @@ def _fallback_candidates(row: dict, req: dict, kind: str, sent_ms: int, offset_s
                 continue
             out.append({"ticket": t, "source": "position", "volume": float(_f(p, "volume", 0))})
     return out
+
+
+def _reconcile_close_by(req: dict, gw: Any) -> Outcome:
+    """Close by berhasil bila kedua posisi hilang, atau satu hilang dan volume yang lain tinggal selisihnya (D6).
+    Volume awal dibaca dari request (`volume`, `volume_by`); tanpa itu hanya "keduanya hilang" yang dianggap berhasil."""
+    t1, t2 = int(req["ticket"]), int(req["ticket_by"])
+    pos = {int(_f(p, "ticket")): p for p in (gw.positions_get() or [])}
+    p1, p2 = pos.get(t1), pos.get(t2)
+    if p1 is None and p2 is None:
+        return Outcome("FILLED", "Kedua posisi sudah tertutup (close by)", position_ticket=t1)
+    v1, v2 = req.get("volume"), req.get("volume_by")
+    if v1 is not None and v2 is not None:
+        if p1 is None and p2 is not None and abs(float(_f(p2, "volume", 0)) - (float(v2) - float(v1))) < 1e-6:
+            return Outcome("FILLED", "Close by selesai; sisa posisi tetap terbuka", position_ticket=t2)
+        if p2 is None and p1 is not None and abs(float(_f(p1, "volume", 0)) - (float(v1) - float(v2))) < 1e-6:
+            return Outcome("FILLED", "Close by selesai; sisa posisi tetap terbuka", position_ticket=t1)
+    return Outcome(None, "Posisi belum berubah" if (p1 and p2) else "Hasil close by tidak bisa dipastikan")
 
 
 def _reconcile_modify(kind: str, req: dict, gw: Any) -> Outcome:

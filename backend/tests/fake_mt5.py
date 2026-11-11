@@ -43,6 +43,7 @@ class FakeMT5:
         self.ticks: list = []
         self.tick_calls: list = []
         self.ticks_none = False
+        self.margin_mode = 2          # 2 = hedging, 0 = netting (T11)
 
     # ---- Gateway ----
     def initialize(self, path: str, portable: bool, timeout: int) -> bool:
@@ -65,7 +66,8 @@ class FakeMT5:
         profit = round(sum(p.profit for p in self.positions), 2)
         return SimpleNamespace(login=self.login, server=self.server, trade_mode=self.trade_mode,
                                balance=10000.0, equity=10000.0 + profit, margin=0.0, margin_free=10000.0 + profit,
-                               margin_level=0.0, profit=profit, currency="USD", leverage=200)
+                               margin_level=0.0, profit=profit, currency="USD", leverage=200,
+                               margin_mode=self.margin_mode)
 
     def terminal_info(self):
         return SimpleNamespace(connected=self.initialized and self.logged_in)
@@ -242,6 +244,20 @@ class FakeMT5:
             pos.volume = round(pos.volume - vol, 2)
             if pos.volume <= 0:
                 self.positions.remove(pos)
+            return order, deal
+        if action == 10:                                     # close by (T11): dua posisi berlawanan saling menutup
+            p1 = next(p for p in self.positions if p.ticket == req["position"])
+            p2 = next(p for p in self.positions if p.ticket == req["position_by"])
+            if p1.type == p2.type or p1.symbol != p2.symbol:
+                raise ValueError("close by butuh dua posisi berlawanan pada simbol sama")
+            order, deal = self._next(), self._next()
+            v = min(p1.volume, p2.volume)
+            for pp in (p1, p2):
+                self.deals.append(SimpleNamespace(ticket=deal, order=order, comment=comment, magic=magic, time_msc=t_ms,
+                                                  volume=v, type=1 - pp.type, entry=3, symbol=pp.symbol, position_id=pp.ticket))
+                pp.volume = round(pp.volume - v, 2)
+                if pp.volume <= 0:
+                    self.positions.remove(pp)
             return order, deal
         if action == 5:                                      # pending
             order = self._next()

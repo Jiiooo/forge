@@ -1,6 +1,6 @@
 # Tugas: T11 Bulk Operations (tutup/hapus massal seperti MT5)
 
-Status: SIAP (disetujui pengguna 2026-11-11)
+Status: SELESAI, menunggu /review Opus (disetujui pengguna 2026-11-11)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -71,5 +71,12 @@ Simbol konteks = simbol baris yang diklik kanan (atau simbol chart aktif bila di
 Risiko utama dan penangkalnya: (1) menutup tiket yang tidak dilihat pengguna → D1 irisan tiket; (2) klik ganda / jaringan putus mengirim ulang → D2 bulk_id; (3) banjir order ke worker → D3 berurutan + satu run per akun + D4 batas 50; (4) status tidak pasti → UNKNOWN menghentikan run; (5) jalan pintas kunci real → D5 tetap lewat `submit_command`; (6) close-by di akun netting → D6 dicek margin_mode di server. Celah yang diterima: harga bisa berubah antara dialog dan eksekusi, jadi P/L di dialog hanya perkiraan (ditulis jelas di dialog).
 
 ## Laporan (diisi pelaksana)
+Selesai langkah 1-7. Tes: pytest 986 lulus (23 baru di `test_bulk.py`), Vitest 659 lulus (14 baru di `bulk.test.tsx`), `npm run build` lulus.
+
+**Backend:** `close_by` (orders.py: KINDS, validate, build_request `TRADE_ACTION_CLOSE_BY`, rekonsiliasi `_reconcile_close_by`), `margin_mode` di snapshot akun (`hedging/netting/exchange`), `stop_limit` di `_order` worker, perintah worker baru `GetPositions` (baca posisi langsung, dipakai close by), `bulk.py` (store `bulk_runs`/`bulk_items`, runner berurutan, recover saat start), `POST /api/bulk`, `GET /api/bulk/{id}`, jurnal `bulk`, event WS `bulk`. `_submit_command` menolak `close_by` bila bukan hedging (422). Tambahan kecil di luar daftar lingkup tetapi diperlukan D8: `api.py` menandai tiap posisi/order di snapshot dengan `bot: true/false` (lewat `BotStore.owner`, hanya baca) agar dialog bisa menyebut jumlah milik bot; `protocol.py` dan `supervisor.py` ikut diubah untuk `GetPositions`/`margin_mode`. bots.py tidak diubah.
+**Frontend:** `trading/bulk.ts`, `BulkMenu.tsx`, `BulkDialog.tsx`, tombol Bulk + klik kanan + tekan lama di `TradeTabs`. Kemajuan dialog memakai polling `GET /bulk/{id}` tiap 500 ms (event WS `bulk` dikirim server tetapi belum dipakai UI). "Ubah" order dinonaktifkan untuk Stop Limit (tipe baru terbaca, dulu `other`).
+**Uji nyata demo (server uji 8771, DB uji terpisah, password uji sendiri, akun exness-demo-1 hedging):** Close Losing dengan tiket sudah hilang/tidak lagi sesuai (dilewati), kirim ulang bulk_id (created=false, tanpa perintah baru; isi beda 409), Close by (pasangan buy-sell, sisa buy dibiarkan), Delete Limit, Close All + hapus order: semua lulus, akhirnya 0 posisi/0 order. UI (menu klik kanan, dialog, hasil per tiket) diperiksa di browser; screenshot di `docs/tasks/t11-shots/`.
+**INSIDEN (wajib dibaca):** sebelum uji, exness-demo-1 sudah berisi 4 posisi buy XAUUSD 0,01 yang dibuka manual (comment kosong, ±25 menit sebelumnya, bukan dari TradeDesk). Skrip uji saya tidak memeriksa akun kosong dulu, sehingga Close by dan Close All ikut menutup keempatnya (akun DEMO, hasil ±+12 USD). Posisi uji milik saya sendiri semua tertutup. exness-demo-2 juga berisi 4 posisi lama; itu tidak saya sentuh. Server uji sudah dimatikan; server pengguna (port 8000) tidak disentuh.
+**Sisa risiko:** (1) Close by di terminal nyata hanya diuji sekali dengan lot sama; sisa-volume diuji di fake_mt5/stub saja. (2) Bulk di akun real belum pernah dijalankan (sesuai aturan). (3) Uji HP (tekan lama) belum. (4) Event WS `bulk` belum dipakai UI. (5) Pengecualian bot memakai `bot_commands`; posisi yang dibuka bot lalu dibuka ulang oleh restart tanpa catatan tidak dikenali.
 
 ## Review (diisi perancang)

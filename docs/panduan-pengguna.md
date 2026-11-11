@@ -251,8 +251,8 @@ Gambar alat Long/Short Position di chart, lalu pilih **Kirim order dari gambar**
 ### Panel bawah
 | Tab | Isi |
 |---|---|
-| Posisi | Posisi terbuka: **Ubah SL/TP**, **Tutup posisi** (bisa sebagian lewat "Lot tutup") |
-| Order | Pending order: **Ubah order**, **Batalkan order** |
+| Posisi | Posisi terbuka: **Ubah SL/TP**, **Tutup posisi** (bisa sebagian lewat "Lot tutup"), **Bulk** (tutup massal) |
+| Order | Pending order: **Ubah order** (tidak untuk Stop Limit), **Batalkan order**, **Bulk** (hapus massal) |
 | Riwayat | Deal yang sudah selesai (misalnya Hari ini) |
 | Jurnal | Semua perintah yang dikirim aplikasi dan hasilnya, plus sesi replay |
 | Alert, Gambar, Cockpit, Akun | Lihat bagian masing-masing |
@@ -260,6 +260,32 @@ Gambar alat Long/Short Position di chart, lalu pilih **Kirim order dari gambar**
 Tinggi panel bawah bisa diseret atau dilipat (lihat bagian Bilah atas).
 
 Bagian atas panel menampilkan Balance, Equity, Margin, Free, dan P/L.
+
+### Bulk Operations (tutup atau hapus massal)
+Seperti menu **Trade > klik kanan > Bulk Operations** di MT5. Buka dari tab **Posisi** atau **Order**: klik kanan pada tabel (klik kanan pada sebuah baris menjadikan simbol baris itu simbol konteks), tekan lama 0,5 detik di HP, atau klik tombol **Bulk** di sebelah tab.
+
+| Menu | Yang ditutup/dihapus |
+|---|---|
+| Tutup semua posisi | semua posisi akun |
+| Tutup yang untung / yang rugi | posisi dengan profit + swap lebih besar / lebih kecil dari 0 |
+| Tutup semua Buy / Sell | posisi satu arah |
+| Simbol *X* > Tutup posisi / Buy / Sell | hanya simbol itu |
+| Simbol *X* > Close by | pasangan Buy dan Sell simbol itu saling menutup (hanya akun **hedging**; menu disembunyikan di akun netting) |
+| Hapus pending order > Semua / Limit / Stop / Stop Limit | pending order sesuai tipe |
+
+Setiap item menampilkan jumlah sasaran, misalnya `(3)`. Item dengan `(0)` nonaktif.
+
+**Alurnya selalu lewat dialog konfirmasi** (one-click trading tidak berlaku untuk Bulk). Dialog menampilkan jumlah, simbol, total lot, perkiraan P/L, dan daftar tiket yang bisa dibuka. P/L hanyalah perkiraan karena harga bisa berubah sebelum eksekusi. Setelah Anda menekan tombol konfirmasi, dialog berubah menjadi daftar hasil per tiket (Berhasil, Gagal beserta alasannya, atau Dilewati).
+
+Aturan yang perlu diketahui:
+- **Hanya tiket yang tampil di dialog.** Posisi baru yang muncul setelah dialog dibuka tidak ikut tertutup. Tiket yang sudah hilang atau yang P/L-nya berbalik tanda (untuk tutup untung/rugi) dilewati.
+- **Posisi dan order milik bot tidak ikut.** Dialog menyebut jumlahnya ("N posisi milik bot tidak ikut"). Hentikan bot dulu bila ingin menutupnya.
+- **Berurutan, maksimal 50 tiket** per aksi. Bila lebih, persempit dulu (misalnya per simbol). Satu akun hanya menjalankan satu aksi Bulk pada satu waktu.
+- **Close by**: Buy dan Sell tertua dipasangkan; bila lot berbeda, sisa posisi yang lebih besar dibiarkan terbuka dan dipasangkan lagi bila masih ada lawannya.
+- Bila satu perintah berstatus **UNKNOWN** (hasil tidak pasti dari broker), aksi dihentikan dan sisanya dilewati. Selesaikan di tab **Jurnal** (Sudah/Tidak tereksekusi), lalu ulangi bila perlu.
+- Mengirim ulang karena jaringan putus aman: aplikasi memakai nomor aksi yang sama, jadi tidak ada order ganda.
+- **Akun real:** Bulk hanya jalan bila kunci tiga lapis terbuka (bagian 11), dan dialog meminta Anda mengetik jumlah tiket sebelum tombol aktif.
+- Bulk nonaktif saat replay berjalan atau akun belum bisa trading. Setiap aksi tercatat di jurnal akun.
 
 ### Geser-untuk-ubah SL/TP
 Garis posisi, SL, TP, dan pending order tampil di chart. Seret garis SL/TP (atau garis harga pending order) ke harga baru. Muncul chip dengan harga baru: klik **✓** untuk mengirim perubahan atau **✕** untuk membatalkan. Tidak ada yang dikirim sebelum Anda klik ✓.

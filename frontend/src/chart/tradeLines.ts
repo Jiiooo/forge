@@ -39,7 +39,7 @@ export function linesFor(positions: Position[], orders: PendingOrder[], symbol: 
     if (p.tp) out.push({ ...base, id: `p${p.ticket}-tp`, kind: 'tp', price: p.tp, draggable: true, label: `TP #${p.ticket}` })
   }
   for (const o of orders) {
-    if (o.symbol !== symbol || o.type === 'other') continue
+    if (o.symbol !== symbol || o.type === 'other' || o.type === 'stop_limit') continue
     const base = { owner: 'order' as const, ticket: o.ticket, symbol: o.symbol, side: o.side, volume: o.volume, openPrice: o.price_open }
     out.push({ ...base, id: `o${o.ticket}-entry`, kind: 'entry', price: o.price_open, draggable: true,
                label: `${o.side.toUpperCase()} ${o.type.toUpperCase()} ${o.volume} @ ${f(o.price_open)}` })
