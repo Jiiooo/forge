@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, TIMEFRAMES, type Tf } from './api'
 import { MAX_INSTANCES, type IndicatorInstance } from './indicators/mt5/types'
 import { makeInstance, normalizeInstance, specOf } from './indicators/mt5/specs'
+import { normalizeChartSettings, normalizeTemplates, type ChartSettings, type ChartSettingTemplate } from './chart/chartSettings'
 
 export type ChartType = 'candle_solid' | 'candle_up_stroke' | 'ohlc' | 'area'
 export const CHART_TYPES: { id: ChartType; label: string }[] = [
@@ -57,6 +58,8 @@ export interface UiPrefs {
   drawing: DrawingPrefs
   layout?: LayoutPrefs
   candleTimer: boolean            // T9-4: hitung mundur tutup bar di bawah label harga
+  chartSettings?: ChartSettings   // T10-2: override atas palet tema (hanya nilai yang diubah pengguna)
+  chartSettingTemplates?: ChartSettingTemplate[]
 }
 
 export const DEFAULT_DRAWING: DrawingPrefs = { favorites: [], lastByGroup: {}, color: '#2962ff', width: 1, magnet: 'off', stay: false, favbar: false }
@@ -187,6 +190,8 @@ export function normalizePrefs(raw: unknown): UiPrefs {
   }
   const ind = normalizeIndicators(r.indicators)
   const layout = normalizeLayout(r.layout)
+  const cs = normalizeChartSettings(r.chartSettings)
+  const tpl = normalizeTemplates(r.chartSettingTemplates)
   const note = ind.macd || r.indicatorNote === 'macd'
   return {
     theme: THEME_PREFS.includes(r.theme as ThemePref) ? (r.theme as ThemePref) : 'system',
@@ -198,6 +203,8 @@ export function normalizePrefs(raw: unknown): UiPrefs {
     drawing: normalizeDrawing(r.drawing),
     candleTimer: typeof r.candleTimer === 'boolean' ? r.candleTimer : true,
     ...(layout ? { layout } : {}),
+    ...(Object.keys(cs).length ? { chartSettings: cs } : {}),
+    ...(tpl.length ? { chartSettingTemplates: tpl } : {}),
   }
 }
 

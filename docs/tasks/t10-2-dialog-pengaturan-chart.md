@@ -1,6 +1,6 @@
 # Tugas: T10-2 Dialog Pengaturan chart (ala TradingView)
 
-Status: SIAP (disetujui pengguna 2026-11-11: Simbol + Kanvas + Skala & garis)
+Status: SELESAI, menunggu review perancang (disetujui pengguna 2026-11-11: Simbol + Kanvas + Skala & garis)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -43,6 +43,12 @@ Item "Pengaturan chart…" di menu klik kanan (T10-1) dan entri baru "Pengaturan
 - Override gaya bentrok dengan tradeLines atau timer candle
 
 ## Laporan (diisi pelaksana)
+Selesai sesuai E1–E7, tanpa menambah lingkup dan tanpa menyentuh backend/jalur order.
+- **Kode:** `chart/chartSettings.ts` (tipe, `normalizeChartSettings` sesuai E5, `mergeStyles`, `extraSettings`, latar/watermark/opasitas), `chart/ChartSettingsDialog.tsx` (3 tab, pratinjau, Batal/OK, template maks 20), `store.ts` (`chartSettings`, `chartSettingTemplates`), `LiveChart.tsx` (prop `settings`: gaya = palet tema + override; `setTimezone`, `overrideYAxis`, presisi lewat `setSymbol` hanya bila berbeda; latar CSS di `.chart-wrap`, watermark div di belakang kanvas; `timerStyles` ikut warna Body), `App.tsx` (pratinjau `chartPreview`, dialog), `Topbar.tsx` (entri ⚙ "Pengaturan chart…"), menu klik kanan kini membuka dialog.
+- **Tes:** `npm test` 64+ file lulus (tes baru: chartSettings 12, ChartSettingsDialog 8, store 2, Topbar +1); `npm run build` lulus.
+- **QA nyata** (server uji port 8771, DB/metrik/backup/log di scratchpad, password uji sendiri, akun demo Exness, tanpa order, tanpa `TRADEDESK_ALLOW_REAL`; server uji dimatikan, port 8000 pengguna tidak disentuh). Foto di `docs/tasks/t10-2-shots/`: PC 1400 gelap (dialog Simbol, Skala, hasil), terang (override tetap, Kembalikan semua, skala persen), Batal memulihkan; HP 375 terang (Simbol, Kanvas) dan gelap (dialog, hasil). Terverifikasi: OK menyimpan dan bertahan setelah reload; Batal memulihkan snapshot; "Kembalikan semua" memulihkan tampilan tema; ganti tema tetap bekerja untuk nilai yang tidak di-override; presisi 1 desimal, zona waktu UTC (label sumbu waktu bergeser, candle tidak), skala kiri, log, persen, latar gradien, watermark, centang body/border/sumbu.
+- **Aturan berhenti:** tidak terpicu. R1: sumber KLineChart menunjukkan `setTimezone` hanya mengganti `dateTimeFormat` (label), dan candle tidak bergeser saat diuji. R4: harga menu klik kanan (`convertFromPixel`) di skala normal, log, dan persen tetap harga nyata dan wajar (log sedikit berbeda dari normal). R3: label order/menu tetap memakai `digits` simbol.
+- **Catatan/keterbatasan:** (1) Uji menggambar + geser garis order di tiap mode skala belum dilakukan lewat klik nyata (emulasi viewport membuat koordinat klik meleset); hanya pembacaan harga menu klik kanan yang diuji. (2) Latar gradien dengan hanya satu warna terisi tampil solid; warna kedua baru berlaku setelah dipilih. (3) Override warna (mis. latar gelap) sengaja tidak ikut tema, jadi di tema lain teks skala bisa kurang terbaca sampai warnanya diatur (dicatat di panduan). (4) Uji HP fisik belum.
 
 ## Review (diisi perancang)
 

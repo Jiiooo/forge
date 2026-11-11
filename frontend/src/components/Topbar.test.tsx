@@ -12,7 +12,7 @@ function setup(over: Partial<React.ComponentProps<typeof Topbar>> = {}) {
   const props: React.ComponentProps<typeof Topbar> = {
     accounts: [{ id: 'a1', broker: 'Exness', login: 1 } as never], health: {}, accountId: 'a1', onAccount: vi.fn(),
     symbolLabel: 'XAUUSD', onOpenSymbol: vi.fn(), tf: 'M15', onTf: vi.fn(), chartType: 'candle' as never, onChartType: vi.fn(),
-    onOpenIndicators: vi.fn(), onAlert: vi.fn(), replayOn: false, onReplay: vi.fn(), onOpenSymbolMap: vi.fn(),
+    onOpenIndicators: vi.fn(), onAlert: vi.fn(), replayOn: false, onReplay: vi.fn(), onOpenSymbolMap: vi.fn(), onOpenChartSettings: vi.fn(),
     theme: 'system', onTheme: vi.fn(), candleTimer: true, onCandleTimer: vi.fn(), onLogout: vi.fn(),
     settingsOpen: false, onSettingsOpen: vi.fn(), focusOn: false, onFocus: vi.fn(), ...over,
   }
@@ -41,6 +41,9 @@ describe('menu pengaturan di Topbar', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Peta simbol' }))
     expect(p.onOpenSymbolMap).toHaveBeenCalled()
     expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Pengaturan'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pengaturan chart…' }))
+    expect(p.onOpenChartSettings).toHaveBeenCalled()
     fireEvent.click(screen.getByLabelText('Pengaturan'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Keluar' }))
     expect(p.onLogout).toHaveBeenCalled()

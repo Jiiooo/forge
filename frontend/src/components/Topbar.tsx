@@ -1,6 +1,6 @@
 import { TIMEFRAMES, type Account, type Health, type Tf } from '../api'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Maximize2, Minimize2 } from 'lucide-react'
+import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react'
 import { CHART_TYPES, type ChartType, type ThemePref } from '../store'
 import { IconButton } from './Button'
 
@@ -11,10 +11,10 @@ const DOT: Record<string, string> = {
 const THEME_ITEMS: [ThemePref, string, typeof Sun][] = [['system', 'Sistem', Monitor], ['dark', 'Gelap', Moon], ['light', 'Terang', Sun]]
 
 /** Menu ⚙: tema, peta simbol, keluar. Keyboard: panah/Home/End, Esc menutup, klik di luar menutup. */
-function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenSymbolMap, onLogout, open, onOpen }: {
+function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenChartSettings, onOpenSymbolMap, onLogout, open, onOpen }: {
   open: boolean; onOpen: (v: boolean) => void
   theme: ThemePref; onTheme: (t: ThemePref) => void; candleTimer: boolean; onCandleTimer: (on: boolean) => void
-  onOpenSymbolMap: () => void; onLogout: () => void
+  onOpenChartSettings: () => void; onOpenSymbolMap: () => void; onLogout: () => void
 }) {
   const setOpen = onOpen
   const [pos, setPos] = useState<{ top: number; right: number }>({ top: 46, right: 8 })
@@ -63,6 +63,9 @@ function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenSymbol
                   title="Hitung mundur sampai bar tutup, di bawah label harga">
             <Timer size={14} aria-hidden /><span className="grow">Timer candle</span>{candleTimer && <Check size={14} aria-hidden />}
           </button>
+          <button role="menuitem" className="menu-item" onClick={run(onOpenChartSettings)} title="Warna, grid, skala, watermark, zona waktu">
+            <SlidersHorizontal size={14} aria-hidden /><span className="grow">Pengaturan chart…</span>
+          </button>
           <div className="menu-sep" role="separator" />
           <button role="menuitem" className="menu-item" onClick={run(onOpenSymbolMap)} title="Pengaturan → Simbol">
             <MapIcon size={14} aria-hidden /><span className="grow">Peta simbol</span>
@@ -92,6 +95,7 @@ interface Props {
   replayOn: boolean
   onReplay: () => void
   onOpenSymbolMap: () => void
+  onOpenChartSettings: () => void
   theme: ThemePref
   onTheme: (t: ThemePref) => void
   candleTimer: boolean
@@ -133,7 +137,7 @@ export function Topbar(p: Props) {
       <IconButton aria-label={p.focusOn ? 'Keluar mode fokus' : 'Mode fokus layar penuh'} aria-pressed={p.focusOn} className={p.focusOn ? 'on' : ''}
                   title={p.focusOn ? 'Keluar mode fokus (Esc / Shift+F)' : 'Layar penuh + fokus chart (Shift+F / F11)'} onClick={p.onFocus}
                   icon={p.focusOn ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />} />
-      <SettingsMenu open={p.settingsOpen} onOpen={p.onSettingsOpen} theme={p.theme} onTheme={p.onTheme} candleTimer={p.candleTimer} onCandleTimer={p.onCandleTimer} onOpenSymbolMap={p.onOpenSymbolMap} onLogout={p.onLogout} />
+      <SettingsMenu open={p.settingsOpen} onOpen={p.onSettingsOpen} theme={p.theme} onTheme={p.onTheme} candleTimer={p.candleTimer} onCandleTimer={p.onCandleTimer} onOpenChartSettings={p.onOpenChartSettings} onOpenSymbolMap={p.onOpenSymbolMap} onLogout={p.onLogout} />
     </header>
   )
 }

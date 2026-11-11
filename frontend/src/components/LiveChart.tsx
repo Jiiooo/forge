@@ -19,6 +19,7 @@ import { STALE_AFTER_MS, barCloseMs, formatCountdown, updateSkew } from '../char
 import { X } from 'lucide-react'
 import { overlayRightClickRecent, priceAt } from '../chart/chartMenuLogic'
 import { attachLongPress } from '../chart/useLongPress'
+import { backgroundCss, extraSettings, mergeStyles, watermarkText, type ChartSettings } from '../chart/chartSettings'
 
 const PERIOD: Record<Tf, Period> = {
   M1: { type: 'minute', span: 1 }, M5: { type: 'minute', span: 5 }, M15: { type: 'minute', span: 15 },
@@ -57,6 +58,7 @@ interface Props {
   onPickBar?: (timestamp: number) => void     // mode pilih bar awal replay: klik bar → panggil
   onContextMenu?: (p: { x: number; y: number; price: number }) => void   // T10-1: klik kanan / tekan lama di candle pane (x,y = koordinat layar)
   menuBlocked?: boolean                       // sedang menggambar: menu tidak dibuka
+  settings?: ChartSettings                    // T10-2: override pengaturan chart atas palet tema
   candleTimer?: boolean                       // hitung mundur tutup bar di bawah label harga (opsi menu ⚙)
   children?: ReactNode                        // elemen di atas chart (properti gambar, tombol Selesai)
 }
@@ -104,9 +106,11 @@ export function chartStyles(theme: 'dark' | 'light') {
 }
 
 /** Gaya timer candle: teks tambahan di bawah label harga terakhir; warna ikut naik/turun dari token tema. */
-export function timerStyles(theme: 'dark' | 'light', show: boolean) {
+export function timerStyles(theme: 'dark' | 'light', show: boolean, settings?: ChartSettings) {
   const c = CHART_PALETTE[theme]
-  const bg = (d: { current: KLineData | null }) => (d.current && d.current.close < d.current.open ? c.down : c.up)
+  const up = settings?.body?.on === false ? c.up : (settings?.body?.up ?? c.up)
+  const down = settings?.body?.on === false ? c.down : (settings?.body?.down ?? c.down)
+  const bg = (d: { current: KLineData | null }) => (d.current && d.current.close < d.current.open ? down : up)
   return {
     candle: { priceMark: { last: { extendTexts: [{
       show, position: 'below_price', updateInterval: 1000, color: '#ffffff', size: 11, family: CHART_FONT, weight: 'normal',
@@ -118,7 +122,7 @@ export function timerStyles(theme: 'dark' | 'light', show: boolean) {
 
 export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators, health,
                             positions = [], orders = [], canTrade = false, onChart, hideIndicators = false,
-                            hidePositions = false, cursor = 'cross', replay, onPickBar, candleTimer = true, onContextMenu, menuBlocked = false, children }: Props) {
+                            hidePositions = false, cursor = 'cross', replay, onPickBar, candleTimer = true, settings, onContextMenu, menuBlocked = false, children }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const chartRef = useRef<Chart | null>(null)
   const [error, setError] = useState('')
@@ -139,6 +143,9 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   const theme = useResolvedTheme()
   const themeRef = useRef(theme)
   themeRef.current = theme
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
+  const extra = extraSettings(settings ?? {})
 
   useEffect(() => {
     if (!el.current || !ready) return
@@ -146,11 +153,12 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     const chart = init(el.current, { styles: 'dark' })
     if (!chart) return
     chartRef.current = chart
-    chart.setStyles(chartStyles(themeRef.current) as never)
+    chart.setStyles(mergeStyles(chartStyles(themeRef.current), settingsRef.current ?? {}) as never)
     chart.setStyles({ candle: { type: latest.current.chartType } })
+    chart.setTimezone(extraSettings(settingsRef.current ?? {}).timezone)
     appliedRef.current = new Map()
     applyIndicators(chart, latest.current.indicators, appliedRef.current)
-    chart.setSymbol({ ticker: symbol, pricePrecision: digits, volumePrecision: 0 })
+    chart.setSymbol({ ticker: symbol, pricePrecision: extraSettings(settingsRef.current ?? {}).pricePrecision ?? digits, volumePrecision: 0 })
     chart.setPeriod(PERIOD[tf])
     let unsub: (() => void) | undefined
     const rp = replayRef.current
@@ -283,7 +291,20 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   }, [dataReady, digits])
 
   useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
-  useEffect(() => { chartRef.current?.setStyles(chartStyles(theme) as never) }, [theme])
+  // T10-2: gaya = palet tema + override pengguna; sumbu Y, zona waktu, presisi tampilan. Jalan lagi setelah chart dibuat ulang.
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart) return
+    chart.setStyles(mergeStyles(chartStyles(theme), settings ?? {}) as never)
+  }, [theme, settings, symbol, digits, tf, accountId, ready, offsetKnown])
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart) return
+    chart.setTimezone(extra.timezone)
+    chart.overrideYAxis({ paneId: CANDLE_PANE, name: extra.yType, position: extra.yPos } as never)
+    const want = extra.pricePrecision ?? digits
+    if (chart.getSymbol()?.pricePrecision !== want) chart.setSymbol({ ticker: symbol, pricePrecision: want, volumePrecision: 0 })
+  }, [extra.timezone, extra.yType, extra.yPos, extra.pricePrecision, digits, symbol, tf, accountId, ready, offsetKnown, replaying])
 
   // timer candle: skew jam server dari quote live (hanya akun/simbol aktif)
   const skewRef = useRef<number | null>(null)
@@ -295,7 +316,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
   useEffect(() => {
     const chart = chartRef.current
     if (!chart) return
-    chart.setStyles(timerStyles(theme, candleTimer && !replaying) as never)
+    chart.setStyles(timerStyles(theme, candleTimer && !replaying, settings) as never)
     chart.setFormatter({
       formatExtendText: ({ data }) => {
         const skew = skewRef.current
@@ -306,7 +327,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
         return formatCountdown(close - now, tf) ?? ''
       },
     })
-  }, [theme, candleTimer, replaying, tf, symbol, digits, accountId, ready, offsetKnown])   // sama dengan deps pembuatan chart
+  }, [theme, settings, candleTimer, replaying, tf, symbol, digits, accountId, ready, offsetKnown])   // sama dengan deps pembuatan chart
   useEffect(() => { if (chartRef.current) applyIndicators(chartRef.current, shownIndicators, appliedRef.current) }, [shownIndicators, scriptsVersion])
 
   // lapisan gambar mendapat chart setelah data awal masuk (overlay butuh bar untuk memetakan waktu)
@@ -445,9 +466,12 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     }
   }
 
+  const bgCss = backgroundCss(settings ?? {})
+  const wm = watermarkText(settings ?? {}, `${symbol}, ${tf}`)
   return (
-    <div className={`chart-wrap${picking ? ' picking' : ''}${replaying ? ' replaying' : ''}`}>
+    <div className={`chart-wrap${picking ? ' picking' : ''}${replaying ? ' replaying' : ''}`} style={bgCss ? { background: bgCss } : undefined}>
       {/* Elemen chart selalu ada: kalau diganti placeholder, dispose() KLineChart gagal (removeChild). */}
+      {wm && <div className="chart-watermark" aria-hidden style={settings?.watermark?.color ? { color: settings.watermark.color, opacity: 1 } : undefined}>{wm}</div>}
       <div ref={el} className="chart" />
       {replaying && <div className="replay-badge" role="status">REPLAY</div>}
       {picking && <div className="drawing-hint" role="status">Klik bar awal replay · Esc batal</div>}

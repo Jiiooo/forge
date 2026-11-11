@@ -81,8 +81,16 @@ Klik kanan di area candle (di HP: **tekan lama** sekitar setengah detik tanpa me
 - **Sell limit / Buy stop** (harga di atas ask) atau **Buy limit / Sell stop** (harga di bawah bid). Item ini **tidak mengirim order**: hanya mengisi tipe dan harga di panel order (di HP panel naik setengah tinggi). Anda tetap menekan SELL/BUY dan mengonfirmasi seperti biasa. Item nonaktif saat replay, akun terkunci, atau harga berada di antara bid dan ask.
 - **Template gambar ▸**: pilih template untuk menjadikannya bawaan alatnya.
 - **Hapus N gambar…** / **Hapus N indikator…**: meminta konfirmasi.
-- **Pengaturan chart…**: membuka menu roda gigi.
+- **Pengaturan chart…**: membuka dialog Pengaturan chart (lihat bagian berikut).
 Klik kanan pada sebuah gambar hanya memilih gambar itu (panel propertinya muncul), bukan membuka menu chart.
+
+### Pengaturan chart (warna, grid, skala, zona waktu)
+Buka dari menu klik kanan chart atau menu ⚙ → **Pengaturan chart…**. Dialog punya tiga tab dan **pratinjau langsung**: chart berubah saat Anda mengubah nilai. **OK** menyimpan, **Batal** (juga Esc dan tombol X) mengembalikan chart ke keadaan saat dialog dibuka. Pengaturan berlaku untuk semua simbol dan akun, dan tersimpan di server (muncul juga di HP).
+- **Simbol:** *Warna bar berdasarkan close sebelumnya*; **Body**, **Border**, dan **Sumbu** (wick) masing-masing punya centang dan warna naik/turun (centang mati = bagian itu transparan); **Presisi harga** (0–8 desimal, hanya tampilan; harga order tetap memakai presisi simbol); **Zona waktu** (bawaan jam PC). Zona waktu hanya mengubah label waktu, bukan posisi candle, gambar, atau garis order.
+- **Kanvas:** latar solid atau gradien (1–2 warna), grid vertikal/horizontal (centang, warna, solid/putus), crosshair, watermark (teks bebas, bawaan nama simbol + timeframe), dan warna teks, ukuran font (10–16), serta garis skala.
+- **Skala & garis:** posisi skala harga (kiri/kanan), jenis skala (normal, logaritmik, persen), label dan garis harga terakhir, label harga tertinggi/terendah. Garis order, posisi, dan alert tidak diatur di sini.
+- Tombol **↺** di samping warna mengembalikan satu nilai ke tema; **Kembalikan semua** menghapus semua pengaturan. Nilai yang tidak Anda ubah tetap **mengikuti tema** saat Anda berganti gelap/terang. Warna yang sudah Anda tetapkan (mis. latar gelap) **tidak** ikut berganti, jadi atur juga warna teks skala bila memakai latar kustom di tema lain.
+- Menu **Template ▾** (kiri bawah): *Simpan sebagai…* (maks 20), *Terapkan: nama*, tombol ✕ untuk menghapus, dan *Bawaan aplikasi*. Ini terpisah dari template gambar. Di HP dialog tampil layar penuh.
 
 ### Mode fokus dan layar penuh
 Tombol di bilah atas (atau **Shift+F**, **F11**) menyembunyikan watchlist, panel order, panel bawah, dan navigasi HP, sehingga hanya chart, alat gambar, dan skala harga yang tampil. Bilah atas tetap ada untuk timeframe dan tombol keluar. Browser juga masuk layar penuh bila didukung (iPhone/iPad hanya fokus, tanpa layar penuh). Keluar dengan tombol yang sama, **Esc**, atau Shift+F; Esc tidak berlaku saat ada dialog, menu, atau alat gambar aktif. Ukuran panel yang Anda atur tidak berubah dan pulih sendiri.

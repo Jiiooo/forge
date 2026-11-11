@@ -130,3 +130,17 @@ describe('candleTimer (T9-4)', () => {
     expect(normalizePrefs({ candleTimer: 'x' }).candleTimer).toBe(true)
   })
 })
+
+describe('chartSettings di prefs (T10-2)', () => {
+  it('bertahan lewat normalizePrefs; nilai rusak dibuang', () => {
+    const p = normalizePrefs({ chartSettings: { prevClose: true, precision: 99, body: { up: 'x', down: '#ff0000' } },
+      chartSettingTemplates: [{ name: 'a', settings: { yType: 'logarithm' } }, { name: '' }] })
+    expect(p.chartSettings).toEqual({ prevClose: true, body: { down: '#ff0000' } })
+    expect(p.chartSettingTemplates).toEqual([{ name: 'a', settings: { yType: 'logarithm' } }])
+  })
+  it('tanpa pengaturan: field tidak ada', () => {
+    const p = normalizePrefs({})
+    expect(p.chartSettings).toBeUndefined()
+    expect(p.chartSettingTemplates).toBeUndefined()
+  })
+})

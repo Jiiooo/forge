@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, live, setUnauthorizedHandler, type Account, type Health, type SymbolRow, type Tf, type TradeSettings } from './api'
 import { Login } from './Login'
 import { usePrefs, DEFAULT_PREFS } from './store'
-import { useApplyTheme } from './theme'
+import { useApplyTheme, useResolvedTheme } from './theme'
 import { IndicatorDialog } from './components/IndicatorDialog'
 import { LiveChart } from './components/LiveChart'
 import { MobileNav, type MobileView } from './components/MobileNav'
@@ -50,6 +50,8 @@ import { ReplayLines } from './replay/ReplayLines'
 import { useReplay } from './replay/useReplay'
 import { ChartMenu } from './chart/ChartMenu'
 import { resetChartView } from './chart/chartMenuLogic'
+import { ChartSettingsDialog } from './chart/ChartSettingsDialog'
+import type { ChartSettings } from './chart/chartSettings'
 import { useFocusMode } from './layout/useFocusMode'
 import type { OrderPrefill } from './trading/OrderPanel'
 import './App.css'
@@ -93,6 +95,9 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [orderPrefill, setOrderPrefill] = useState<OrderPrefill | null>(null)
   const [alertPrice, setAlertPrice] = useState<number | undefined>(undefined)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [chartDlg, setChartDlg] = useState(false)                          // T10-2: dialog Pengaturan chart
+  const [chartPreview, setChartPreview] = useState<ChartSettings | null>(null)   // pratinjau selama dialog terbuka
+  const resolvedTheme = useResolvedTheme()
   const [quote, setQuote] = useState<{ bid: number; ask: number } | null>(null)
   const reloadAccounts = () => { api.accounts().then(setAccounts, (e: Error) => setError(e.message)) }
 
@@ -252,7 +257,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
         chartType={prefs.chartType} onChartType={(chartType) => updatePrefs((p) => ({ ...p, chartType }))}
         replayOn={replaying} onReplay={replay.toggle} onAlert={() => { setAlertPrice(undefined); setDialog('alert') }}
         settingsOpen={settingsOpen} onSettingsOpen={setSettingsOpen} focusOn={focusMode.focus} onFocus={focusMode.toggle}
-        onOpenIndicators={() => setDialog('indicators')} onOpenSymbolMap={() => setDialog('symbolmap')}
+        onOpenIndicators={() => setDialog('indicators')} onOpenChartSettings={() => setChartDlg(true)} onOpenSymbolMap={() => setDialog('symbolmap')}
         theme={prefs.theme} onTheme={(theme) => updatePrefs((p) => ({ ...p, theme }))}
         candleTimer={prefs.candleTimer} onCandleTimer={(candleTimer) => updatePrefs((p) => ({ ...p, candleTimer }))}
         onLogout={() => api.logout().finally(onLogout)}
@@ -270,7 +275,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
                      positions={trading.positions} orders={trading.orders} canTrade={ready && unlocked}
                      onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
-                     candleTimer={prefs.candleTimer} menuBlocked={!!drawings.activeTool}
+                     settings={chartPreview ?? prefs.chartSettings} candleTimer={prefs.candleTimer} menuBlocked={!!drawings.activeTool}
                      onContextMenu={(m) => { setChartMenu(m); setSettingsOpen(false) }}
                      replay={replay.source} onPickBar={replay.mode === 'pick' ? replay.pickBar : undefined}>
             <ReplayBar replay={replay} />
@@ -345,7 +350,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                    onPrefill={(c, price) => setOrderPrefill({ accountId, symbol: per.symbol, side: c.side, type: c.type, price, nonce: Date.now() })}
                    onRemoveDrawings={drawings.removeAll}
                    onRemoveIndicators={() => updatePrefs((p) => ({ ...p, indicators: [] }))}
-                   onSettings={() => setSettingsOpen(true)} />
+                   onSettings={() => setChartDlg(true)} />
       )}
       {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} <X size={12} aria-hidden /></div>}
       {dialog === 'alert' && (
@@ -357,6 +362,17 @@ function Main({ onLogout }: { onLogout: () => void }) {
       {dialog === 'drawingalert' && drawings.selected && (
         <DrawingAlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} drawing={drawings.selected}
                             tf={per.tf} onClose={() => setDialog(null)} onCreated={alerts.reload} />
+      )}
+      {chartDlg && (
+        <ChartSettingsDialog theme={resolvedTheme} initial={prefs.chartSettings ?? {}} watermarkDefault={`${per.symbol}, ${per.tf}`}
+                             templates={prefs.chartSettingTemplates ?? []}
+                             onTemplates={(chartSettingTemplates) => updatePrefs((p) => ({ ...p, chartSettingTemplates }))}
+                             onPreview={setChartPreview}
+                             onSave={(s) => {
+                               updatePrefs(({ chartSettings: _old, ...p }) => (Object.keys(s).length ? { ...p, chartSettings: s } : p))
+                               setChartPreview(null); setChartDlg(false)
+                             }}
+                             onCancel={() => { setChartPreview(null); setChartDlg(false) }} />
       )}
       {dialog === 'symbol' && <SymbolSearch rows={rows} onPick={(symbol) => setPer({ symbol })} onClose={() => setDialog(null)} />}
       {dialog === 'indicators' && (
