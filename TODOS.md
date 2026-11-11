@@ -199,3 +199,7 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - Uji HP fisik tampilan baru (menu ⚙, sheet order 3 tahap, resize mati di HP).
 - Timer candle saat pasar tutup (harus tersembunyi > 2 menit setelah bar tutup).
 - Kontras teks `--up/--down` tema terang (3,4/3,7) dan `--accent` sebagai teks di tema gelap (3,2).
+
+## T10 (menu klik kanan, fullscreen, dialog pengaturan)
+- [ ] Uji HP fisik: tekan lama membuka menu tanpa bentrok crosshair, tombol fokus, dialog Pengaturan chart
+- [ ] Geser garis order/alert dan harga menu klik kanan di skala log dan persen

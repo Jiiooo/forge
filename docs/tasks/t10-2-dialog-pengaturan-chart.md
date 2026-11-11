@@ -52,6 +52,8 @@ Selesai sesuai E1–E7, tanpa menambah lingkup dan tanpa menyentuh backend/jalur
 
 ## Review (diisi perancang)
 
+LULUS (Opus, 2026-11-11). `npm test` 644/644 dan `npm run build` lulus di main 705a4ce. Jalur order dicek: prefill OrderPanel hanya menyetel tipe dan harga, efek reset berjalan lebih dulu, dan prefill diabaikan bila akun/simbol tidak cocok (R1). Tidak ada panggilan kirim order dari `chart/`. Sisa: uji HP fisik (tekan lama, tombol fokus, dialog pengaturan) dan geser garis order di skala log/persen; dicatat di TODOS.
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |
