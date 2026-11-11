@@ -150,3 +150,6 @@ Belum dalam lingkup: mockup gambar AI, animasi selain transisi 120 ms, kustomisa
 - **VERDICT:** ENG + DESIGN CLEARED — siap minta persetujuan pengguna.
 
 NO UNRESOLVED DECISIONS
+
+## Persetujuan pengguna
+Disetujui pengguna 2026-11-11 setelah melihat hasil T9-1..T9-5.
