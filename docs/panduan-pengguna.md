@@ -63,6 +63,7 @@ cd backend
 | **Indikator** (ikon Σ) | Dialog indikator |
 | **Alert** (ikon lonceng, Alt+A) | Tambah alert harga |
 | **Replay** (ikon putar-mundur) | Mode replay |
+| **Mode fokus** (ikon panah keluar, Shift+F / F11) | Layar penuh + hanya chart (lihat di bawah) |
 | **Pengaturan** (ikon roda gigi) | Menu: tema, timer candle, peta simbol, keluar (lihat di bawah) |
 | **Matikan semua bot** | Saklar darurat bot |
 
@@ -72,6 +73,19 @@ Di layar lebar 821-1400 px, tulisan di tombol Indikator, Alert, dan Replay disem
 - **Tema:** Sistem (mengikuti perangkat), Gelap, atau Terang. Pilihan disimpan di server, jadi berlaku juga di HP.
 - **Timer candle:** centang untuk menampilkan hitung mundur penutupan candle di bawah label harga terakhir. Warna label mengikuti arah candle (hijau naik, merah turun). Timer **hilang otomatis** saat replay, saat opsi dimatikan, dan saat pasar tutup atau data terlambat lebih dari 2 menit. Matikan lewat menu yang sama (hilangnya langsung terlihat).
 - **Peta simbol** dan **Keluar**.
+
+### Menu klik kanan chart
+Klik kanan di area candle (di HP: **tekan lama** sekitar setengah detik tanpa menggeser jari) membuka menu di harga kursor. Di sub-pane indikator, sumbu, atau saat sedang menggambar, menu tidak muncul. Di HP menu tampil sebagai lembar dari bawah. Esc, klik di luar, atau scroll menutupnya.
+- **Reset tampilan chart** (Alt+R) dan **Salin harga**.
+- **Tambah alert di harga…** (Alt+A): membuka dialog alert dengan harga itu.
+- **Sell limit / Buy stop** (harga di atas ask) atau **Buy limit / Sell stop** (harga di bawah bid). Item ini **tidak mengirim order**: hanya mengisi tipe dan harga di panel order (di HP panel naik setengah tinggi). Anda tetap menekan SELL/BUY dan mengonfirmasi seperti biasa. Item nonaktif saat replay, akun terkunci, atau harga berada di antara bid dan ask.
+- **Template gambar ▸**: pilih template untuk menjadikannya bawaan alatnya.
+- **Hapus N gambar…** / **Hapus N indikator…**: meminta konfirmasi.
+- **Pengaturan chart…**: membuka menu roda gigi.
+Klik kanan pada sebuah gambar hanya memilih gambar itu (panel propertinya muncul), bukan membuka menu chart.
+
+### Mode fokus dan layar penuh
+Tombol di bilah atas (atau **Shift+F**, **F11**) menyembunyikan watchlist, panel order, panel bawah, dan navigasi HP, sehingga hanya chart, alat gambar, dan skala harga yang tampil. Bilah atas tetap ada untuk timeframe dan tombol keluar. Browser juga masuk layar penuh bila didukung (iPhone/iPad hanya fokus, tanpa layar penuh). Keluar dengan tombol yang sama, **Esc**, atau Shift+F; Esc tidak berlaku saat ada dialog, menu, atau alat gambar aktif. Ukuran panel yang Anda atur tidak berubah dan pulih sendiri.
 
 ### Mengubah ukuran dan melipat panel (PC)
 - **Seret** pembatas antara chart dan kolom kanan, antara chart dan panel bawah, serta antara watchlist dan panel order.

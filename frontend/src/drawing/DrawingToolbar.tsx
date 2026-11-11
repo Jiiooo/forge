@@ -5,6 +5,7 @@ import type { DrawingPrefs } from '../store'
 import { CURSORS, GROUPS, groupOf, toolById, toolForKey, type CursorMode } from './catalog'
 import { ActionFlyout, ToolFlyout } from './ToolFlyout'
 import type { DrawingsApi } from './useDrawings'
+import { resetChartView } from '../chart/chartMenuLogic'
 
 export interface Hidden { drawings: boolean; indicators: boolean; positions: boolean }
 
@@ -73,7 +74,7 @@ export function DrawingToolbar(p: Props) {
     p.onPrefs({ favorites: f.includes(id) ? f.filter((x) => x !== id) : [...f, id] })
   }
   const zoom = (scale: number) => p.chart?.zoomAtCoordinate(scale)
-  const reset = () => { p.chart?.setBarSpace(10); p.chart?.scrollToRealTime() }
+  const reset = () => resetChartView(p.chart)
   const cur = CURSORS.find((c) => c.id === p.cursor) ?? CURSORS[0]
   const CurIcon = CURSOR_ICON[cur.id] ?? Spline
 

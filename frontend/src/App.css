@@ -574,3 +574,16 @@ body.resizing canvas, body.resizing iframe { pointer-events: none !important; }
   .topbar .ctype, .topbar .acct select { height: var(--ctl-lg); }
   .topbar .btn { min-width: var(--ctl-lg); }
 }
+
+/* T10-1: menu klik kanan chart + mode fokus */
+.chart-menu { left: var(--mx); top: var(--my); min-width: 240px; max-width: calc(100vw - 16px); z-index: 80; }
+.chart-menu .menu-item { width: 100%; }
+.chart-menu .menu-item[disabled] { opacity: .5; cursor: not-allowed; }
+.chart-menu .menu-item.nested { padding-left: var(--sp-5, 20px); }
+.chart-menu .menu-kbd { margin-left: var(--sp-3, 12px); font-size: var(--fs-xs); color: var(--text-subtle); font-family: inherit; }
+.chart-menu .menu-item .muted { white-space: normal; }
+@media (max-width: 820px), (pointer: coarse) {
+  .chart-menu { left: 0; right: 0; top: auto; bottom: 0; max-width: none; max-height: 70dvh; overflow-y: auto; border-radius: 12px 12px 0 0; padding-bottom: env(safe-area-inset-bottom, 0); }
+  .chart-menu .menu-item { min-height: 40px; }
+}
+.focus-mode .side, .focus-mode .splitter, .focus-mode .trade-wrap, .focus-mode .mnav, .focus-mode .banner { display: none !important; }

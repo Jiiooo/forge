@@ -1,6 +1,6 @@
 import { TIMEFRAMES, type Account, type Health, type Tf } from '../api'
-import { useEffect, useRef, useState } from 'react'
-import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Maximize2, Minimize2 } from 'lucide-react'
 import { CHART_TYPES, type ChartType, type ThemePref } from '../store'
 import { IconButton } from './Button'
 
@@ -11,14 +11,20 @@ const DOT: Record<string, string> = {
 const THEME_ITEMS: [ThemePref, string, typeof Sun][] = [['system', 'Sistem', Monitor], ['dark', 'Gelap', Moon], ['light', 'Terang', Sun]]
 
 /** Menu ⚙: tema, peta simbol, keluar. Keyboard: panah/Home/End, Esc menutup, klik di luar menutup. */
-function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenSymbolMap, onLogout }: {
+function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenSymbolMap, onLogout, open, onOpen }: {
+  open: boolean; onOpen: (v: boolean) => void
   theme: ThemePref; onTheme: (t: ThemePref) => void; candleTimer: boolean; onCandleTimer: (on: boolean) => void
   onOpenSymbolMap: () => void; onLogout: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const setOpen = onOpen
   const [pos, setPos] = useState<{ top: number; right: number }>({ top: 46, right: 8 })
   const wrap = useRef<HTMLDivElement>(null)
   const btn = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {   // menu fixed (topbar overflow-x memotong anak absolut); dihitung tiap dibuka, juga dari menu klik kanan chart
+    if (!open) return
+    const b = btn.current?.getBoundingClientRect()
+    if (b) setPos({ top: b.bottom + 4, right: Math.max(8, window.innerWidth - b.right) })
+  }, [open])
   const items = () => Array.from(wrap.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])
   useEffect(() => {
     if (!open) return
@@ -43,11 +49,7 @@ function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenSymbol
   return (
     <div className="menu-wrap" ref={wrap}>
       <IconButton ref={btn} aria-label="Pengaturan" aria-haspopup="menu" aria-expanded={open} icon={<Settings size={16} aria-hidden />}
-                  className={open ? 'on' : ''} onClick={() => {
-                    const b = btn.current?.getBoundingClientRect()   // menu fixed: topbar overflow-x memotong anak absolut
-                    if (b) setPos({ top: b.bottom + 4, right: Math.max(8, window.innerWidth - b.right) })
-                    setOpen((v) => !v)
-                  }} />
+                  className={open ? 'on' : ''} onClick={() => setOpen(!open)} />
       {open && (
         <div className="menu" role="menu" aria-label="Menu pengaturan" style={pos} onKeyDown={onMenuKey}>
           <div className="menu-title">Tema</div>
@@ -95,6 +97,10 @@ interface Props {
   candleTimer: boolean
   onCandleTimer: (on: boolean) => void
   onLogout: () => void
+  settingsOpen: boolean
+  onSettingsOpen: (v: boolean) => void
+  focusOn: boolean
+  onFocus: () => void
 }
 
 export function Topbar(p: Props) {
@@ -124,7 +130,10 @@ export function Topbar(p: Props) {
       <button className={`btn btn--ghost btn--sm ${p.replayOn ? 'on' : ''}`} aria-pressed={p.replayOn} onClick={p.onReplay}
               title="Replay — putar ulang pasar bar demi bar (Shift+→ maju, Spasi play/pause)"><Rewind size={14} aria-hidden /><span className="hide-m"> Replay</span></button>
       <div className="grow" />
-      <SettingsMenu theme={p.theme} onTheme={p.onTheme} candleTimer={p.candleTimer} onCandleTimer={p.onCandleTimer} onOpenSymbolMap={p.onOpenSymbolMap} onLogout={p.onLogout} />
+      <IconButton aria-label={p.focusOn ? 'Keluar mode fokus' : 'Mode fokus layar penuh'} aria-pressed={p.focusOn} className={p.focusOn ? 'on' : ''}
+                  title={p.focusOn ? 'Keluar mode fokus (Esc / Shift+F)' : 'Layar penuh + fokus chart (Shift+F / F11)'} onClick={p.onFocus}
+                  icon={p.focusOn ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />} />
+      <SettingsMenu open={p.settingsOpen} onOpen={p.onSettingsOpen} theme={p.theme} onTheme={p.onTheme} candleTimer={p.candleTimer} onCandleTimer={p.onCandleTimer} onOpenSymbolMap={p.onOpenSymbolMap} onLogout={p.onLogout} />
     </header>
   )
 }

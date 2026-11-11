@@ -14,7 +14,11 @@ const STATUS_TEXT: Record<string, string> = {
   REJECTED: 'Ditolak', NOT_EXECUTED: 'Tidak terkirim', UNKNOWN: 'Status belum pasti — cek tab Jurnal',
 }
 
+/** Dari menu klik kanan chart (T10-1): hanya mengisi tipe + harga; tidak pernah mengirim. Diabaikan bila akun/simbol tidak cocok. */
+export interface OrderPrefill { accountId: string; symbol: string; side: Side; type: Exclude<OrderType, 'market'>; price: number; nonce: number }
+
 interface Props {
+  prefill?: OrderPrefill | null
   accountId: string
   symbol: string
   label: string
@@ -27,7 +31,7 @@ interface Props {
   lockedReason?: string                 // mis. "Chart sedang replay": tombol order nonaktif
 }
 
-export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, ready, commands, settings, onSettings, lockedReason }: Props) {
+export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realKeys, ready, commands, settings, onSettings, lockedReason }: Props) {
   const [spec, setSpec] = useState<SymbolSpec | null>(null)
   const [quote, setQuote] = useState<{ bid: number; ask: number } | null>(null)
   const [type, setType] = useState<OrderType>('market')
@@ -56,9 +60,12 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
     setSheet((v) => (dy < 0 ? Math.min(2, v + 1) : Math.max(0, v - 1)) as 0 | 1 | 2)
   }
   const suppress = useRef(false)
+  const [hint, setHint] = useState('')
+  const seenNonce = useRef<number | null>(null)
+  const panel = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    setSpec(null); setQuote(null); setRisk(null); setError(''); setPrice(''); setSl(''); setTp('')
+    setSpec(null); setQuote(null); setRisk(null); setError(''); setPrice(''); setSl(''); setTp(''); setHint('')
     if (!accountId || !symbol || !ready) return
     api.symbolInfo(accountId, symbol).then((s) => {
       setSpec(s)
@@ -67,6 +74,17 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
     }, (e: Error) => setError(e.message))
     return live.subscribeQuotes(accountId, symbol, (q: Quote) => setQuote({ bid: q.bid, ask: q.ask }))
   }, [accountId, symbol, ready])
+
+  useEffect(() => {   // R1: hanya prefill baru (nonce) yang cocok akun + simbol saat ini; efek reset di bawah berjalan lebih dulu saat simbol berubah
+    if (!prefill || prefill.nonce === seenNonce.current) return
+    seenNonce.current = prefill.nonce
+    if (prefill.accountId !== accountId || prefill.symbol !== symbol) return
+    setType(prefill.type)
+    setPrice(String(prefill.price))
+    setHint(`Dari chart: ${prefill.side.toUpperCase()} ${prefill.type} @ ${prefill.price} — tekan ${prefill.side.toUpperCase()} untuk meninjau`)
+    setSheet((v) => (v === 0 ? 1 : v))
+    window.setTimeout(() => panel.current?.querySelector<HTMLElement>('#op-price')?.focus(), 30)   // input harga baru muncul setelah render
+  }, [prefill, accountId, symbol])
 
   const digits = spec?.digits ?? 5
   const isDemo = tradeMode === 'demo'
@@ -156,7 +174,7 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
   }, [confirm, risk, quote, digits, label, accountId, isDemo, isReal, tradeMode])
 
   return (
-    <section className={`order-panel ${open ? 'open' : ''} ${sheet === 2 ? 'full' : ''}`} aria-label="Panel order">
+    <section ref={panel} className={`order-panel ${open ? 'open' : ''} ${sheet === 2 ? 'full' : ''}`} aria-label="Panel order">
       <button className="sheet-handle" onPointerDown={sheetDown} onPointerUp={sheetUp} onPointerCancel={() => { grab.current = null }}
               onClick={() => { if (suppress.current) { suppress.current = false; return } setSheet((v) => (v ? 0 : 1)) }} aria-expanded={open}>
         {open ? <><ChevronDown size={16} aria-hidden /> Tutup panel order</> : <><ChevronUp size={16} aria-hidden /> Order</>}
@@ -174,7 +192,7 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
       )}
       <div className="seg seg-ctl" role="tablist" aria-label="Tipe order">
         {(['market', 'limit', 'stop'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={type === t} className={type === t ? 'on' : ''} onClick={() => setType(t)}>
+          <button key={t} role="tab" aria-selected={type === t} className={type === t ? 'on' : ''} onClick={() => { setType(t); setHint('') }}>
             {t === 'market' ? 'Market' : t === 'limit' ? 'Limit' : 'Stop'}
           </button>
         ))}
@@ -197,10 +215,11 @@ export function OrderPanel({ accountId, symbol, label, tradeMode, realKeys, read
           <button className="icon-btn" onClick={() => stepLot(1)} aria-label="Tambah lot"><Plus size={14} aria-hidden /></button>
         </div>
       </div>
+      {hint && type !== 'market' && <p className="small muted" role="status">{hint}</p>}
       {type !== 'market' && (
         <div className="fld">
           <label htmlFor="op-price">Harga</label>
-          <input id="op-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={fmt(quote?.bid, digits)} />
+          <input id="op-price" inputMode="decimal" value={price} onChange={(e) => { setPrice(e.target.value); setHint('') }} placeholder={fmt(quote?.bid, digits)} />
         </div>
       )}
       <div className="fld">

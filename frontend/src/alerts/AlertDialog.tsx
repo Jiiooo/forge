@@ -10,16 +10,18 @@ import { Button } from '../components/Button'
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`)
 
-export function AlertDialog({ accountId, symbol, label, digits, chartTf = 'H1', instances = [], lockedInstance, onClose, onCreated }: {
+export function AlertDialog({ accountId, symbol, label, digits, chartTf = 'H1', instances = [], lockedInstance, initialPrice, onClose, onCreated }: {
   accountId: string; symbol: string; label: string; digits: number; onClose: () => void; onCreated: () => void
   chartTf?: string
   /** instance MT5 aktif di chart (pembanding lintas indikator) */
   instances?: IndicatorInstance[]
   /** jalan dari chart: alert indikator dengan tipe/input terkunci */
   lockedInstance?: IndicatorInstance
+  /** dari menu klik kanan chart: harga awal alert (menggantikan bid) */
+  initialPrice?: number
 }) {
   const [bid, setBid] = useState<number | null>(null)
-  const [price, setPrice] = useState('')
+  const [price, setPrice] = useState(initialPrice !== undefined ? initialPrice.toFixed(digits) : '')
   const [cond, setCond] = useState<AlertCond>('cross')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')

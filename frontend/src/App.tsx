@@ -48,6 +48,10 @@ import { KillSwitch } from './bots/KillSwitch'
 import { ReplayBar } from './replay/ReplayBar'
 import { ReplayLines } from './replay/ReplayLines'
 import { useReplay } from './replay/useReplay'
+import { ChartMenu } from './chart/ChartMenu'
+import { resetChartView } from './chart/chartMenuLogic'
+import { useFocusMode } from './layout/useFocusMode'
+import type { OrderPrefill } from './trading/OrderPanel'
 import './App.css'
 
 export default function App() {
@@ -85,6 +89,11 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [drawer, setDrawer] = useState(false)   // HP: laci alat gambar
   const [accountDlg, setAccountDlg] = useState<'add' | Account | null>(null)
   const [realDlg, setRealDlg] = useState<Account | null>(null)
+  const [chartMenu, setChartMenu] = useState<{ x: number; y: number; price: number } | null>(null)   // T10-1
+  const [orderPrefill, setOrderPrefill] = useState<OrderPrefill | null>(null)
+  const [alertPrice, setAlertPrice] = useState<number | undefined>(undefined)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [quote, setQuote] = useState<{ bid: number; ask: number } | null>(null)
   const reloadAccounts = () => { api.accounts().then(setAccounts, (e: Error) => setError(e.message)) }
 
   useEffect(() => {
@@ -101,6 +110,13 @@ function Main({ onLogout }: { onLogout: () => void }) {
 
   const accountId = accounts?.some((a) => a.id === prefs?.account) ? prefs!.account! : accounts?.[0]?.id ?? ''
   const ready = ['HEALTHY', 'DEGRADED'].includes(health[accountId]?.state ?? '')
+
+  const quoteSymbol = prefs?.perAccount[accountId]?.symbol ?? watch[0] ?? 'XAUUSD'
+  useEffect(() => {   // bid/ask untuk menu chart (D2); dikosongkan saat akun/simbol berganti
+    setQuote(null)
+    if (!accountId || !ready) return
+    return live.subscribeQuotes(accountId, quoteSymbol, (q) => setQuote({ bid: q.bid, ask: q.ask }))
+  }, [accountId, quoteSymbol, ready])
 
   const loadSymbols = useCallback(() => {
     if (accountId && ready) api.symbols(accountId).then(setRows, (e: Error) => setError(e.message))
@@ -133,7 +149,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'a') { e.preventDefault(); setDialog('alert') }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'a') { e.preventDefault(); setAlertPrice(undefined); setDialog('alert') }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -145,6 +161,17 @@ function Main({ onLogout }: { onLogout: () => void }) {
   })
   // HP: laci tertutup begitu alat dipilih agar chart bisa diklik
   useEffect(() => { if (drawings.activeTool) setDrawer(false) }, [drawings.activeTool])
+  const focusMode = useFocusMode(!!drawings.activeTool || !!chartMenu)
+  useEffect(() => { setChartMenu(null) }, [accountId, perNow.symbol, perNow.tf])   // D9
+  useEffect(() => {   // Alt+R = reset tampilan chart
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'r') { e.preventDefault(); resetChartView(chart) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [chart])
   const setDrawingPrefs = (patch: Partial<DrawingPrefs>) => updatePrefs((p) => ({ ...p, drawing: { ...p.drawing, ...patch } }))
 
 
@@ -214,7 +241,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
 
   return (
     <DialogSizeContext.Provider value={dialogCtx}>
-    <div className={`app view-${view}`}
+    <div className={`app view-${view}${focusMode.focus ? ' focus-mode' : ''}`}
          style={{ '--side-w': `${sideP.collapsed ? 0 : sideP.size}px`, '--bottom-h': `${bottomP.collapsed ? 34 : bottomP.size}px` } as import('react').CSSProperties}>
       <div className="topwrap">
       <Topbar
@@ -223,7 +250,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
         symbolLabel={display(per.symbol)} onOpenSymbol={() => setDialog('symbol')}
         tf={per.tf} onTf={(tf) => setPer({ tf })}
         chartType={prefs.chartType} onChartType={(chartType) => updatePrefs((p) => ({ ...p, chartType }))}
-        replayOn={replaying} onReplay={replay.toggle} onAlert={() => setDialog('alert')}
+        replayOn={replaying} onReplay={replay.toggle} onAlert={() => { setAlertPrice(undefined); setDialog('alert') }}
+        settingsOpen={settingsOpen} onSettingsOpen={setSettingsOpen} focusOn={focusMode.focus} onFocus={focusMode.toggle}
         onOpenIndicators={() => setDialog('indicators')} onOpenSymbolMap={() => setDialog('symbolmap')}
         theme={prefs.theme} onTheme={(theme) => updatePrefs((p) => ({ ...p, theme }))}
         candleTimer={prefs.candleTimer} onCandleTimer={(candleTimer) => updatePrefs((p) => ({ ...p, candleTimer }))}
@@ -242,7 +270,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
                      chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
                      positions={trading.positions} orders={trading.orders} canTrade={ready && unlocked}
                      onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
-                     candleTimer={prefs.candleTimer}
+                     candleTimer={prefs.candleTimer} menuBlocked={!!drawings.activeTool}
+                     onContextMenu={(m) => { setChartMenu(m); setSettingsOpen(false) }}
                      replay={replay.source} onPickBar={replay.mode === 'pick' ? replay.pickBar : undefined}>
             <ReplayBar replay={replay} />
             <AlertLines chart={chart} alerts={alerts.alerts} symbol={per.symbol} monitored={alerts.monitored}
@@ -300,17 +329,30 @@ function Main({ onLogout }: { onLogout: () => void }) {
           <Splitter orientation="horizontal" label="Pembagi watchlist dan order" value={splitP.size} min={splitMin} max={splitMax} scale={sideH}
                     collapsed={splitP.collapsed} onDrag={splitP.onDrag} onCommit={splitP.commit} onCollapse={() => splitP.setCollapsed(true)}
                     onToggleCollapse={splitP.toggle} toggleLabel={splitP.collapsed ? 'Buka panel order' : 'Lipat panel order'} onReset={splitP.reset} />
-          <OrderPanel accountId={accountId} symbol={per.symbol} label={display(per.symbol)} tradeMode={tradeMode} realKeys={realKeys}
+          <OrderPanel prefill={orderPrefill} accountId={accountId} symbol={per.symbol} label={display(per.symbol)} tradeMode={tradeMode} realKeys={realKeys}
                       ready={ready} commands={trading.commands} settings={tradeSettings} onSettings={changeTradeSettings}
                       lockedReason={replaying ? 'Chart sedang replay' : undefined} />
         </div>
       </div>
       <MobileNav view={view} onView={setView} />
+      {chartMenu && (
+        <ChartMenu x={chartMenu.x} y={chartMenu.y} price={chartMenu.price} digits={digits(per.symbol)}
+                   bid={quote?.bid ?? null} ask={quote?.ask ?? null}
+                   drawingCount={drawings.count} indicatorCount={prefs.indicators.length} replaying={replaying}
+                   orderLock={replaying ? 'Chart sedang replay' : !ready ? 'Akun belum terhubung' : !unlocked ? 'Order diblokir untuk akun ini' : undefined}
+                   onClose={() => setChartMenu(null)} onReset={() => resetChartView(chart)}
+                   onAlert={(price) => { setAlertPrice(price); setDialog('alert') }}
+                   onPrefill={(c, price) => setOrderPrefill({ accountId, symbol: per.symbol, side: c.side, type: c.type, price, nonce: Date.now() })}
+                   onRemoveDrawings={drawings.removeAll}
+                   onRemoveIndicators={() => updatePrefs((p) => ({ ...p, indicators: [] }))}
+                   onSettings={() => setSettingsOpen(true)} />
+      )}
       {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} <X size={12} aria-hidden /></div>}
       {dialog === 'alert' && (
         <AlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} digits={digits(per.symbol)}
                      chartTf={per.tf} instances={prefs.indicators.filter((i) => scriptIdOf(i.type) === null)} lockedInstance={alertInst ?? undefined}
-                     onClose={() => { setDialog(null); setAlertInst(null) }} onCreated={alerts.reload} />
+                     initialPrice={alertPrice}
+                     onClose={() => { setDialog(null); setAlertInst(null); setAlertPrice(undefined) }} onCreated={alerts.reload} />
       )}
       {dialog === 'drawingalert' && drawings.selected && (
         <DrawingAlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} drawing={drawings.selected}

@@ -17,6 +17,8 @@ import type { ReplaySource } from '../replay/useReplay'
 import { useResolvedTheme } from '../theme'
 import { STALE_AFTER_MS, barCloseMs, formatCountdown, updateSkew } from '../chart/candleTimer'
 import { X } from 'lucide-react'
+import { overlayRightClickRecent, priceAt } from '../chart/chartMenuLogic'
+import { attachLongPress } from '../chart/useLongPress'
 
 const PERIOD: Record<Tf, Period> = {
   M1: { type: 'minute', span: 1 }, M5: { type: 'minute', span: 5 }, M15: { type: 'minute', span: 15 },
@@ -53,6 +55,8 @@ interface Props {
   cursor?: CursorMode
   replay?: ReplaySource                       // bar replay aktif: data dari pengendali replay, bukan live
   onPickBar?: (timestamp: number) => void     // mode pilih bar awal replay: klik bar → panggil
+  onContextMenu?: (p: { x: number; y: number; price: number }) => void   // T10-1: klik kanan / tekan lama di candle pane (x,y = koordinat layar)
+  menuBlocked?: boolean                       // sedang menggambar: menu tidak dibuka
   candleTimer?: boolean                       // hitung mundur tutup bar di bawah label harga (opsi menu ⚙)
   children?: ReactNode                        // elemen di atas chart (properti gambar, tombol Selesai)
 }
@@ -114,7 +118,7 @@ export function timerStyles(theme: 'dark' | 'light', show: boolean) {
 
 export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators, health,
                             positions = [], orders = [], canTrade = false, onChart, hideIndicators = false,
-                            hidePositions = false, cursor = 'cross', replay, onPickBar, candleTimer = true, children }: Props) {
+                            hidePositions = false, cursor = 'cross', replay, onPickBar, candleTimer = true, onContextMenu, menuBlocked = false, children }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const chartRef = useRef<Chart | null>(null)
   const [error, setError] = useState('')
@@ -238,6 +242,33 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       node?.removeEventListener('pointerup', onUp, true)
     }
   }, [picking, dataReady])
+
+  // T10-1: menu klik kanan (PC) dan tekan lama (HP). Menu bawaan browser selalu ditekan di area chart.
+  const ctxRef = useRef(onContextMenu)
+  ctxRef.current = onContextMenu
+  const blockRef = useRef(menuBlocked || picking)
+  blockRef.current = menuBlocked || picking
+  const digitsRef = useRef(digits)
+  digitsRef.current = digits
+  useEffect(() => {
+    const node = el.current
+    if (!node) return
+    const open = (cx: number, cy: number) => {
+      const chart = chartRef.current
+      if (!chart || blockRef.current || !ctxRef.current || overlayRightClickRecent()) return
+      const r = node.getBoundingClientRect()
+      const price = priceAt(chart, cx - r.left, cy - r.top, digitsRef.current)
+      if (price !== null) ctxRef.current({ x: cx, y: cy, price })
+    }
+    const onCtx = (e: MouseEvent) => {
+      e.preventDefault()
+      if ((e as PointerEvent).pointerType === 'touch') return   // sentuh ditangani tekan lama
+      open(e.clientX, e.clientY)
+    }
+    node.addEventListener('contextmenu', onCtx)
+    const off = attachLongPress(node, open, () => !blockRef.current)
+    return () => { node.removeEventListener('contextmenu', onCtx); off() }
+  }, [])
 
   // Spike 3a: ?bench=N membuat N gambar lalu mengukur waktu frame saat chart digeser (rencana Tahap 3 §1)
   const [bench, setBench] = useState<BenchResult | null>(null)

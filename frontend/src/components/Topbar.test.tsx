@@ -1,15 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { Topbar } from './Topbar'
+
+function Harness(props: React.ComponentProps<typeof Topbar>) {
+  const [open, setOpen] = useState(false)
+  return <Topbar {...props} settingsOpen={open} onSettingsOpen={setOpen} />
+}
 
 function setup(over: Partial<React.ComponentProps<typeof Topbar>> = {}) {
   const props: React.ComponentProps<typeof Topbar> = {
     accounts: [{ id: 'a1', broker: 'Exness', login: 1 } as never], health: {}, accountId: 'a1', onAccount: vi.fn(),
     symbolLabel: 'XAUUSD', onOpenSymbol: vi.fn(), tf: 'M15', onTf: vi.fn(), chartType: 'candle' as never, onChartType: vi.fn(),
     onOpenIndicators: vi.fn(), onAlert: vi.fn(), replayOn: false, onReplay: vi.fn(), onOpenSymbolMap: vi.fn(),
-    theme: 'system', onTheme: vi.fn(), candleTimer: true, onCandleTimer: vi.fn(), onLogout: vi.fn(), ...over,
+    theme: 'system', onTheme: vi.fn(), candleTimer: true, onCandleTimer: vi.fn(), onLogout: vi.fn(),
+    settingsOpen: false, onSettingsOpen: vi.fn(), focusOn: false, onFocus: vi.fn(), ...over,
   }
-  render(<Topbar {...props} />)
+  render(<Harness {...props} />)
   return props
 }
 

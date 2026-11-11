@@ -34,11 +34,11 @@ Perancang: Opus · Pelaksana: Sonnet
 7. Perbarui panduan + PDF, commit, lalu push.
 
 ## Kriteria selesai
-- [ ] `npm test` dan `npm run build` lulus, termasuk tes baru di atas
-- [ ] Tidak ada jalur menu yang memanggil API order (dibuktikan tes)
-- [ ] QA PC + HP dengan server uji ber-DB terpisah, foto tersimpan
-- [ ] Panduan + PDF diperbarui
-- [ ] Commit, lalu `git push origin main`
+- [x] `npm test` dan `npm run build` lulus, termasuk tes baru di atas
+- [x] Tidak ada jalur menu yang memanggil API order (dibuktikan tes)
+- [x] QA PC + HP dengan server uji ber-DB terpisah, foto tersimpan
+- [x] Panduan + PDF diperbarui
+- [x] Commit, lalu `git push origin main`
 
 ## Berhenti dan lapor bila
 - KLineChart tidak memberi cara membedakan klik kanan pada overlay dari klik kanan di kanvas
@@ -46,6 +46,15 @@ Perancang: Opus · Pelaksana: Sonnet
 - Perlu mengubah jalur kirim order
 
 ## Laporan (diisi pelaksana)
+Selesai. `npm test` 62 berkas / 621 lulus (+32 tes baru), `npm run build` lulus. Backend dan jalur kirim order tidak disentuh.
+
+**Dibangun:** `chart/chartMenuLogic.ts` (logika murni: `priceAt`, `orderChoices`, `menuItems`, `resetChartView`, penanda klik kanan overlay), `chart/ChartMenu.tsx`, `chart/useLongPress.ts`, `layout/useFocusMode.ts`; prop `prefill` di OrderPanel (hanya tipe + harga, cocok akun+simbol+nonce baru, ada petunjuk "tekan SELL/BUY"), `initialPrice` di AlertDialog, `onRightClick` gambar di useDrawings (pilih gambar, tidak buka menu chart), menu ⚙ Topbar jadi terkendali (`settingsOpen`), tombol fokus di topbar, Alt+R, CSS `.chart-menu` (sheet bawah di HP) dan `.focus-mode`.
+
+**Penyimpangan dari rencana:** file logika bernama `chartMenuLogic.ts`, bukan `chartMenu.ts`, karena di Windows (nama tak peka huruf besar) bentrok dengan `ChartMenu.tsx` (impor saling memanggil dirinya sendiri). Tes: chartMenuLogic, ChartMenu, useLongPress, useFocusMode, OrderPanel (prefill: hanya mengisi, simbol lain diabaikan, salah sisi ditolak validasi/tidak terkirim, nonce sama tidak diulang). Tes memastikan `createCommand` tidak dipanggil dari menu.
+
+**QA nyata** (server uji port 8771, DB + metrik + backup + log di scratchpad, password uji sendiri, akun demo Exness, tanpa order, tanpa `TRADEDESK_ALLOW_REAL`; server dimatikan, port 8000 pengguna tidak disentuh). Foto di `docs/tasks/t10-1-shots/`: PC 1024 menu, prefill order (Buy stop @ harga kursor, tidak ada konfirmasi/pengiriman), fokus; PC 1400 menu; HP 390 bottom sheet dan fokus. Terverifikasi: klik kanan di sub-pane volume tidak membuka menu, Esc keluar fokus dan layout pulih (panel side tampil lagi).
+
+**Batas uji:** tekan lama HP hanya diuji dengan PointerEvent sintetis (touch) di emulasi 390 px; bentrok dengan crosshair sentuh KLineChart pada jari sungguhan belum teruji (tugas pengguna di HP fisik). Di HP topbar bisa digulir ke samping; tombol fokus ada di sisi kanan topbar. Fullscreen API nyata hanya teramati di pane browser; F11/Shift+F lewat tes.
 
 ## Review (diisi perancang)
 

@@ -3,6 +3,7 @@
 //  store.list ──(sinkron)──► overlay KLineChart (id = id gambar, hanya yang terlihat di TF ini, D5)
 //  overlay onDrawEnd / onPressedMoveEnd ──► store.add / store.update ──► simpan tertunda (D7)
 //  WS drawings_changed (D6) / resync / WS tersambung lagi ──► GET /api/drawings → store.load
+import { markOverlayRightClick } from '../chart/chartMenuLogic'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Chart, Overlay, OverlayEvent, OverlayMode } from 'klinecharts'
 import { api, live, type Tf } from '../api'
@@ -141,6 +142,7 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
       if (store.drawings.has(overlay.id)) store.update(overlay.id, { points: toPoints(overlay.points) })
     },
     onSelected: ({ overlay }: OverlayEvent<unknown>) => setSelectedId(overlay.id),
+    onRightClick: ({ overlay }: OverlayEvent<unknown>) => { markOverlayRightClick(); if (store.drawings.has(overlay.id)) setSelectedId(overlay.id) },   // T10-1 D7: klik kanan gambar = pilih, bukan menu chart
     onDeselected: ({ overlay }: OverlayEvent<unknown>) => setSelectedId((cur) => (cur === overlay.id ? null : cur)),
     onClick: ({ overlay }: OverlayEvent<unknown>) => {
       if (optsRef.current.cursor === 'eraser' && store.drawings.has(overlay.id)) store.remove(overlay.id)

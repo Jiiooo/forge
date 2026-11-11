@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import * as apiMod from '../api'
 import { api, live, type Command, type Quote, type SymbolSpec, type TradeSettings } from '../api'
-import { OrderPanel } from './OrderPanel'
+import { OrderPanel, type OrderPrefill } from './OrderPanel'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -163,5 +163,50 @@ describe('OrderPanel akun real (T7A-5)', () => {
     expect(dialog.textContent).toContain('AKUN REAL')
     fireEvent.click(screen.getByText('Kirim BUY'))
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('OrderPanel prefill dari menu chart (T10-1, D1/R1/R2)', () => {
+  function mount(prefill: OrderPrefill | null, symbol = 'XAUUSD') {
+    vi.spyOn(live, 'subscribeQuotes').mockImplementation(() => () => {})
+    vi.spyOn(api, 'symbolInfo').mockResolvedValue(SPEC)
+    vi.spyOn(api, 'calc').mockResolvedValue({ volume: 0.1, risk_money: 80, risk_pct: 0.8, margin: 209, currency: 'USD', note: '' })
+    const create = vi.spyOn(api, 'createCommand')
+    const ui = (pf: OrderPrefill | null) => (
+      <OrderPanel prefill={pf} accountId="ex1" symbol={symbol} label={symbol} tradeMode="demo" ready commands={[]}
+                  settings={SETTINGS} onSettings={vi.fn()} />)
+    const r = render(ui(prefill))
+    return { create, rerender: (pf: OrderPrefill | null) => r.rerender(ui(pf)) }
+  }
+  const PF: OrderPrefill = { accountId: 'ex1', symbol: 'XAUUSD', side: 'sell', type: 'limit', price: 4185.5, nonce: 1 }
+
+  it('hanya mengisi tipe + harga; tidak ada perintah terkirim', async () => {
+    const { create } = mount(PF)
+    await waitFor(() => expect((screen.getByLabelText('Harga') as HTMLInputElement).value).toBe('4185.5'))
+    expect(screen.getByRole('tab', { name: 'Limit' }).getAttribute('aria-selected')).toBe('true')
+    expect(create).not.toHaveBeenCalled()
+  })
+  it('R1: prefill untuk simbol lain diabaikan', async () => {
+    const { create } = mount({ ...PF, symbol: 'EURUSD' })
+    await waitFor(() => expect(disabled(screen.getByLabelText('BUY'))).toBe(false))
+    expect(screen.getByRole('tab', { name: 'Market' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByLabelText('Harga')).toBeNull()
+    expect(create).not.toHaveBeenCalled()
+  })
+  it('R2: prefill salah sisi (Buy limit di atas ask) ditolak validasi, tidak terkirim', async () => {
+    const { create } = mount({ ...PF, side: 'buy', type: 'limit', price: 4200, nonce: 2 })
+    await waitFor(() => expect((screen.getByLabelText('Harga') as HTMLInputElement).value).toBe('4200'))
+    await waitFor(() => expect(disabled(screen.getByLabelText('BUY'))).toBe(false))
+    fireEvent.click(screen.getByLabelText('BUY'))
+    expect(screen.getByRole('alert').textContent?.length).toBeGreaterThan(0)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(create).not.toHaveBeenCalled()
+  })
+  it('prefill yang sama (nonce sama) tidak diterapkan ulang setelah pengguna mengubah harga', async () => {
+    const { rerender } = mount(PF)
+    await waitFor(() => expect((screen.getByLabelText('Harga') as HTMLInputElement).value).toBe('4185.5'))
+    fireEvent.change(screen.getByLabelText('Harga'), { target: { value: '4190' } })
+    rerender({ ...PF })
+    expect((screen.getByLabelText('Harga') as HTMLInputElement).value).toBe('4190')
   })
 })
