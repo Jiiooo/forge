@@ -203,3 +203,5 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 ## T10 (menu klik kanan, fullscreen, dialog pengaturan)
 - [ ] Uji HP fisik: tekan lama membuka menu tanpa bentrok crosshair, tombol fokus, dialog Pengaturan chart
 - [ ] Geser garis order/alert dan harga menu klik kanan di skala log dan persen
+
+- T11 Bulk Operations: uji HP tekan lama menu Bulk; uji Close by dengan lot berbeda di terminal demo nyata; UI bisa memakai event WS `bulk` alih-alih polling.

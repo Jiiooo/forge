@@ -80,3 +80,7 @@ Selesai langkah 1-7. Tes: pytest 986 lulus (23 baru di `test_bulk.py`), Vitest 6
 **Sisa risiko:** (1) Close by di terminal nyata hanya diuji sekali dengan lot sama; sisa-volume diuji di fake_mt5/stub saja. (2) Bulk di akun real belum pernah dijalankan (sesuai aturan). (3) Uji HP (tekan lama) belum. (4) Event WS `bulk` belum dipakai UI. (5) Pengecualian bot memakai `bot_commands`; posisi yang dibuka bot lalu dibuka ulang oleh restart tanpa catatan tidak dikenali.
 
 ## Review (diisi perancang)
+**LULUS** (Opus, 2026-11-11). Diff 7e91b57 dibaca; pytest 986 dan Vitest 659 lulus ulang. Pengaman sesuai rencana: irisan tiket D1, bulk_id D2, berurutan + satu run per akun + batas 50, UNKNOWN/BLOCKED menghentikan run, `trade_block_reason` di awal dan per tiket lewat `submit_command`, close_by ditolak di non-hedging (di bulk dan `/commands`), bot dikecualikan via `BotStore.owner`, akun real wajib ketik jumlah tiket. Tambahan di luar lingkup (penanda `bot` di snapshot, `GetPositions`) wajar dan hanya baca.
+Catatan kecil (tidak memblokir): validasi `close_by` di `/commands` tidak memeriksa simbol/arah kedua tiket (MT5 yang menolak); UI memakai polling 500 ms, bukan event WS `bulk`; close_by sisa-volume baru teruji di fake_mt5.
+Insiden uji: 4 posisi demo manual pengguna di exness-demo-1 ikut tertutup (demo, ±+12 USD). Pelajaran untuk uji nyata berikutnya: skrip wajib memastikan akun uji kosong atau memfilter tiket milik uji sebelum bulk.
+Sisa (TODOS): uji HP tekan lama, close_by lot berbeda di terminal nyata.
