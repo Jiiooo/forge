@@ -3,6 +3,7 @@ import { DialogSizeContext, clamp } from '../layout/usePanelSize'
 import { LAYOUT_LIMITS } from '../store'
 import { X } from 'lucide-react'
 import { IconButton } from './Button'
+import { createPortal } from 'react-dom'
 
 const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
@@ -62,7 +63,8 @@ export function Modal({ title, onClose, children, footer, resizable }: { title: 
     }
     return () => { if (prev && document.contains(prev)) prev.focus() }
   }, [])
-  return (
+  // Portal ke body: induk ber-transform (mis. .float-props) membuat position:fixed relatif ke induk itu, dialog jadi terpotong.
+  return createPortal(
     <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${canResize ? ' resizable' : ''}`} role="dialog" aria-label={title} ref={box} tabIndex={-1}
            style={size ? { width: size.w, height: size.h } : undefined}>
@@ -74,6 +76,7 @@ export function Modal({ title, onClose, children, footer, resizable }: { title: 
         {footer && <div className="modal-foot">{footer}</div>}
         {canResize && <div className="modal-grip" aria-hidden onPointerDown={grabDown} onPointerMove={grabMove} onPointerUp={grabUp} onPointerCancel={grabUp} />}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

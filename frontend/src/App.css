@@ -219,7 +219,7 @@ table.tt { width: 100%; border-collapse: collapse; font-family: var(--font-mono)
 
 /* modal */
 .modal-wrap { position: fixed; inset: 0; z-index: 50; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: var(--sp-4); }
-.modal { width: 620px; max-width: 100%; max-height: calc(100vh - 32px); background: var(--surface-1); border: 1px solid var(--border-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); display: flex; flex-direction: column; color: var(--text); }
+.modal { width: 620px; max-width: 100%; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); background: var(--surface-1); border: 1px solid var(--border-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); display: flex; flex-direction: column; color: var(--text); }
 .modal:focus { outline: none; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border); font-size: var(--fs-lg); font-weight: var(--fw-semibold); }
 .modal-body { padding: var(--sp-3) var(--sp-4); overflow-y: auto; }
