@@ -57,3 +57,6 @@ Acuan: `docs/designs/tahap-10-plan.md` D10-6, Komponen, D10-8, D10-9, G10-1..G10
 **Uji manual** (server uji port 8782, DB + accounts di scratchpad, 2 akun palsu tanpa terminal MT5, password uji, **tanpa order**): grid 4 tampil, klik pane memindah batas aktif (`aria-current`), judul panel order berganti, ganti TF hanya mengubah slot aktif, Alt+2 memindah aktif, reload mempertahankan grid + TF slot + slot aktif. Screenshot: folder catatan sesi, `t13a2-grid4.jpg`.
 
 **Belum teruji (butuh akun/terminal nyata):** 4 instance KLineChart dengan data (performa tidak diukur; chart hanya menampilkan "Menunggu akun terhubung"), garis posisi di pane non-aktif lintas akun, pembatalan gambar saat aktif berganti, tampilan HP fisik, drag splitter grid.
+
+## Review (Opus, 2026-11-12)
+LULUS. Commit 7bab74a tidak menyentuh backend, validate.ts, realKeys.ts. Perubahan OrderPanel hanya judul (`accountName`, `flashKey`), tanpa logika kirim. Tes keselamatan klik pane → akun+simbol slot ada di chartGrid.test.tsx. Vitest 717, pytest 992, build lulus menurut laporan. Pengukuran performa 4 chart berdata MT5 dipindah ke T13A-3.
