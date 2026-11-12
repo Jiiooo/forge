@@ -205,3 +205,5 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - [ ] Geser garis order/alert dan harga menu klik kanan di skala log dan persen
 
 - T11 Bulk Operations: uji HP tekan lama menu Bulk; uji Close by dengan lot berbeda di terminal demo nyata; UI bisa memakai event WS `bulk` alih-alih polling.
+
+- T12a: uji di HP fisik untuk snapshot Salin clipboard + Bagikan, serta menu tipe chart (bottom sheet).
