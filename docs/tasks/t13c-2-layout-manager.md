@@ -47,3 +47,6 @@ Acuan: `docs/designs/tahap-10-plan.md` D10-1..D10-5, E10-3, E10-4, G10-3 (`Ctrl+
 **Uji manual** (server uji port 8783, DB/akun/password uji di scratchpad, akun palsu, tanpa order): Simpan sebagai "Scalping" (aktif berpindah, 2 layout di server) → autosave dimatikan: titik warn muncul, tidak ada PUT → ubah dari "perangkat lain" (PUT lewat JS) → banner "Layout diubah di perangkat lain" + Muat ulang/Timpa → Timpa menulis versi baru, banner hilang → Ganti nama "Swing" → Hapus layout aktif: pindah ke "Utama"; dengan 1 layout, "Hapus…" nonaktif. Screenshot menu: `C:\Users\HP\.claude\projects\D--Project-Program-trading-app\ce2f4631-3f54-4487-b8fb-c283616efae9\tool-results\mcp-Claude_Browser-blob-1794475766077-ceg3ac.jpg`. Temuan: menu sempat tertutup toolbar gambar di kiri; diperbaiki (left ≥ 48 px).
 
 **Belum teruji:** sheet bawah di HP fisik; dua tab nyata (konflik disimulasikan lewat PUT dari JS); batas 50 layout hanya lewat logika tombol. Perubahan TF di akun palsu tanpa slot.account tidak masuk `slots[0].tf` (perilaku lama, bukan dari tugas ini).
+
+## Review (Opus, 2026-11-12)
+LULUS. Commit 451cc52 hanya frontend layout/topbar/App; backend dan kode trading tidak tersentuh. Tes manajer layout (duplikat, hapus, autosave mati + Ctrl+S, 409 Timpa/Muat ulang) ada. Vitest 728 + build lulus menurut laporan. Uji HP fisik (bottom sheet) masuk T13-QA.
