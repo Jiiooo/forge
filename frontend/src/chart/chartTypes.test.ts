@@ -5,18 +5,23 @@ import { toHeikinAshi, mergeBar } from './heikinAshi'
 import { candleStylesFor } from './seriesIndicator'
 
 describe('katalog & prefs', () => {
-  it('id unik; T12b = soon dan tidak valid sebagai pilihan', () => {
+  it('id unik; tipe T12b yang dibatalkan tidak ada dan tidak valid', () => {
     const ids = CHART_TYPE_DEFS.map((d) => d.id)
     expect(new Set(ids).size).toBe(ids.length)
     expect(isReadyType('renko')).toBe(false)
     expect(isReadyType('heikin')).toBe(true)
-    expect(defOf('footprint').note).toContain('bid/ask')
+    for (const x of ['renko', 'linebreak', 'kagi', 'pnf', 'range', 'footprint', 'tpo', 'svp']) {
+      expect(isReadyType(x)).toBe(false)
+      expect(ids).not.toContain(x)
+    }
+    expect(CHART_TYPE_DEFS).toHaveLength(13)
   })
   it('nilai lama tetap valid, tidak dikenal kembali ke Candles', () => {
     expect(normalizePrefs({ chartType: 'area' }).chartType).toBe('area')
     expect(normalizePrefs({ chartType: 'ohlc' }).chartType).toBe('ohlc')
     expect(normalizePrefs({ chartType: 'pie' }).chartType).toBe('candle_solid')
     expect(normalizePrefs({ chartType: 'renko' }).chartType).toBe('candle_solid')
+    expect(normalizePrefs({ chartType: 'footprint', chartTypeFavorites: ['kagi', 'tpo', 'line'] })).toMatchObject({ chartType: 'candle_solid', chartTypeFavorites: ['line'] })
   })
   it('favorit: id asing dibuang, unik, maks 4', () => {
     expect(normalizeFavorites(['line', 'line', 'x', 'renko', 'area'])).toEqual(['line', 'area'])

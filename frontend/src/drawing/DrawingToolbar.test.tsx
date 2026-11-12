@@ -104,6 +104,25 @@ describe('DrawingToolbar', () => {
     expect(onPrefs).toHaveBeenCalledWith({ favbar: true })
   })
 
+  it('panah submenu: hanya pada tombol bermenu, tidak pada tombol tanpa submenu', () => {
+    setup()
+    const caretIn = (label: string) => !!screen.getByRole('button', { name: label }).querySelector('.tool-caret')
+    for (const l of ['Kursor', 'Zoom', 'Magnet', 'Sembunyikan', 'Hapus', 'Menu Alat garis']) expect(caretIn(l)).toBe(true)
+    for (const l of ['Bar favorit', 'Ukur', 'Kunci semua gambar', 'Undo', 'Redo', 'Tetap di mode gambar', 'Trend line']) expect(caretIn(l)).toBe(false)
+    for (const b of screen.getAllByRole('button')) {
+      if (b.querySelector('.tool-caret')) expect(b.getAttribute('aria-haspopup')).toBe('menu')
+    }
+  })
+
+  it('klik panah grup membuka submenu dan menandai aria-expanded', () => {
+    setup()
+    const more = screen.getByRole('button', { name: 'Menu Alat garis' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(more.querySelector('.tool-caret')!)
+    expect(screen.getByRole('menu', { name: 'Alat garis' })).toBeTruthy()
+    expect(more.getAttribute('aria-expanded')).toBe('true')
+  })
+
   it('toolForKey hanya Alt tanpa Ctrl/Meta', () => {
     expect(toolForKey({ altKey: true, ctrlKey: false, metaKey: false, key: 'v' })).toBe('vline')
     expect(toolForKey({ altKey: true, ctrlKey: true, metaKey: false, key: 'v' })).toBeNull()

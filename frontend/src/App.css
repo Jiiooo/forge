@@ -43,8 +43,13 @@ input, select { font: inherit; color: var(--text); background: var(--panel2); bo
 .tool.on-able:disabled { opacity: .35; cursor: not-allowed; }
 .tool-sep { width: 28px; height: 1px; background: var(--border); margin: 4px 0; flex: none; }
 .tool-wrap { position: relative; display: flex; align-items: center; }
-.tool-more { position: absolute; right: -6px; bottom: 2px; width: 12px; height: 14px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); opacity: .7; }
-.tool-more:hover:not(:disabled) { color: var(--text); opacity: 1; }
+.tool { position: relative; }
+/* tanda submenu: segitiga kecil di pojok kanan bawah ikon (warna token, terlihat di tema gelap & terang) */
+.tool-caret { position: absolute; right: 3px; bottom: 3px; width: 0; height: 0; border-style: solid; border-width: 0 0 5px 5px; border-color: transparent transparent currentColor transparent; color: var(--text-muted); pointer-events: none; }
+.tool-more { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; border-radius: 0 0 var(--r-sm) 0; }
+.tool-more .tool-caret { right: 3px; bottom: 3px; }
+.tool-more:hover:not(:disabled) .tool-caret, .tool:hover .tool-caret { color: var(--text); }
+.tool-more:disabled .tool-caret { opacity: .35; }
 .flyout { position: absolute; left: 46px; top: 0; z-index: 60; min-width: 230px; max-height: 70vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-pop); padding: var(--sp-1) 0; }
 .flyout-title { color: var(--muted); font-size: 10px; letter-spacing: .5px; padding: 8px 12px 4px; }
 .flyout-row { display: flex; align-items: center; }
@@ -249,6 +254,7 @@ table.map button { background: var(--panel2); border-radius: 4px; padding: 3px 8
   .hide-m { display: none; }
   /* HP: toolbar gambar menjadi laci yang dibuka tombol ✎ di chart */
   .tool { width: 40px; height: 40px; }
+  .tool-more { width: 18px; height: 18px; }   /* HP: area sentuh panah lebih besar */
   .toolbar { display: none; position: fixed; left: 0; top: 46px; bottom: 56px; z-index: 45; overflow-y: auto; box-shadow: var(--shadow-pop); }
   .toolbar.open { display: flex; }
   .toolbar .flyout { position: fixed; left: 52px; top: 60px; max-width: calc(100vw - 60px); }
@@ -634,7 +640,6 @@ body.resizing canvas, body.resizing iframe { pointer-events: none !important; }
 .ctype-row { display: flex; align-items: center; }
 .ctype-row .menu-item { flex: 1; }
 .ctype-row .menu-item[disabled] { opacity: .45; cursor: not-allowed; }
-.ctype-soon { font-size: var(--fs-xs); }
 .ctype-star { display: grid; place-items: center; width: var(--ctl-md); height: var(--ctl-md); border-radius: var(--r-sm); color: var(--text-subtle); }
 .ctype-star:hover, .ctype-star:focus-visible { background: var(--hover-bg); color: var(--text); }
 .ctype-star.on { color: var(--warn); }

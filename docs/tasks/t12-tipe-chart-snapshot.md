@@ -1,6 +1,6 @@
 # Tugas: T12 Tipe chart lengkap + snapshot kanvas
 
-Status: T12a SELESAI, menunggu review (2026-11-12); T12b ditunda
+Status: T12a SELESAI dan LULUS review (2026-11-12); **T12b DIBATALKAN oleh pengguna (2026-11-12)**
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -36,15 +36,17 @@ Cara umum tipe kustom: `candle.type = 'area'` dengan warna transparan supaya ska
 
 Jaminan fitur di semua tipe T12a: timer candle, garis order/posisi, alat gambar (titik waktu+harga tidak berubah), replay, alert garis, dan menu klik kanan tetap jalan, karena sumbu waktu sama dengan bar MT5.
 
-### T12b: ditunda, butuh rencana sendiri (non-waktu dan berbasis tick)
-| Tipe | Alasan ditunda |
+### T12b: DIBATALKAN oleh pengguna (2026-11-12)
+Pengguna memutuskan tipe di bawah **tidak akan dibuat**. Semua entri abu-abu "segera" (dan keterangan "butuh data bid/ask") sudah dihapus dari menu dan kode. Tabel disimpan sebagai catatan alasan.
+
+| Tipe | Alasan (catatan lama) |
 |---|---|
 | Renko, Line break, Kagi, Point & figure, Range | Sumbu-X bukan waktu. Satu "bata" bisa mencakup banyak bar atau kurang dari satu bar. Gambar (berjangkar waktu), timer, replay, dan lazy-load riwayat semuanya rusak. Perlu mode chart terpisah: gambar disembunyikan dan alat gambar dinonaktifkan, timer mati, replay mati, garis order tetap (berbasis harga), serta parameter ukuran kotak/ATR. Range idealnya dari tick. |
 | Volume footprint | Butuh volume bid/ask per harga per bar. MT5 CFD hanya memberi tick tanpa sisi agresor yang andal. Hasilnya akan menyesatkan. |
 | Time price opportunity (TPO) | Realistis dari bar M1 (huruf per 30 menit), tetapi butuh mesin profil per sesi dan pane overlay sendiri. |
 | Session volume profile | Bisa memakai ulang `tickProfile.ts` per sesi. Masuk akal sebagai T12c kecil setelah T12a. |
 
-Di menu, tipe T12b tetap tampil **abu-abu** dengan label "segera". Footprint diberi keterangan "butuh data bid/ask".
+~~Di menu, tipe T12b tetap tampil abu-abu dengan label "segera".~~ Dihapus 2026-11-12.
 
 ## Rancangan UI (ringkas, sesuai DESIGN.md)
 - Tombol topbar: ikon tipe aktif + nama (nama disembunyikan di HP) + chevron. Membuka popover (PC) atau bottom sheet (HP) memakai komponen Modal/flyout yang sudah ada (pola `ToolFlyout`).
@@ -105,3 +107,9 @@ Di menu, tipe T12b tetap tampil **abu-abu** dengan label "segera". Footprint dib
 - fc52aac: 13 tipe, favorit, HA, snapshot, panduan dan PDF. Vitest 69 file, 687 tes lulus (dijalankan ulang oleh perancang).
 - HA: bar live dihitung dari 300 bar terakhir, dan lazy-load menghitung ulang seluruh daftar. Bar lama yang sudah tampil tidak dihitung ulang setelah riwayat lama dimuat. Selisihnya kecil karena HA konvergen, jadi bisa diterima.
 - Sisa uji pengguna (TODOS): Salin clipboard, Bagikan (Web Share), dan HP fisik.
+
+### Lanjutan T12 (Opus, 2026-11-12): hapus T12b + panah submenu toolbar
+- Menu tipe chart kini hanya 13 tipe. Status `soon`, ikon `blocks`, `.ctype-soon`, dan tes "segera" dihapus. Prefs lama berisi `renko`/`footprint`/dst. jatuh ke Candles; favorit asing dibuang (`normalizePrefs`, dites).
+- Toolbar gambar kiri: segitiga kecil `.tool-caret` (warna `--text-muted`, hover `--text`) di pojok kanan bawah tombol bermenu: Kursor, 7 grup alat, Zoom, Magnet, Sembunyikan, Hapus. Tombol tanpa submenu tidak berpanah. Pada grup, panah = tombol `tool-more` (dulu `›`) yang membuka flyout; di HP area sentuhnya 18 px. `aria-haspopup`/`aria-expanded` ditambahkan.
+- Tes: +2 Vitest toolbar, tes katalog/menu diperbarui. `npm test` 69 file / 689 lulus, `npm run build` lulus.
+- QA di server uji (DB scratchpad, port 8774, password uji): panah terlihat di tema gelap dan terang, klik panah Fibonacci membuka flyout, menu tipe 13 item tanpa yang nonaktif, HP 375 px tanpa scroll horizontal. Screenshot: `t12-shots/pc-20..23`, `hp-20-panah-laci.jpg`.

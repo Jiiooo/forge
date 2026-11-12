@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronRight, Eraser, Eye, Lock, Magnet, MousePointer2, Pencil, Plus, Redo2, Ruler, Search, Shapes, Smile, Spline, Star, Target, Trash2, TrendingUp, Type, Undo2, Waypoints, Dot, AlignJustify, type LucideIcon } from 'lucide-react'
+import { Eraser, Eye, Lock, Magnet, MousePointer2, Pencil, Plus, Redo2, Ruler, Search, Shapes, Smile, Spline, Star, Target, Trash2, TrendingUp, Type, Undo2, Waypoints, Dot, AlignJustify, type LucideIcon } from 'lucide-react'
 import type { Chart } from 'klinecharts'
 import type { DrawingPrefs } from '../store'
 import { CURSORS, GROUPS, groupOf, toolById, toolForKey, type CursorMode } from './catalog'
@@ -29,6 +29,8 @@ const GROUP_ICON: Record<string, LucideIcon> = {
 }
 const CURSOR_ICON: Record<string, LucideIcon> = { cross: Plus, dot: Dot, arrow: MousePointer2, eraser: Eraser }
 const IC = 18
+/** Segitiga kecil di pojok kanan bawah ikon: tanda tombol punya submenu (gaya TradingView). */
+const Caret = () => <span className="tool-caret" aria-hidden data-testid="tool-caret" />
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
@@ -82,7 +84,8 @@ export function DrawingToolbar(p: Props) {
     <nav className={`toolbar ${p.open ? 'open' : ''}`} aria-label="Alat gambar">
       <div className="tool-wrap">
         <button className={`tool on-able ${menu === 'cursor' ? 'on' : ''}`} title={`Kursor: ${cur.name}`} aria-label="Kursor"
-                onClick={() => setMenu(menu === 'cursor' ? null : 'cursor')}><CurIcon size={IC} aria-hidden /></button>
+                aria-haspopup="menu" aria-expanded={menu === 'cursor'}
+                onClick={() => setMenu(menu === 'cursor' ? null : 'cursor')}><CurIcon size={IC} aria-hidden /><Caret /></button>
         {menu === 'cursor' && (
           <ActionFlyout title="Kursor" onClose={() => setMenu(null)}
                         items={CURSORS.map((c) => ({ id: c.id, label: `${c.icon}  ${c.name}`, on: p.cursor === c.id, onClick: () => p.onCursor(c.id) }))} />
@@ -100,7 +103,8 @@ export function DrawingToolbar(p: Props) {
             <button className={`tool on-able ${inGroup ? 'on' : ''}`} disabled={disabled} title={`${last.name}${last.key ? ` (${last.key})` : ''}`}
                     aria-label={last.name} onClick={() => pick(last.id)}>{last.id === 'icon' ? emoji : <GIcon size={IC} aria-hidden />}</button>
             <button className="tool-more" disabled={disabled} aria-label={`Menu ${g.title}`} title={g.title}
-                    onClick={() => setMenu(menu === g.id ? null : g.id)}><ChevronRight size={10} aria-hidden /></button>
+                    aria-haspopup="menu" aria-expanded={menu === g.id}
+                    onClick={() => setMenu(menu === g.id ? null : g.id)}><Caret /></button>
             {menu === g.id && (
               <ToolFlyout group={g} active={d.activeTool} favorites={p.prefs.favorites} onPick={pick}
                           onToggleFav={toggleFav} onClose={() => setMenu(null)} onEmoji={g.emoji ? pickEmoji : undefined} />
@@ -114,7 +118,8 @@ export function DrawingToolbar(p: Props) {
       <button className="tool on-able" disabled={disabled} title="Ukur (date & price range)" aria-label="Ukur"
               onClick={() => pick('dprange')}><Ruler size={IC} aria-hidden /></button>
       <div className="tool-wrap">
-        <button className="tool on-able" title="Zoom" aria-label="Zoom" onClick={() => setMenu(menu === 'zoom' ? null : 'zoom')}><Search size={IC} aria-hidden /></button>
+        <button className="tool on-able" title="Zoom" aria-label="Zoom" aria-haspopup="menu" aria-expanded={menu === 'zoom'}
+                onClick={() => setMenu(menu === 'zoom' ? null : 'zoom')}><Search size={IC} aria-hidden /><Caret /></button>
         {menu === 'zoom' && <ActionFlyout title="Zoom" onClose={() => setMenu(null)} items={[
           { id: 'in', label: 'Zoom in', onClick: () => zoom(1.25) },
           { id: 'out', label: 'Zoom out', onClick: () => zoom(0.8) },
@@ -123,7 +128,8 @@ export function DrawingToolbar(p: Props) {
       </div>
       <div className="tool-wrap">
         <button className={`tool on-able ${p.prefs.magnet !== 'off' ? 'on' : ''}`} title="Magnet" aria-label="Magnet"
-                onClick={() => setMenu(menu === 'magnet' ? null : 'magnet')}><Magnet size={IC} aria-hidden /></button>
+                aria-haspopup="menu" aria-expanded={menu === 'magnet'}
+                onClick={() => setMenu(menu === 'magnet' ? null : 'magnet')}><Magnet size={IC} aria-hidden /><Caret /></button>
         {menu === 'magnet' && <ActionFlyout title="Magnet" onClose={() => setMenu(null)} items={[
           { id: 'off', label: 'Mati', on: p.prefs.magnet === 'off', onClick: () => p.onPrefs({ magnet: 'off' }) },
           { id: 'weak', label: 'Weak magnet', on: p.prefs.magnet === 'weak', onClick: () => p.onPrefs({ magnet: 'weak' }) },
@@ -136,7 +142,8 @@ export function DrawingToolbar(p: Props) {
               aria-pressed={p.lockAll} onClick={() => p.onLockAll(!p.lockAll)}><Lock size={IC} aria-hidden /></button>
       <div className="tool-wrap">
         <button className={`tool on-able ${Object.values(p.hidden).some(Boolean) ? 'on' : ''}`} title="Sembunyikan" aria-label="Sembunyikan"
-                onClick={() => setMenu(menu === 'hide' ? null : 'hide')}><Eye size={IC} aria-hidden /></button>
+                aria-haspopup="menu" aria-expanded={menu === 'hide'}
+                onClick={() => setMenu(menu === 'hide' ? null : 'hide')}><Eye size={IC} aria-hidden /><Caret /></button>
         {menu === 'hide' && <ActionFlyout title="Sembunyikan" onClose={() => setMenu(null)} items={[
           { id: 'd', label: 'Sembunyikan gambar', on: p.hidden.drawings, onClick: () => p.onHidden({ ...p.hidden, drawings: !p.hidden.drawings }) },
           { id: 'i', label: 'Sembunyikan indikator', on: p.hidden.indicators, onClick: () => p.onHidden({ ...p.hidden, indicators: !p.hidden.indicators }) },
@@ -146,7 +153,8 @@ export function DrawingToolbar(p: Props) {
         ]} />}
       </div>
       <div className="tool-wrap">
-        <button className="tool on-able" title="Hapus" aria-label="Hapus" onClick={() => setMenu(menu === 'remove' ? null : 'remove')}><Trash2 size={IC} aria-hidden /></button>
+        <button className="tool on-able" title="Hapus" aria-label="Hapus" aria-haspopup="menu" aria-expanded={menu === 'remove'}
+                onClick={() => setMenu(menu === 'remove' ? null : 'remove')}><Trash2 size={IC} aria-hidden /><Caret /></button>
         {menu === 'remove' && <ActionFlyout title="Hapus" onClose={() => setMenu(null)} items={[
           { id: 'd', label: `Hapus semua gambar (${d.count})`, onClick: () => { if (window.confirm(`Hapus ${d.count} gambar di simbol ini?`)) d.removeAll() } },
           { id: 'i', label: 'Hapus semua indikator', onClick: () => { if (window.confirm('Hapus semua indikator?')) p.onRemoveIndicators() } },

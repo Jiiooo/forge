@@ -141,7 +141,6 @@ Klik tombol tipe chart di bilah atas (default **Candles**). Menu terbuka per kat
 
 - **Favorit:** klik bintang di samping tipe (maksimum 4). Favorit muncul sebagai tombol cepat di sebelah menu tipe (hanya di layar lebar).
 - **Keyboard:** panah atas/bawah, Home/End pindah item, Enter memilih, Esc menutup.
-- **Tampil abu-abu "segera":** Renko, Line break, Kagi, Point & figure, Range, Volume footprint (butuh data bid/ask yang tidak tersedia dari MT5 CFD), dan TPO. Belum bisa dipilih.
 - Semua tipe di atas memakai sumbu waktu yang sama dengan bar MT5, jadi timer candle, garis order/posisi, alat gambar, replay, dan alert garis tetap bekerja di semua tipe.
 
 ### Snapshot (gambar chart)
@@ -184,7 +183,7 @@ Catatan:
 ## 4. Alat gambar dan template
 
 ### Bilah alat gambar (kiri chart)
-Klik ikon alat, lalu klik titik-titik di chart. Tombol **›** membuka submenu alat sejenis (garis, Fibonacci, Pitchfork, pola, Long/Short, teks, dll.). Tandai **★** di menu alat untuk menaruhnya di bar favorit.
+Klik ikon alat, lalu klik titik-titik di chart. Tombol yang punya **segitiga kecil di pojok kanan bawah** ikonnya memiliki submenu (seperti TradingView). Pada grup alat, klik segitiga itu untuk membuka submenu alat sejenis (garis, Fibonacci, Pitchfork, pola, Long/Short, teks, dll.). Kursor, Zoom, Magnet, Sembunyikan, dan Hapus juga bertanda segitiga; klik tombolnya untuk membuka pilihannya. Tandai **★** di menu alat untuk menaruhnya di bar favorit.
 
 Tombol lain di bilah:
 | Tombol | Fungsi |

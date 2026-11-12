@@ -26,14 +26,14 @@ describe('ChartTypeMenu', () => {
     expect(screen.getByRole('menu')).toBeTruthy()
     expect(p.onChange).not.toHaveBeenCalled()
   })
-  it('tipe T12b tampil nonaktif dan tidak bisa dipilih; footprint berketerangan', () => {
-    const p = setup()
+  it('tipe T12b yang dibatalkan tidak tampil; 13 tipe semua bisa dipilih', () => {
+    setup()
     fireEvent.click(screen.getByRole('button', { name: /Tipe chart/ }))
-    const renko = screen.getByRole('menuitemradio', { name: /Renko/ }) as HTMLButtonElement
-    expect(renko.disabled).toBe(true)
-    fireEvent.click(renko)
-    expect(p.onChange).not.toHaveBeenCalled()
-    expect(screen.getByText('butuh data bid/ask')).toBeTruthy()
+    expect(screen.queryByRole('menuitemradio', { name: /Renko|Kagi|footprint|Time price/ })).toBeNull()
+    expect(screen.queryByText(/segera|bid\/ask/)).toBeNull()
+    const items = screen.getAllByRole('menuitemradio') as HTMLButtonElement[]
+    expect(items).toHaveLength(13)
+    expect(items.every((b) => !b.disabled)).toBe(true)
   })
   it('keyboard: panah bawah memindah fokus, Esc menutup', () => {
     setup()

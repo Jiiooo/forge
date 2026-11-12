@@ -1,4 +1,4 @@
-// Menu tipe chart bergaya TradingView (T12a): kategori, ikon, bintang favorit, tipe T12b abu-abu "segera".
+// Menu tipe chart bergaya TradingView (T12a): kategori, ikon, bintang favorit.
 import { createPortal } from 'react-dom'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Star } from 'lucide-react'
@@ -18,7 +18,6 @@ const P: Record<IconName, string> = {
   columns: 'M4 17V10M9 17V6M14 17V12M19 17V4',
   highlow: 'M5 4v13M12 7v10M19 3v9',
   heikin: 'M6 3v15M3 7h6v8H3zM16 2v14M13 6h6v7h-6z',
-  blocks: 'M4 4h6v6H4zM10 10h6v6h-6z',
 }
 export function TypeIcon({ name, size = 18 }: { name: IconName; size?: number }) {
   return (
@@ -77,23 +76,20 @@ export function ChartTypeMenu({ value, favorites, onChange, onToggleFav }: Props
       {open && createPortal(
         <div className="menu ctype-menu" ref={menu} role="menu" aria-label="Tipe chart" style={pos} onKeyDown={onMenuKey}>
           {CHART_TYPE_DEFS.map((d, i) => {
-            const soon = d.status === 'soon'
             const fav = favorites.includes(d.id)
             return (
               <Fragment key={d.id}>
                 {i > 0 && CHART_TYPE_DEFS[i - 1].category !== d.category && <div className="menu-sep" role="separator" />}
                 <div className="ctype-row">
-                  <button type="button" role="menuitemradio" aria-checked={value === d.id} disabled={soon} className="menu-item grow"
+                  <button type="button" role="menuitemradio" aria-checked={value === d.id} className="menu-item grow"
                           title={d.note} onClick={() => { onChange(d.id); setOpen(false); btn.current?.focus() }}>
                     <TypeIcon name={d.icon} /><span className="grow">{d.label}</span>
-                    {soon ? <span className="muted ctype-soon">{d.note ?? 'segera'}</span> : value === d.id && <Check size={14} aria-hidden />}
+                    {value === d.id && <Check size={14} aria-hidden />}
                   </button>
-                  {!soon && (
-                    <button type="button" className={`ctype-star${fav ? ' on' : ''}`} aria-pressed={fav} aria-label={`Favorit ${d.label}`}
+                  <button type="button" className={`ctype-star${fav ? ' on' : ''}`} aria-pressed={fav} aria-label={`Favorit ${d.label}`}
                             title={fav ? 'Hapus dari favorit' : 'Tambah ke favorit (maks 4)'} onClick={() => onToggleFav(d.id)}>
                       <Star size={14} aria-hidden fill={fav ? 'currentColor' : 'none'} />
                     </button>
-                  )}
                 </div>
               </Fragment>
             )
