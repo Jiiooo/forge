@@ -186,6 +186,9 @@ export function newClientId(): string {
 export const TIMEFRAMES = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN1'] as const
 export type Tf = (typeof TIMEFRAMES)[number]
 
+export interface LayoutMeta { id: string; name: string; version: number; updated_at: number }
+export interface ServerLayout extends LayoutMeta { doc: unknown; created_at: number }
+
 export class Unauthorized extends Error {}
 /** Respons HTTP bukan 2xx; `status` dipakai untuk membedakan konflik (409) dari gangguan sementara (5xx). */
 export class ApiError extends Error {
@@ -358,6 +361,13 @@ export const api = {
   putDrawingTemplate: (id: string, t: { tool: string; name: string; style: Record<string, unknown>; is_default: boolean }, version: number | null) =>
     req<DrawingTemplate>('PUT', `/drawing-templates/${q(id)}`, { ...t, version }, true),
   deleteDrawingTemplate: (id: string) => req<{ deleted: boolean }>('DELETE', `/drawing-templates/${q(id)}`, undefined, true),
+  // ---- layout tersimpan (Tahap 10, T13C-1) ----
+  layouts: () => req<{ layouts: LayoutMeta[] }>('GET', '/layouts'),
+  layout: (id: string) => req<ServerLayout>('GET', `/layouts/${q(id)}`),
+  createLayout: (id: string, name: string, doc: unknown) => req<ServerLayout>('POST', '/layouts', { id, name, doc }, true),
+  putLayout: (id: string, version: number, patch: { name?: string; doc?: unknown }) =>
+    req<ServerLayout>('PUT', `/layouts/${q(id)}`, { ...patch, version }, true),
+  deleteLayout: (id: string) => req<{ deleted: boolean }>('DELETE', `/layouts/${q(id)}`, undefined, true),
   // ---- skrip indikator kustom / Pine (T7C-1): server hanya menyimpan ----
   customIndicators: () => req<{ scripts: CustomIndicator[] }>('GET', '/custom-indicators'),
   putCustomIndicator: (id: string, t: { name: string; source: string; engine: string; engine_version: string }, version: number | null) =>
@@ -390,6 +400,7 @@ class Live {
   private resync = new Set<() => void>()
   private accountsChanged = new Set<() => void>()
   private drawingsChanged = new Set<Listener<{ account_id: string; symbol_key: string }>>()
+  private layoutsChanged = new Set<Listener<{ id: string; version: number }>>()
   private alertFired = new Set<Listener<AlertFired>>()
   private alertsChanged = new Set<Listener<AlertsChanged>>()
   private everOpened = false
@@ -446,6 +457,8 @@ class Live {
       this.trade.forEach((l) => l(evt as TradeEvent))
     } else if (evt.type === 'drawings_changed') {
       this.drawingsChanged.forEach((l) => l(evt as unknown as { account_id: string; symbol_key: string }))
+    } else if (evt.type === 'layouts_changed') {
+      this.layoutsChanged.forEach((l) => l(evt as unknown as { id: string; version: number }))
     } else if (evt.type === 'alert_fired') {
       this.alertFired.forEach((l) => l(evt as unknown as AlertFired))
     } else if (evt.type === 'alerts_changed') {
@@ -495,6 +508,12 @@ class Live {
   onAlertsChanged(l: Listener<AlertsChanged>): () => void {
     this.alertsChanged.add(l)
     return () => this.alertsChanged.delete(l)
+  }
+
+  /** T13C-1: layout dibuat/diubah/dihapus (juga oleh tab ini sendiri; klien membandingkan versi). */
+  onLayoutsChanged(l: Listener<{ id: string; version: number }>): () => void {
+    this.layoutsChanged.add(l)
+    return () => this.layoutsChanged.delete(l)
   }
 
   /** D6: gambar berubah di tab/perangkat lain. */

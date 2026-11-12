@@ -34,6 +34,7 @@ from .backup import BackupState, due as backup_due, run_once as backup_once, INT
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
+from .layouts import LayoutConflict, LayoutError, LayoutStore, LayoutTooLarge
 from .templates_store import TemplateConflict, TemplateError, TemplateStore
 from .custom_indicators import CustomIndicatorStore, IndicatorConflict, IndicatorError
 from .metrics import MetricsLogger
@@ -54,7 +55,7 @@ MAX_WATCHLIST = 50
 MAX_UI_SETTINGS_BYTES = 20_000
 DEFAULT_WATCHLIST = ("XAUUSD", "EURUSD", "GBPUSD", "USDJPY", "BTCUSD")
 CANONICAL_RE = re.compile(r"^[A-Z0-9._-]{1,20}$")
-TRADE_EVENTS = ("account", "positions", "orders", "command", "drawings_changed", "alert_fired", "alerts_changed", "bulk")
+TRADE_EVENTS = ("account", "positions", "orders", "command", "drawings_changed", "alert_fired", "alerts_changed", "bulk", "layouts_changed")
 TRADE_FLUSH_EVERY = 2            # flush event trading tiap 2 × 250 ms (≤ 2/dtk per kunci)
 SYMBOL_INFO_CACHE_S = 60
 MAX_HISTORY_MS = 90 * 86_400_000
@@ -107,6 +108,8 @@ class Client:
                 key = f'{evt["account_id"]}|{evt["symbol_key"]}'  # D6: per akun + simbol
             elif t == "bulk":
                 key = evt["bulk_id"]                              # T11: kemajuan tiap run tidak saling menimpa
+            elif t == "layouts_changed":
+                key = evt["id"]                                   # T13C-1: tiap layout punya slot event sendiri
             elif t == "alert_fired":
                 key = evt["id"]                                   # T4-1: tiap alert terpicu tidak boleh saling menimpa
             else:
@@ -212,6 +215,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         store = CommandStore(settings.db_path)
         drawings = DrawingStore(settings.db_path)
         templates = TemplateStore(settings.db_path)
+        layouts = LayoutStore(settings.db_path)
         custom_indicators = CustomIndicatorStore(settings.db_path)
         alert_store = AlertStore(settings.db_path)
         push_store = PushStore(settings.db_path)
@@ -225,7 +229,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path),
                          real_allowed=real_allowed)
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
-                  store=store, backup=BackupState(), drawings=drawings, templates=templates, custom_indicators=custom_indicators, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
+                  store=store, backup=BackupState(), drawings=drawings, templates=templates, layouts=layouts, custom_indicators=custom_indicators, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
         sys.setswitchinterval(GIL_SWITCH_S)     # T8B-0/G2: loop event tetap lincah saat indikator dihitung di thread
         history = BarHistory(subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, fetch=sup.candles)
         st["history"] = history
@@ -290,6 +294,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             bulk_store.close()
             drawings.close()
             templates.close()
+            layouts.close()
             custom_indicators.close()
             pusher.close()
             push_store.close()
@@ -1086,6 +1091,68 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     @api.delete("/drawing-templates/{template_id}", dependencies=[Depends(require_csrf)])
     def delete_template(template_id: str) -> dict:
         return {"deleted": st["templates"].delete(template_id)}
+
+    # ---------- layout chart tersimpan (Tahap 10, T13C-1) ----------
+    def _int_version(body: dict) -> int:
+        v = body.get("version")
+        if not isinstance(v, int) or isinstance(v, bool):
+            raise HTTPException(422, "version harus bilangan bulat")
+        return v
+
+    def _layout_err(e: Exception):
+        if isinstance(e, LayoutTooLarge):
+            return HTTPException(413, str(e))
+        return HTTPException(422, str(e))
+
+    @api.get("/layouts")
+    def list_layouts() -> dict:
+        return {"layouts": st["layouts"].list()}
+
+    @api.get("/layouts/{layout_id}")
+    def get_layout(layout_id: str) -> dict:
+        row = st["layouts"].get(layout_id)
+        if row is None:
+            raise HTTPException(404, "Layout tidak ditemukan")
+        return row
+
+    @api.post("/layouts", status_code=201, dependencies=[Depends(require_csrf)])
+    def create_layout(body: dict = Body(...)) -> dict:
+        layout_id = body.get("id")
+        if not isinstance(layout_id, str):
+            layout_id = uuid.uuid4().hex
+        try:
+            row = st["layouts"].create(layout_id, body.get("name"), body.get("doc"))
+        except LayoutConflict as e:
+            raise HTTPException(409, str(e))
+        except LayoutError as e:
+            raise _layout_err(e)
+        on_sup_event({"type": "layouts_changed", "id": row["id"], "version": row["version"]})
+        return row
+
+    @api.put("/layouts/{layout_id}", dependencies=[Depends(require_csrf)])
+    def put_layout(layout_id: str, body: dict = Body(...)) -> dict:
+        version = _int_version(body)
+        try:
+            row = st["layouts"].update(layout_id, version, body.get("name"), body.get("doc"))
+        except LayoutConflict as e:
+            raise HTTPException(409, {"message": str(e), "current": e.current})
+        except LayoutError as e:
+            raise _layout_err(e)
+        if row is None:
+            raise HTTPException(404, "Layout tidak ditemukan")
+        on_sup_event({"type": "layouts_changed", "id": row["id"], "version": row["version"]})
+        return row
+
+    @api.delete("/layouts/{layout_id}", dependencies=[Depends(require_csrf)])
+    def delete_layout(layout_id: str) -> dict:
+        try:
+            ok = st["layouts"].delete(layout_id)
+        except LayoutError as e:
+            raise _layout_err(e)
+        if not ok:
+            raise HTTPException(404, "Layout tidak ditemukan")
+        on_sup_event({"type": "layouts_changed", "id": layout_id, "version": 0})
+        return {"deleted": True}
 
     # ---------- skrip indikator kustom (Tahap 7, T7C-1): hanya disimpan, tidak pernah dijalankan di server ----------
     @api.get("/custom-indicators")

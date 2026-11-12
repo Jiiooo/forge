@@ -56,6 +56,7 @@ export interface UiPrefs {
   candleTimer: boolean            // T9-4: hitung mundur tutup bar di bawah label harga
   chartSettings?: ChartSettings   // T10-2: override atas palet tema (hanya nilai yang diubah pengguna)
   chartSettingTemplates?: ChartSettingTemplate[]
+  defaultLayoutId?: string        // T13C-1: cadangan layout aktif bila perangkat belum punya pilihan (localStorage)
 }
 
 export const DEFAULT_DRAWING: DrawingPrefs = { favorites: [], lastByGroup: {}, color: '#2962ff', width: 1, magnet: 'off', stay: false, favbar: false }
@@ -100,7 +101,7 @@ function migrateLegacy(raw: unknown[]): { list: IndicatorInstance[]; macd: boole
 }
 
 /** Indikator di prefs: bentuk baru dipertahankan (tipe `pine:` apa adanya), bentuk lama dimigrasi, tipe asing dibuang. */
-function normalizeIndicators(raw: unknown): { list: IndicatorInstance[]; macd: boolean } {
+export function normalizeIndicators(raw: unknown): { list: IndicatorInstance[]; macd: boolean } {
   if (!Array.isArray(raw)) return { list: defaultIndicators(), macd: false }
   const list: IndicatorInstance[] = []
   const legacy: unknown[] = []
@@ -203,6 +204,7 @@ export function normalizePrefs(raw: unknown): UiPrefs {
     ...(layout ? { layout } : {}),
     ...(Object.keys(cs).length ? { chartSettings: cs } : {}),
     ...(tpl.length ? { chartSettingTemplates: tpl } : {}),
+    ...(typeof r.defaultLayoutId === 'string' && r.defaultLayoutId ? { defaultLayoutId: r.defaultLayoutId } : {}),
   }
 }
 
