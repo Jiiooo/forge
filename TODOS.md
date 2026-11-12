@@ -197,14 +197,14 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 
 ## Tahap 9 (sisa)
 - Uji HP fisik tampilan baru (menu ⚙, sheet order 3 tahap, resize mati di HP).
-- Timer candle saat pasar tutup (harus tersembunyi > 2 menit setelah bar tutup).
+- ~~Timer candle saat pasar tutup~~: dikonfirmasi berfungsi oleh pengguna (2026-11-12).
 - Kontras teks `--up/--down` tema terang (3,4/3,7) dan `--accent` sebagai teks di tema gelap (3,2).
 
 ## T10 (menu klik kanan, fullscreen, dialog pengaturan)
 - [ ] Uji HP fisik: tekan lama membuka menu tanpa bentrok crosshair, tombol fokus, dialog Pengaturan chart
 - [ ] Geser garis order/alert dan harga menu klik kanan di skala log dan persen
 
-- T11 Bulk Operations: uji HP tekan lama menu Bulk; uji Close by dengan lot berbeda di terminal demo nyata; UI bisa memakai event WS `bulk` alih-alih polling.
+- T11 Bulk Operations: uji HP tekan lama menu Bulk; UI bisa memakai event WS `bulk` alih-alih polling. Close by dikonfirmasi berfungsi oleh pengguna (2026-11-12).
 
 - T12a: uji di HP fisik untuk menu tipe chart (bottom sheet) dan panah submenu toolbar gambar (sentuh segitiga di laci alat). Snapshot dikonfirmasi berfungsi oleh pengguna (2026-11-12).
 - T12b (Renko, Line break, Kagi, Point & figure, Range, Volume footprint, TPO, Session volume profile): **dibatalkan pengguna 2026-11-12**, tidak dikerjakan.
