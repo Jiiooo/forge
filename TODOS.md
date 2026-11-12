@@ -206,5 +206,5 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 
 - T11 Bulk Operations: uji HP tekan lama menu Bulk; uji Close by dengan lot berbeda di terminal demo nyata; UI bisa memakai event WS `bulk` alih-alih polling.
 
-- T12a: uji di HP fisik untuk snapshot Salin clipboard + Bagikan, serta menu tipe chart (bottom sheet) dan panah submenu toolbar gambar (sentuh segitiga di laci alat).
+- T12a: uji di HP fisik untuk menu tipe chart (bottom sheet) dan panah submenu toolbar gambar (sentuh segitiga di laci alat). Snapshot dikonfirmasi berfungsi oleh pengguna (2026-11-12).
 - T12b (Renko, Line break, Kagi, Point & figure, Range, Volume footprint, TPO, Session volume profile): **dibatalkan pengguna 2026-11-12**, tidak dikerjakan.
