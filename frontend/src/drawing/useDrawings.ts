@@ -118,6 +118,12 @@ export function useDrawings(chart: Chart | null, accountId: string, symbol: stri
     }
   }, [store, reload, accountId])
 
+  // Offset jam broker baru terdeteksi (health WS) setelah GET pertama menjawab offset_known=false:
+  // muat ulang agar flag server ikut segar. Tanpa ini toolbar tetap abu-abu sampai ganti akun.
+  useEffect(() => {
+    if (offsetKnown && !serverOffsetKnown) reload()
+  }, [offsetKnown, serverOffsetKnown, reload])
+
   // ---------- event overlay → store ----------
   const handlers = useMemo(() => ({
     onDrawEnd: ({ overlay }: OverlayEvent<unknown>) => {
