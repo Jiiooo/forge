@@ -46,3 +46,4 @@ Uji manual (server terpisah port 8781, `TRADEDESK_DB` di scratchpad, password uj
 Sisa untuk T13C-2: banner konflik (state `conflict` sudah tersedia), menu layout.
 
 ## Review (diisi perancang)
+LULUS (Opus, 2026-11-12). Diff 1169a38 sesuai lingkup: tidak menyentuh order/bulk/bot/worker. `active` dibuang dari doc yang dikirim (`serializeDoc`), dan layout aktif per perangkat di localStorage dengan try/catch (E10-3). Konflik 409 tidak menimpa dan tidak menjadwalkan simpan ulang. Autosave membandingkan JSON kanonik (E10-4). Sisa: uji manual ganti simbol/TF + reload + tab kedua dengan data MT5 nyata dipindah ke T13-QA.
