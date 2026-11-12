@@ -1,6 +1,6 @@
 # Tugas: T12 Tipe chart lengkap + snapshot kanvas
 
-Status: SIAP (T12a disetujui pengguna 2026-11-12; T12b ditunda)
+Status: T12a SELESAI, menunggu review (2026-11-12); T12b ditunda
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -75,11 +75,11 @@ Di menu, tipe T12b tetap tampil **abu-abu** dengan label "segera". Footprint dib
 7. Panduan pengguna: bagian "Tipe chart" dan "Snapshot", lalu PDF (`make-pdf`). Commit, lalu `git push origin main`.
 
 ## Kriteria selesai
-- [ ] Tes Vitest baru (katalog/prefs, HA, series modes, menu, snapshot) lulus
-- [ ] `npm test` dan `npm run build` lulus
-- [ ] QA visual PC + HP di server uji terpisah, dengan screenshot
-- [ ] Panduan + PDF diperbarui
-- [ ] Commit + push ke `main`
+- [x] Tes Vitest baru (katalog/prefs, HA, series modes, menu, snapshot) lulus
+- [x] `npm test` dan `npm run build` lulus
+- [x] QA visual PC + HP di server uji terpisah, dengan screenshot
+- [x] Panduan + PDF diperbarui
+- [x] Commit + push ke `main`
 
 ## Berhenti dan lapor bila
 - KLineChart tidak bisa menyembunyikan candle tanpa merusak skala Y atau crosshair
@@ -94,3 +94,9 @@ Di menu, tipe T12b tetap tampil **abu-abu** dengan label "segera". Footprint dib
 
 ## Laporan (diisi pelaksana)
 
+**T12a selesai (Sonnet, 2026-11-12).**
+- Dibuat: `chart/chartTypes.ts` (katalog 20 tipe, 13 siap + 7 "segera"), `heikinAshi.ts`, `seriesIndicator.ts` (indikator `td_series`, 7 mode), `ChartTypeMenu.tsx` (popover PC / lembar bawah HP, portal, bintang, favorit maks 4), `snapshot.ts` + `SnapshotMenu.tsx` (unduh/salin/tab baru/bagikan + pita watermark). `store.ts`: `chartType` diperluas + `chartTypeFavorites`, nilai lama tetap valid. Topbar, App, LiveChart disambung; backend dan kode order tidak disentuh.
+- Tes: +~30 Vitest baru (katalog/prefs, HA, mode seri dengan ctx tiruan, menu, snapshot). `npm test` 687 lulus, `npm run build` lulus.
+- QA visual di server uji (DB scratchpad, port 8773, akun demo; tanpa order/posisi): semua tipe diperiksa, skala Y dan crosshair tetap benar, alat gambar (trend line) tetap di titik waktu/harga yang sama saat ganti tipe, timer candle jalan, replay jalan di Heikin Ashi (replay tidak dimulai trading). Snapshot terverifikasi: PNG 1350x737 berisi candle + indikator + pita `XAUUSD · M15 · Exness 10000001 · waktu · TradeDesk`, nama file benar. Screenshot di `docs/tasks/t12-shots/` (pc-*, hp-*).
+- Keputusan/catatan: (1) Line memakai area bawaan isi transparan (tanpa `td_series`). (2) Baseline = close bar pertama yang terlihat (berubah saat digeser; angka manual belum ada, sesuai rencana "nanti"). (3) Heikin Ashi: lazy-load riwayat lama menghitung HA potongan tua dari seluruh daftar, tetapi bar lama di batas sambungan tidak dihitung ulang (selisih hilang cepat; reset penuh akan memicu loop muat). Bar live dihitung dari 300 bar terakhir. (4) Lencana "HA" dan "TICK VOL" ditambahkan di chart. (5) Tombol Bagikan tidak teruji (emulator tanpa Web Share); salin ke clipboard tidak diuji di browser pane (hanya jalur unduh). (6) Snapshot belum diuji dengan indikator Pine. Uji HP fisik tetap tugas pengguna.
+- Panduan: bagian "Tipe chart" dan "Snapshot" di bab 2 + baris bilah atas; PDF dibuat ulang.

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { dispose, init, type Chart, type KLineData, type OverlayEvent, type Period } from 'klinecharts'
 import { api, live, newClientId, sendCommand, type Bar, type Health, type PendingOrder, type Position, type Tf } from '../api'
 import type { ChartType, IndicatorInstance } from '../store'
+import { defOf } from '../chart/chartTypes'
+import { mergeBar, toHeikinAshi } from '../chart/heikinAshi'
+import { syncSeries } from '../chart/seriesIndicator'
 import { maxHorizon, syncMt5Indicators } from '../indicators/mt5/register'
 import { syncPineIndicators } from '../pine/chart'
 import { scriptIdOf, scriptsStore } from '../pine/scripts'
@@ -154,7 +157,8 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     if (!chart) return
     chartRef.current = chart
     chart.setStyles(mergeStyles(chartStyles(themeRef.current), settingsRef.current ?? {}) as never)
-    chart.setStyles({ candle: { type: latest.current.chartType } })
+    prevHa.current = latest.current.chartType === 'heikin'
+    syncSeries(chart, defOf(latest.current.chartType), themeRef.current, settingsRef.current)
     chart.setTimezone(extraSettings(settingsRef.current ?? {}).timezone)
     appliedRef.current = new Map()
     applyIndicators(chart, latest.current.indicators, appliedRef.current)
@@ -163,8 +167,18 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     let unsub: (() => void) | undefined
     const rp = replayRef.current
     resetSeen.current = rp?.resetKey ?? -1
+    // Heikin Ashi: `raw` = bar nyata, `shown(list)` = yang dikirim ke chart (HA bila tipe aktif, dihitung dari seluruh daftar)
+    let raw: KLineData[] = []
+    const isHa = () => latest.current.chartType === 'heikin'
+    const shown = (list: KLineData[]) => (isHa() ? toHeikinAshi(list) : list)
     chart.setDataLoader({
-      getBars: async ({ type, timestamp, callback }) => {
+      getBars: async ({ type, timestamp, callback: cb }) => {
+        const callback: typeof cb = (data, more) => {
+          const d = data as KLineData[]
+          if (type === 'init') { raw = d; cb(shown(d), more) }
+          else if (type === 'forward') { raw = [...d, ...raw]; cb(isHa() ? toHeikinAshi(raw).slice(0, d.length) : d, more) }
+          else cb(data, more)
+        }
         try {
           // KLineChart v10: 'forward' = data LEBIH LAMA (ditempel di kiri), 'backward' = data lebih baru (di kanan).
           // Data baru datang lewat subscribeBar, jadi 'backward' tidak pernah diminta.
@@ -190,8 +204,12 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
         }
       },
       subscribeBar: ({ callback }) => {
-        if (rp) { rp.bind(callback); unsub = () => rp.bind(null) }
-        else unsub = live.subscribeBars(accountId, symbol, tf, (b) => callback(toK(b)))
+        const push = (k: KLineData) => {
+          raw = mergeBar(raw, k)
+          callback(isHa() ? toHeikinAshi(raw.slice(-300)).at(-1)! : k)
+        }
+        if (rp) { rp.bind((k) => push(k)); unsub = () => rp.bind(null) }
+        else unsub = live.subscribeBars(accountId, symbol, tf, (b) => push(toK(b)))
       },
       unsubscribeBar: () => unsub?.(),
     })
@@ -290,7 +308,16 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     void runBench(chart, n, digits, () => chartRef.current === chart).then((r) => { if (r) setBench(r) })
   }, [dataReady, digits])
 
-  useEffect(() => { chartRef.current?.setStyles({ candle: { type: chartType } }) }, [chartType])
+  // tipe chart: native/HA = tipe bawaan; tipe seri = area transparan (skala Y dan crosshair tetap dari data) + indikator td_series
+  const prevHa = useRef(chartType === 'heikin')
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart) return
+    const def = defOf(chartType)
+    syncSeries(chart, def, theme, settings)
+    const ha = chartType === 'heikin'
+    if (ha !== prevHa.current) { prevHa.current = ha; chart.resetData() }
+  }, [chartType, theme, settings, dataReady, ready, offsetKnown, replaying, symbol, tf, accountId])
   // T10-2: gaya = palet tema + override pengguna; sumbu Y, zona waktu, presisi tampilan. Jalan lagi setelah chart dibuat ulang.
   useEffect(() => {
     const chart = chartRef.current
@@ -474,6 +501,8 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       {wm && <div className="chart-watermark" aria-hidden style={settings?.watermark?.color ? { color: settings.watermark.color, opacity: 1 } : undefined}>{wm}</div>}
       <div ref={el} className="chart" />
       {replaying && <div className="replay-badge" role="status">REPLAY</div>}
+      {chartType === 'heikin' && <div className="ha-badge" title="Heikin Ashi: harga di sumbu dan tooltip adalah nilai HA, bukan harga pasar. Garis order dan bid/ask tetap harga nyata.">HA</div>}
+      {chartType === 'volcandle' && <div className="ha-badge" title="Lebar badan = tick volume (volume CFD MT5, bukan volume nyata)">TICK VOL</div>}
       {picking && <div className="drawing-hint" role="status">Klik bar awal replay · Esc batal</div>}
       {!ready && <div className="placeholder">Menunggu akun terhubung…</div>}
       {error && <div className="chart-error" onClick={() => setError('')}>{error} <X size={12} aria-hidden /></div>}

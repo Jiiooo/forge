@@ -60,6 +60,8 @@ cd backend
 | Pemilih akun + label **DEMO**/**REAL** | Akun aktif untuk chart dan order (titik hijau = akun sehat) |
 | 🔍 nama simbol | Cari simbol |
 | Timeframe | Ganti timeframe |
+| **Tipe chart** (ikon + nama, mis. Candles) | Menu 13 tipe chart + bintang favorit (lihat bab 2) |
+| **Snapshot** (ikon kamera) | Simpan chart sebagai gambar PNG (lihat bab 2) |
 | **Indikator** (ikon Σ) | Dialog indikator |
 | **Alert** (ikon lonceng, Alt+A) | Tambah alert harga |
 | **Replay** (ikon putar-mundur) | Mode replay |
@@ -124,6 +126,32 @@ Tombol di bilah atas (atau **Shift+F**, **F11**) menyembunyikan watchlist, panel
 - **Watchlist (per akun):** di panel samping tab **Watchlist**. Ketik di kolom "Tambah simbol…" lalu Enter atau **＋**. Klik baris untuk membuka simbolnya di chart. **✕** menghapus dari watchlist. Kolom: Simbol, Bid, Chg%.
 - **Pemetaan simbol (Pengaturan → Peta simbol):** menghubungkan nama simbol broker ke nama kanonik (misalnya `XAUUSDm` → `XAUUSD`). Dipakai risk cockpit untuk order ke beberapa akun. Periksa dan konfirmasi usulan pemetaan di sini.
 - **Di HP:** navigasi bawah berisi Chart, Watchlist, Trade, Akun.
+
+### Tipe chart
+Klik tombol tipe chart di bilah atas (default **Candles**). Menu terbuka per kategori; di HP berupa lembar dari bawah. Pilihan tersimpan.
+
+| Tipe | Keterangan |
+|---|---|
+| Bars, Candles, Hollow candles | Tipe klasik |
+| Volume candles | Lebar badan candle sebanding **tick volume** (volume CFD MT5, bukan volume nyata); lencana "TICK VOL" tampil di chart |
+| Line, Line with markers, Step line | Garis harga close; markers memberi titik per bar |
+| Area, HLC area, Baseline | Area close; HLC area mengisi High-Close (hijau) dan Close-Low (merah); Baseline mewarnai di atas/bawah close bar pertama yang terlihat |
+| Columns, High-low | Kolom close dari dasar; batang High-Low tanpa Open/Close |
+| Heikin Ashi | Candle yang dihaluskan. **Harga di sumbu dan tooltip adalah nilai Heikin Ashi, bukan harga pasar** (lencana "HA" di chart). Garis order/posisi dan harga bid/ask tetap harga nyata |
+
+- **Favorit:** klik bintang di samping tipe (maksimum 4). Favorit muncul sebagai tombol cepat di sebelah menu tipe (hanya di layar lebar).
+- **Keyboard:** panah atas/bawah, Home/End pindah item, Enter memilih, Esc menutup.
+- **Tampil abu-abu "segera":** Renko, Line break, Kagi, Point & figure, Range, Volume footprint (butuh data bid/ask yang tidak tersedia dari MT5 CFD), dan TPO. Belum bisa dipilih.
+- Semua tipe di atas memakai sumbu waktu yang sama dengan bar MT5, jadi timer candle, garis order/posisi, alat gambar, replay, dan alert garis tetap bekerja di semua tipe.
+
+### Snapshot (gambar chart)
+Klik ikon kamera di bilah atas:
+- **Unduh PNG:** file `TradeDesk_<SIMBOL>_<TF>_<tanggal>_<jam>.png` (waktu mengikuti zona waktu di Pengaturan chart).
+- **Salin gambar:** ke clipboard. Bila browser menolak, muncul pesan dan tombol **Unduh**.
+- **Buka di tab baru:** bila popup diblokir, muncul pesan dengan tombol Unduh.
+- **Bagikan:** hanya di HP/browser yang mendukung Web Share.
+
+Gambar berisi candle, indikator, dan gambar di chart, plus pita bawah: `SIMBOL · TF · akun · waktu · TradeDesk`. **Tidak ikut** elemen layar di atas chart: chip garis order, panel order, dan menu. Indikator Pine yang digambar di dalam chart ikut tertangkap.
 
 ---
 

@@ -1,7 +1,9 @@
 import { TIMEFRAMES, type Account, type Health, type Tf } from '../api'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react'
-import { CHART_TYPES, type ChartType, type ThemePref } from '../store'
+import type { ChartType, ThemePref } from '../store'
+import { ChartTypeFavs, ChartTypeMenu } from '../chart/ChartTypeMenu'
+import { SnapshotMenu, type SnapshotInfo } from '../chart/SnapshotMenu'
 import { IconButton } from './Button'
 
 const DOT: Record<string, string> = {
@@ -90,6 +92,9 @@ interface Props {
   onTf: (tf: Tf) => void
   chartType: ChartType
   onChartType: (t: ChartType) => void
+  chartTypeFavs: ChartType[]
+  onToggleChartTypeFav: (t: ChartType) => void
+  snapshotInfo: () => SnapshotInfo | null
   onOpenIndicators: () => void
   onAlert: () => void
   replayOn: boolean
@@ -126,14 +131,14 @@ export function Topbar(p: Props) {
           <button key={t} className={t === p.tf ? 'on' : ''} aria-pressed={t === p.tf} onClick={() => p.onTf(t)}>{t}</button>
         ))}
       </div>
-      <select className="ctype select-sm" value={p.chartType} onChange={(e) => p.onChartType(e.target.value as ChartType)} aria-label="Tipe chart">
-        {CHART_TYPES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-      </select>
+      <ChartTypeMenu value={p.chartType} favorites={p.chartTypeFavs} onChange={p.onChartType} onToggleFav={p.onToggleChartTypeFav} />
+      <ChartTypeFavs value={p.chartType} favorites={p.chartTypeFavs} onChange={p.onChartType} />
       <button className="btn btn--ghost btn--sm" onClick={p.onOpenIndicators} title="Indikator" aria-label="Indikator"><Sigma size={14} aria-hidden /><span className="hide-m"> Indikator</span></button>
       <button className="btn btn--ghost btn--sm" onClick={p.onAlert} title="Tambah alert harga (Alt+A)" aria-label="Alert"><BellRing size={14} aria-hidden /><span className="hide-m"> Alert</span></button>
       <button className={`btn btn--ghost btn--sm ${p.replayOn ? 'on' : ''}`} aria-pressed={p.replayOn} onClick={p.onReplay}
               title="Replay — putar ulang pasar bar demi bar (Shift+→ maju, Spasi play/pause)"><Rewind size={14} aria-hidden /><span className="hide-m"> Replay</span></button>
       <div className="grow" />
+      <SnapshotMenu info={p.snapshotInfo} />
       <IconButton aria-label={p.focusOn ? 'Keluar mode fokus' : 'Mode fokus layar penuh'} aria-pressed={p.focusOn} className={p.focusOn ? 'on' : ''}
                   title={p.focusOn ? 'Keluar mode fokus (Esc / Shift+F)' : 'Layar penuh + fokus chart (Shift+F / F11)'} onClick={p.onFocus}
                   icon={p.focusOn ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />} />

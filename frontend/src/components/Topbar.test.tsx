@@ -11,7 +11,7 @@ function Harness(props: React.ComponentProps<typeof Topbar>) {
 function setup(over: Partial<React.ComponentProps<typeof Topbar>> = {}) {
   const props: React.ComponentProps<typeof Topbar> = {
     accounts: [{ id: 'a1', broker: 'Exness', login: 1 } as never], health: {}, accountId: 'a1', onAccount: vi.fn(),
-    symbolLabel: 'XAUUSD', onOpenSymbol: vi.fn(), tf: 'M15', onTf: vi.fn(), chartType: 'candle' as never, onChartType: vi.fn(),
+    symbolLabel: 'XAUUSD', onOpenSymbol: vi.fn(), tf: 'M15', onTf: vi.fn(), chartType: 'candle_solid', onChartType: vi.fn(), chartTypeFavs: [], onToggleChartTypeFav: vi.fn(), snapshotInfo: () => null,
     onOpenIndicators: vi.fn(), onAlert: vi.fn(), replayOn: false, onReplay: vi.fn(), onOpenSymbolMap: vi.fn(), onOpenChartSettings: vi.fn(),
     theme: 'system', onTheme: vi.fn(), candleTimer: true, onCandleTimer: vi.fn(), onLogout: vi.fn(),
     settingsOpen: false, onSettingsOpen: vi.fn(), focusOn: false, onFocus: vi.fn(), ...over,

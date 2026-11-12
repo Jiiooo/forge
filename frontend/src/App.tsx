@@ -23,6 +23,7 @@ import { Splitter } from './components/Splitter'
 import { DialogSizeContext, usePanelSize } from './layout/usePanelSize'
 import { LAYOUT_LIMITS, type LayoutPrefs } from './store'
 import type { Chart } from 'klinecharts'
+import { toggleFavorite } from './chart/chartTypes'
 import { toolById, type CursorMode } from './drawing/catalog'
 import { DrawingToolbar, type Hidden } from './drawing/DrawingToolbar'
 import { FloatingProps } from './drawing/FloatingProps'
@@ -255,6 +256,15 @@ function Main({ onLogout }: { onLogout: () => void }) {
         symbolLabel={display(per.symbol)} onOpenSymbol={() => setDialog('symbol')}
         tf={per.tf} onTf={(tf) => setPer({ tf })}
         chartType={prefs.chartType} onChartType={(chartType) => updatePrefs((p) => ({ ...p, chartType }))}
+        chartTypeFavs={prefs.chartTypeFavorites ?? []}
+        onToggleChartTypeFav={(t) => updatePrefs((p) => ({ ...p, chartTypeFavorites: toggleFavorite(p.chartTypeFavorites ?? [], t) }))}
+        snapshotInfo={() => {
+          if (!chart) return null
+          const acc = accounts.find((a) => a.id === accountId)
+          const bg = getComputedStyle(document.querySelector('.chart-wrap') ?? document.body).backgroundColor
+          return { chart, symbol: display(per.symbol), tf: per.tf, account: acc ? `${acc.broker} ${acc.login}` : accountId,
+                   timezone: (chartPreview ?? prefs.chartSettings)?.timezone ?? '', bg: bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#131722' }
+        }}
         replayOn={replaying} onReplay={replay.toggle} onAlert={() => { setAlertPrice(undefined); setDialog('alert') }}
         settingsOpen={settingsOpen} onSettingsOpen={setSettingsOpen} focusOn={focusMode.focus} onFocus={focusMode.toggle}
         onOpenIndicators={() => setDialog('indicators')} onOpenChartSettings={() => setChartDlg(true)} onOpenSymbolMap={() => setDialog('symbolmap')}

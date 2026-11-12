@@ -5,13 +5,8 @@ import { MAX_INSTANCES, type IndicatorInstance } from './indicators/mt5/types'
 import { makeInstance, normalizeInstance, specOf } from './indicators/mt5/specs'
 import { normalizeChartSettings, normalizeTemplates, type ChartSettings, type ChartSettingTemplate } from './chart/chartSettings'
 
-export type ChartType = 'candle_solid' | 'candle_up_stroke' | 'ohlc' | 'area'
-export const CHART_TYPES: { id: ChartType; label: string }[] = [
-  { id: 'candle_solid', label: 'Candles' },
-  { id: 'candle_up_stroke', label: 'Hollow candles' },
-  { id: 'ohlc', label: 'Bars (OHLC)' },
-  { id: 'area', label: 'Area' },
-]
+import { DEFAULT_CHART_TYPE, isReadyType, normalizeFavorites, type ChartType } from './chart/chartTypes'
+export type { ChartType }
 
 export type { IndicatorInstance } from './indicators/mt5/types'
 
@@ -53,6 +48,7 @@ export interface UiPrefs {
   account?: string
   perAccount: Record<string, { symbol: string; tf: Tf }>
   chartType: ChartType
+  chartTypeFavorites?: ChartType[]   // T12a: tombol cepat di topbar (maks 4)
   indicators: IndicatorInstance[]
   indicatorNote?: 'macd'          // catatan sekali tampil: MACD lama diganti MACD gaya MT5 (dihapus saat dialog dibuka)
   drawing: DrawingPrefs
@@ -131,7 +127,7 @@ function normalizeIndicators(raw: unknown): { list: IndicatorInstance[]; macd: b
 export const DEFAULT_PREFS: UiPrefs = {
   theme: 'system',
   perAccount: {},
-  chartType: 'candle_solid',
+  chartType: DEFAULT_CHART_TYPE,
   indicators: defaultIndicators(),
   drawing: DEFAULT_DRAWING,
   candleTimer: true,
@@ -191,13 +187,15 @@ export function normalizePrefs(raw: unknown): UiPrefs {
   const ind = normalizeIndicators(r.indicators)
   const layout = normalizeLayout(r.layout)
   const cs = normalizeChartSettings(r.chartSettings)
+  const favs = normalizeFavorites(r.chartTypeFavorites)
   const tpl = normalizeTemplates(r.chartSettingTemplates)
   const note = ind.macd || r.indicatorNote === 'macd'
   return {
     theme: THEME_PREFS.includes(r.theme as ThemePref) ? (r.theme as ThemePref) : 'system',
     account: typeof r.account === 'string' ? r.account : undefined,
     perAccount,
-    chartType: CHART_TYPES.some((c) => c.id === r.chartType) ? (r.chartType as ChartType) : DEFAULT_PREFS.chartType,
+    chartType: isReadyType(r.chartType) ? r.chartType : DEFAULT_PREFS.chartType,
+    ...(favs.length ? { chartTypeFavorites: favs } : {}),
     indicators: ind.list,
     ...(note ? { indicatorNote: 'macd' as const } : {}),
     drawing: normalizeDrawing(r.drawing),
