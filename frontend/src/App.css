@@ -678,3 +678,13 @@ body.resizing canvas, body.resizing iframe { pointer-events: none !important; }
 @keyframes op-flash { from { color: var(--accent); } to { color: inherit; } }
 .op-flash { animation: op-flash .3s ease-out; }
 @media (max-width: 767px) { .grid-picker { display: none; } }
+
+/* T13C-2: menu layout + banner konflik */
+.layout-menu .btn { gap: var(--sp-1); }
+.layout-dirty { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); display: inline-block; }
+.layout-panel { min-width: 240px; max-width: 320px; }
+.layout-list { max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; }
+.layout-banner { display: flex; align-items: center; gap: var(--sp-2); cursor: default; background: var(--warn-bg, var(--down-bg)); color: var(--warn); }
+@media (max-width: 767px) {
+  .layout-panel { left: 0; right: 0; bottom: 0; top: auto !important; max-width: none; border-radius: var(--r-md) var(--r-md) 0 0; padding-bottom: var(--sp-4); }
+}

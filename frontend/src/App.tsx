@@ -6,6 +6,7 @@ import { useLayout } from './layout/useLayout'
 import { useActiveSlot } from './layout/useActiveSlot'
 import { overlayPrefs, setGrid, splitUpdate, type ChartSlot, type GridKind } from './layout/layoutDoc'
 import { ChartGrid, GridPicker } from './layout/ChartGrid'
+import { LayoutMenu, LayoutConflictBanner } from './layout/LayoutMenu'
 import { PaneData } from './layout/PaneData'
 import { useSlotHotkeys } from './layout/useSlotHotkeys'
 import { useApplyTheme, useResolvedTheme } from './theme'
@@ -198,6 +199,14 @@ function Main({ onLogout }: { onLogout: () => void }) {
     if (prevActive.current !== activeSlotId && drawActiveRef.current) drawCancelRef.current()
     prevActive.current = activeSlotId
   }, [activeSlotId])
+  useEffect(() => {   // T13C-2: Ctrl+S menyimpan layout (mencegah dialog simpan browser)
+    if (layoutFailed) return
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); void layout.saveNow() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [layoutFailed, layout.saveNow])
   useSlotHotkeys(layout.doc?.slots.map((x) => x.id) ?? [], activeSlotId, selectSlot)   // Alt+1..4
   // HP: laci tertutup begitu alat dipilih agar chart bisa diklik
   useEffect(() => { if (drawings.activeTool) setDrawer(false) }, [drawings.activeTool])
@@ -375,10 +384,18 @@ function Main({ onLogout }: { onLogout: () => void }) {
         theme={prefs.theme} onTheme={(theme) => updatePrefs((p) => ({ ...p, theme }))}
         candleTimer={prefs.candleTimer} onCandleTimer={(candleTimer) => updatePrefs((p) => ({ ...p, candleTimer }))}
         onLogout={() => api.logout().finally(onLogout)}
+        layoutMenu={!layoutFailed && doc ? (
+          <LayoutMenu layouts={layout.layouts} activeId={layout.id} activeName={layout.name} defaultId={rawPrefs?.defaultLayoutId}
+                      autosave={doc.autosave} dirty={layout.dirty} onSwitch={layout.switchTo} onSave={layout.saveNow}
+                      onSaveAs={layout.saveAs} onRename={layout.rename} onDelete={layout.remove}
+                      onSetDefault={() => { if (layout.id) updateRaw((r) => ({ ...r, defaultLayoutId: layout.id! })) }}
+                      onAutosave={(on) => layout.update((d) => ({ ...d, autosave: on }))} />
+        ) : undefined}
         gridPicker={!layoutFailed && doc ? <GridPicker grid={gridKind} onPick={changeGrid} /> : undefined}
       />
       <KillSwitch />
       </div>
+      {layout.conflict && <LayoutConflictBanner onReload={() => { void layout.reloadFromServer() }} onOverwrite={() => { void layout.overwrite() }} />}
       {error && <div className="banner" onClick={() => setError('')}>{error} <X size={14} aria-hidden /></div>}
       <div className="body">
         <DrawingToolbar chart={chart} drawings={drawings} prefs={dprefs} onPrefs={setDrawingPrefs}

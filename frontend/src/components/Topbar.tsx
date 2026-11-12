@@ -111,6 +111,7 @@ interface Props {
   onSettingsOpen: (v: boolean) => void
   focusOn: boolean
   onFocus: () => void
+  layoutMenu?: ReactNode            // T13C-2
   gridPicker?: ReactNode            // T13A-2: pemilih grid multi-chart (disembunyikan di HP lewat CSS)
 }
 
@@ -120,6 +121,7 @@ export function Topbar(p: Props) {
   return (
     <header className="topbar">
       <div className="brand"><span className="logo" aria-hidden>◆</span><span className="hide-m">TradeDesk</span></div>
+      {p.layoutMenu}
       <label className="acct" title="Akun aktif">
         <span className="dot" style={{ background: DOT[h?.state ?? 'STARTING'] }} />
         <span className={`badge ${real ? 'real' : 'demo'}`}>{real ? 'REAL' : 'DEMO'}</span>
