@@ -28,10 +28,12 @@ interface Props {
   commands: Command[]
   settings: TradeSettings | null
   onSettings: (v: Partial<TradeSettings>) => void
+  accountName?: string                  // T13A-2: judul `Order · SIMBOL · NamaAkun` (slot aktif)
+  flashKey?: string                     // berubah (slot aktif ganti) → judul berkedip
   lockedReason?: string                 // mis. "Chart sedang replay": tombol order nonaktif
 }
 
-export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realKeys, ready, commands, settings, onSettings, lockedReason }: Props) {
+export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realKeys, ready, commands, settings, onSettings, lockedReason, accountName, flashKey }: Props) {
   const [spec, setSpec] = useState<SymbolSpec | null>(null)
   const [quote, setQuote] = useState<{ bid: number; ask: number } | null>(null)
   const [type, setType] = useState<OrderType>('market')
@@ -180,7 +182,7 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
         {open ? <><ChevronDown size={16} aria-hidden /> Tutup panel order</> : <><ChevronUp size={16} aria-hidden /> Order</>}
       </button>
       <div className="op-sym">
-        <b>{label}</b>
+        {accountName ? <b key={flashKey} className={flashKey ? 'op-flash' : undefined}>Order · {label} · {accountName}</b> : <b>{label}</b>}
         <span className="muted small">{spread == null ? '' : `spread ${spread}`}</span>
       </div>
       {lockedReason && <p className="blocked" role="alert">{lockedReason}</p>}

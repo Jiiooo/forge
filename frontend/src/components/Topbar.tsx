@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { TIMEFRAMES, type Account, type Health, type Tf } from '../api'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react'
@@ -110,6 +111,7 @@ interface Props {
   onSettingsOpen: (v: boolean) => void
   focusOn: boolean
   onFocus: () => void
+  gridPicker?: ReactNode            // T13A-2: pemilih grid multi-chart (disembunyikan di HP lewat CSS)
 }
 
 export function Topbar(p: Props) {
@@ -137,6 +139,7 @@ export function Topbar(p: Props) {
       <button className="btn btn--ghost btn--sm" onClick={p.onAlert} title="Tambah alert harga (Alt+A)" aria-label="Alert"><BellRing size={14} aria-hidden /><span className="hide-m"> Alert</span></button>
       <button className={`btn btn--ghost btn--sm ${p.replayOn ? 'on' : ''}`} aria-pressed={p.replayOn} onClick={p.onReplay}
               title="Replay — putar ulang pasar bar demi bar (Shift+→ maju, Spasi play/pause)"><Rewind size={14} aria-hidden /><span className="hide-m"> Replay</span></button>
+      {p.gridPicker}
       <div className="grow" />
       <SnapshotMenu info={p.snapshotInfo} />
       <IconButton aria-label={p.focusOn ? 'Keluar mode fokus' : 'Mode fokus layar penuh'} aria-pressed={p.focusOn} className={p.focusOn ? 'on' : ''}

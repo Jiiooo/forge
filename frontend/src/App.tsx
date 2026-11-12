@@ -4,10 +4,12 @@ import { Login } from './Login'
 import { usePrefs, DEFAULT_PREFS, type UiPrefs } from './store'
 import { useLayout } from './layout/useLayout'
 import { useActiveSlot } from './layout/useActiveSlot'
-import { overlayPrefs, splitUpdate } from './layout/layoutDoc'
+import { overlayPrefs, setGrid, splitUpdate, type ChartSlot, type GridKind } from './layout/layoutDoc'
+import { ChartGrid, GridPicker } from './layout/ChartGrid'
+import { PaneData } from './layout/PaneData'
+import { useSlotHotkeys } from './layout/useSlotHotkeys'
 import { useApplyTheme, useResolvedTheme } from './theme'
 import { IndicatorDialog } from './components/IndicatorDialog'
-import { LiveChart } from './components/LiveChart'
 import { MobileNav, type MobileView } from './components/MobileNav'
 import { StatusPanel } from './components/StatusPanel'
 import { AddAccountDialog } from './accounts/AddAccountDialog'
@@ -80,7 +82,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [health, setHealth] = useState<Record<string, Health>>({})
   const [rawPrefs, updateRaw] = usePrefs()
   const layout = useLayout(rawPrefs, updateRaw)
-  const { activeSlotId } = useActiveSlot(layout)   // T13A-1: slot aktif per perangkat; semua konsumen membaca slot ini
+  const { activeSlotId, setActiveSlotId } = useActiveSlot(layout)   // T13A-1: slot aktif per perangkat; semua konsumen membaca slot ini
   // T13C-1: data chart (akun, simbol/TF, tipe, indikator, pengaturan, ukuran panel) berasal dari layout aktif di server;
   // `prefs` di bawah adalah tampilan prefs global yang ditimpa slot aktif, jadi konsumen lama tidak berubah.
   const rawRef = useRef(rawPrefs)
@@ -113,6 +115,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [accountDlg, setAccountDlg] = useState<'add' | Account | null>(null)
   const [realDlg, setRealDlg] = useState<Account | null>(null)
   const [chartMenu, setChartMenu] = useState<{ x: number; y: number; price: number } | null>(null)   // T10-1
+  const [flashKey, setFlashKey] = useState('')
+  const selectSlot = useCallback((id: string) => { setChart(null); setActiveSlotId(id) }, [setActiveSlotId])
   const [orderPrefill, setOrderPrefill] = useState<OrderPrefill | null>(null)
   const [alertPrice, setAlertPrice] = useState<number | undefined>(undefined)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -185,6 +189,16 @@ function Main({ onLogout }: { onLogout: () => void }) {
     cursor, magnet: dprefs.magnet, stay: dprefs.stay, lockAll, hidden: hidden.drawings,
     style: { color: dprefs.color, width: dprefs.width, dashed: false },
   })
+  const drawCancelRef = useRef(drawings.cancel)
+  drawCancelRef.current = drawings.cancel
+  const drawActiveRef = useRef(!!drawings.activeTool)
+  drawActiveRef.current = !!drawings.activeTool
+  const prevActive = useRef(activeSlotId)
+  useEffect(() => {   // T13A-2: slot aktif berganti saat menggambar → gambar belum selesai dibatalkan
+    if (prevActive.current !== activeSlotId && drawActiveRef.current) drawCancelRef.current()
+    prevActive.current = activeSlotId
+  }, [activeSlotId])
+  useSlotHotkeys(layout.doc?.slots.map((x) => x.id) ?? [], activeSlotId, selectSlot)   // Alt+1..4
   // HP: laci tertutup begitu alat dipilih agar chart bisa diklik
   useEffect(() => { if (drawings.activeTool) setDrawer(false) }, [drawings.activeTool])
   const focusMode = useFocusMode(!!drawings.activeTool || !!chartMenu)
@@ -265,6 +279,76 @@ function Main({ onLogout }: { onLogout: () => void }) {
     </>
   )
 
+  const doc = layout.doc
+  const gridKind: GridKind = doc?.grid ?? '1'
+  const gridSlots: ChartSlot[] = doc?.slots ?? [{ id: 's1', tf: per.tf, chartType: prefs.chartType, indicators: prefs.indicators }]
+  const changeGrid = (g: GridKind) => {
+    if (!doc || g === gridKind || layoutFailed) return
+    const seed: ChartSlot = { id: 's1', account: accountId, symbol: per.symbol, tf: per.tf, chartType: prefs.chartType, indicators: [] }
+    const r = setGrid(getDoc() ?? doc, g, activeSlotId, seed)
+    updateLayout(() => r.doc)
+    if (r.activeId !== activeSlotId) selectSlot(r.activeId)
+  }
+  const slotView = (s: ChartSlot) => {
+    const acc = accounts.find((a) => a.id === s.account)?.id ?? accounts[0].id
+    const symbol = s.symbol ?? prefs.perAccount[acc]?.symbol ?? 'XAUUSD'
+    return { acc, symbol }
+  }
+  const accName = (id: string) => { const a = accounts.find((x) => x.id === id); return a ? `${a.broker} ${a.login}` : id }
+  const paneInfo = (s: ChartSlot, i: number) => {
+    const v = slotView(s)
+    const sym = v.acc === accountId ? display(v.symbol) : v.symbol
+    const a = accounts.find((x) => x.id === v.acc)
+    return { title: `${sym} · ${s.tf} · ${s.chartType}`, account: a ? `${a.broker.slice(0, 1).toUpperCase()}${String(a.login).slice(-4)}` : '', aria: `Chart ${i + 1}: ${sym} ${s.tf}` }
+  }
+  const activate = (id: string) => {
+    if (id === activeSlotId) return
+    selectSlot(id)
+    setFlashKey(id + Date.now())
+  }
+  const renderChart = (slot: ChartSlot, active: boolean) => {
+    const v = slotView(slot)
+    const common = { settings: active ? (chartPreview ?? prefs.chartSettings) : (slot.chartSettings ?? prefs.chartSettings),
+                     candleTimer: prefs.candleTimer, hideIndicators: hidden.indicators, hidePositions: hidden.positions, cursor }
+    if (!active) {
+      return <PaneData active={false} accountId={v.acc} symbol={v.symbol} tf={slot.tf} chartType={slot.chartType} indicators={slot.indicators}
+                       health={health[v.acc]} {...common} />
+    }
+    return (
+          <PaneData active digits={digits(per.symbol)} accountId={accountId} symbol={per.symbol} tf={per.tf}
+                     chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
+                     positions={trading.positions} orders={trading.orders} canTrade={ready && unlocked}
+                     onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
+                     settings={common.settings} candleTimer={prefs.candleTimer} menuBlocked={!!drawings.activeTool}
+                     onContextMenu={(m) => { setChartMenu(m); setSettingsOpen(false) }}
+                     replay={replay.source} onPickBar={replay.mode === 'pick' ? replay.pickBar : undefined}>
+            <ReplayBar replay={replay} />
+            <AlertLines chart={chart} alerts={alerts.alerts} symbol={per.symbol} monitored={alerts.monitored}
+                        digits={digits(per.symbol)} hidden={replaying} onMove={moveAlert} />
+            <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
+            {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} <X size={12} aria-hidden /></div>}
+            {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
+            <FloatingProps drawings={drawings} onAlert={replaying ? undefined : () => setDialog('drawingalert')}>
+              {drawings.selected && POSITION_TOOLS.has(drawings.selected.tool) && (
+                <PositionOrder drawing={drawings.selected} accountId={accountId} symbol={per.symbol} label={display(per.symbol)}
+                               tradeMode={tradeMode} realKeys={realKeys} ready={ready && !replay.source} commands={trading.commands} settings={tradeSettings}
+                               setExtra={drawings.setExtra} />
+              )}
+            </FloatingProps>
+            {drawings.activeTool && (
+              <div className="drawing-hint" role="status">
+                Menggambar {toolById(drawings.activeTool)?.name ?? drawings.activeTool} · Esc batal
+                {toolById(drawings.activeTool)?.points === 'free' && <button className="primary" onClick={drawings.finishFree}>Selesai</button>}
+                <button className="ghost" onClick={drawings.cancel}>Batal</button>
+              </div>
+            )}
+            {drawings.blockedReason && drawings.ready && <div className="drawing-hint muted">{drawings.blockedReason}</div>}
+            {drawings.message && <div className="chart-error" onClick={drawings.clearMessage}>{drawings.message} <X size={12} aria-hidden /></div>}
+            <button className={`draw-fab ${drawer ? 'open' : ''}`} aria-label="Alat gambar" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)}><Pencil size={18} aria-hidden /></button>
+          </PaneData>
+    )
+  }
+
   return (
     <DialogSizeContext.Provider value={dialogCtx}>
     <div className={`app view-${view}${focusMode.focus ? ' focus-mode' : ''}`}
@@ -291,6 +375,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
         theme={prefs.theme} onTheme={(theme) => updatePrefs((p) => ({ ...p, theme }))}
         candleTimer={prefs.candleTimer} onCandleTimer={(candleTimer) => updatePrefs((p) => ({ ...p, candleTimer }))}
         onLogout={() => api.logout().finally(onLogout)}
+        gridPicker={!layoutFailed && doc ? <GridPicker grid={gridKind} onPick={changeGrid} /> : undefined}
       />
       <KillSwitch />
       </div>
@@ -301,37 +386,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
                         hidden={hidden} onHidden={setHidden} open={drawer}
                         onRemoveIndicators={() => updatePrefs((p) => ({ ...p, indicators: [] }))} />
         <main className="center">
-          <LiveChart accountId={accountId} symbol={per.symbol} digits={digits(per.symbol)} tf={per.tf}
-                     chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
-                     positions={trading.positions} orders={trading.orders} canTrade={ready && unlocked}
-                     onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
-                     settings={chartPreview ?? prefs.chartSettings} candleTimer={prefs.candleTimer} menuBlocked={!!drawings.activeTool}
-                     onContextMenu={(m) => { setChartMenu(m); setSettingsOpen(false) }}
-                     replay={replay.source} onPickBar={replay.mode === 'pick' ? replay.pickBar : undefined}>
-            <ReplayBar replay={replay} />
-            <AlertLines chart={chart} alerts={alerts.alerts} symbol={per.symbol} monitored={alerts.monitored}
-                        digits={digits(per.symbol)} hidden={replaying} onMove={moveAlert} />
-            <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
-            {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} <X size={12} aria-hidden /></div>}
-            {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
-            <FloatingProps drawings={drawings} onAlert={replaying ? undefined : () => setDialog('drawingalert')}>
-              {drawings.selected && POSITION_TOOLS.has(drawings.selected.tool) && (
-                <PositionOrder drawing={drawings.selected} accountId={accountId} symbol={per.symbol} label={display(per.symbol)}
-                               tradeMode={tradeMode} realKeys={realKeys} ready={ready && !replay.source} commands={trading.commands} settings={tradeSettings}
-                               setExtra={drawings.setExtra} />
-              )}
-            </FloatingProps>
-            {drawings.activeTool && (
-              <div className="drawing-hint" role="status">
-                Menggambar {toolById(drawings.activeTool)?.name ?? drawings.activeTool} · Esc batal
-                {toolById(drawings.activeTool)?.points === 'free' && <button className="primary" onClick={drawings.finishFree}>Selesai</button>}
-                <button className="ghost" onClick={drawings.cancel}>Batal</button>
-              </div>
-            )}
-            {drawings.blockedReason && drawings.ready && <div className="drawing-hint muted">{drawings.blockedReason}</div>}
-            {drawings.message && <div className="chart-error" onClick={drawings.clearMessage}>{drawings.message} <X size={12} aria-hidden /></div>}
-            <button className={`draw-fab ${drawer ? 'open' : ''}`} aria-label="Alat gambar" aria-expanded={drawer} onClick={() => setDrawer((v) => !v)}><Pencil size={18} aria-hidden /></button>
-          </LiveChart>
+          <ChartGrid grid={gridKind} slots={gridSlots} activeId={activeSlotId ?? gridSlots[0].id} mobile={vp.w < 768} store={layoutStore}
+                     info={paneInfo} onActivate={activate} renderChart={renderChart} />
           <Splitter orientation="horizontal" invert label="Tinggi panel bawah" value={bottomP.size} min={L.bottomH.min} max={Math.max(L.bottomH.min, bodyH * 0.7)}
                     collapsed={bottomP.collapsed} onDrag={bottomP.onDrag} onCommit={bottomP.commit} onCollapse={() => bottomP.setCollapsed(true)}
                     onToggleCollapse={bottomP.toggle} toggleLabel={bottomP.collapsed ? 'Buka panel bawah' : 'Lipat panel bawah'} onReset={bottomP.reset} />
@@ -367,7 +423,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
                     onToggleCollapse={splitP.toggle} toggleLabel={splitP.collapsed ? 'Buka panel order' : 'Lipat panel order'} onReset={splitP.reset} />
           <OrderPanel prefill={orderPrefill} accountId={accountId} symbol={per.symbol} label={display(per.symbol)} tradeMode={tradeMode} realKeys={realKeys}
                       ready={ready} commands={trading.commands} settings={tradeSettings} onSettings={changeTradeSettings}
-                      lockedReason={replaying ? 'Chart sedang replay' : undefined} />
+                      lockedReason={replaying ? 'Chart sedang replay' : undefined}
+                      accountName={gridKind !== '1' ? accName(accountId) : undefined} flashKey={flashKey} />
         </div>
       </div>
       <MobileNav view={view} onView={setView} />

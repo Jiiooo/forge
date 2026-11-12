@@ -1,6 +1,6 @@
 # Tugas: T13A-2 Grid multi-chart + ChartPane + chart aktif
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -30,10 +30,10 @@ Acuan: `docs/designs/tahap-10-plan.md` D10-6, Komponen, D10-8, D10-9, G10-1..G10
     - HP: hanya 1 `LiveChart` dirender.
 
 ## Kriteria selesai
-- [ ] `npm test` dan `npm run build` lulus, tes lama tidak diubah agar lulus
-- [ ] `pytest -q` tetap lulus
-- [ ] Uji manual di server uji terpisah (`TRADEDESK_DB=<scratchpad>`, password uji sendiri, port lain, akun demo saja, **tanpa mengirim order**): grid 4 tampil, klik pindah aktif, judul panel order berganti, reload mempertahankan grid. Screenshot di laporan.
-- [ ] Commit, lalu `git push origin main`
+- [x] `npm test` dan `npm run build` lulus, tes lama tidak diubah agar lulus
+- [x] `pytest -q` tetap lulus
+- [x] Uji manual di server uji terpisah (`TRADEDESK_DB=<scratchpad>`, password uji sendiri, port lain, akun demo saja, **tanpa mengirim order**): grid 4 tampil, klik pindah aktif, judul panel order berganti, reload mempertahankan grid. Screenshot di laporan.
+- [x] Commit, lalu `git push origin main`
 
 ## Berhenti dan lapor bila
 - Butuh mengubah logika order selain sumber akun/simbol
@@ -41,3 +41,19 @@ Acuan: `docs/designs/tahap-10-plan.md` D10-6, Komponen, D10-8, D10-9, G10-1..G10
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+
+**Hasil:** grid 6 jenis + ChartPane + chart aktif + GridPicker + Alt+1..4 + tab HP, semua di frontend. Backend/order/validasi tidak disentuh.
+
+**Berkas:** baru `layout/ChartGrid.tsx` (ChartGrid, ChartPane, GridPicker, MobileChartTabs), `layout/PaneData.tsx` (satu chart per slot; slot non-aktif memuat posisi/order + digits akunnya sendiri, `canTrade=false`, tanpa replay/gambar/menu klik kanan), `layout/useSlotHotkeys.ts`, `layout/chartGrid.test.tsx` (6 tes). Diubah: `layoutDoc.ts` (`setGrid`: park maks 3 LIFO, slot baru menyalin akun/simbol/TF/tipe aktif), `store.ts` + `usePanelSize.ts` (rasio `gridC`/`gridR` di `panels`, batas 0.2–0.8), `LiveChart.tsx` (prop `active`: `onChart` dipanggil ulang saat aktif berganti), `OrderPanel.tsx` (prop `accountName`/`flashKey`, hanya teks judul), `Topbar.tsx` (slot `gridPicker`), `App.tsx`, `App.css`.
+
+**Keputusan:**
+- Satu pohon komponen untuk slot aktif dan non-aktif (`PaneData` → `LiveChart`) supaya chart tidak dibuat ulang saat aktif berpindah. Saat aktif berganti `chart` di App di-null-kan lalu diisi chart slot baru (lapisan gambar tidak pernah memakai chart slot lain); gambar yang belum selesai dibatalkan.
+- Judul panel order `Order · SIMBOL · Akun` hanya tampil bila grid bukan `1` (grid 1 identik dengan sekarang). Pada lebar sempit judul membungkus 2 baris.
+- Grid `1` tanpa header dan tanpa batas pane. Sakelar `sync` belum tampil (T13A-3). `setAccount` slot tetap memulihkan simbol terakhir per akun lewat jembatan lama (item 9).
+- Splitter memakai `Splitter` T9-3 + `usePanelSize` (rasio ikut autosave layout). HP (<768 px): hanya slot aktif + strip tab 44 px, `grid` tidak diubah; GridPicker disembunyikan.
+
+**Tes:** `npm test` 717 lulus (tes lama tidak diubah), `npm run build` lulus, `tsc -b` bersih; `pytest -q` 992 lulus.
+
+**Uji manual** (server uji port 8782, DB + accounts di scratchpad, 2 akun palsu tanpa terminal MT5, password uji, **tanpa order**): grid 4 tampil, klik pane memindah batas aktif (`aria-current`), judul panel order berganti, ganti TF hanya mengubah slot aktif, Alt+2 memindah aktif, reload mempertahankan grid + TF slot + slot aktif. Screenshot: folder catatan sesi, `t13a2-grid4.jpg`.
+
+**Belum teruji (butuh akun/terminal nyata):** 4 instance KLineChart dengan data (performa tidak diukur; chart hanya menampilkan "Menunggu akun terhubung"), garis posisi di pane non-aktif lintas akun, pembatalan gambar saat aktif berganti, tampilan HP fisik, drag splitter grid.

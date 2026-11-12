@@ -2,7 +2,7 @@
 import { createContext, useCallback, useState } from 'react'
 import type { LayoutPrefs } from '../store'
 
-export type SizeKey = 'sideW' | 'splitRatio' | 'bottomH'
+export type SizeKey = 'sideW' | 'splitRatio' | 'bottomH' | 'gridC' | 'gridR'
 export type CollapseKey = 'sideCollapsed' | 'bottomCollapsed' | 'orderCollapsed'
 
 export interface LayoutStore {

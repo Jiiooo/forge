@@ -32,6 +32,8 @@ export interface LayoutPrefs {
   sideCollapsed?: boolean
   bottomCollapsed?: boolean
   orderCollapsed?: boolean
+  gridC?: number                  // T13A-2: rasio kolom pertama grid multi-chart (0.2..0.8)
+  gridR?: number                  // rasio baris pertama
   dialog?: { w: number; h: number }
 }
 
@@ -40,6 +42,7 @@ export const LAYOUT_LIMITS = {
   sideW: { def: 300, min: 220, max: 520 },
   splitRatio: { def: 0.55, min: 0.1, max: 0.9 },
   bottomH: { def: 240, min: 120, max: 2000 },
+  grid: { def: 0.5, min: 0.2, max: 0.8 },
   dialog: { w: { def: 640, min: 420, max: 4000 }, h: { def: 560, min: 320, max: 4000 } },
 } as const
 
@@ -167,6 +170,9 @@ export function normalizeLayout(raw: unknown): LayoutPrefs | undefined {
   if (sideW !== undefined) out.sideW = sideW
   if (splitRatio !== undefined) out.splitRatio = splitRatio
   if (bottomH !== undefined) out.bottomH = bottomH
+  const gridC = num(r.gridC, L.grid.min, L.grid.max), gridR = num(r.gridR, L.grid.min, L.grid.max)
+  if (gridC !== undefined) out.gridC = gridC
+  if (gridR !== undefined) out.gridR = gridR
   if (r.sideCollapsed === true) out.sideCollapsed = true
   if (r.bottomCollapsed === true) out.bottomCollapsed = true
   if (r.orderCollapsed === true) out.orderCollapsed = true

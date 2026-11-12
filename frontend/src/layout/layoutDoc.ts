@@ -181,3 +181,30 @@ export function serializeDoc(doc: LayoutDoc): string {
   const { active: _a, ...rest } = doc as LayoutDoc & { active?: unknown }
   return JSON.stringify(rest)
 }
+
+/** Ubah grid (T13A-2): slot berlebih diparkir (maks 3, LIFO) dan diambil lagi saat grid membesar.
+ *  `seed` = sumber akun/simbol/TF untuk slot baru bila tak ada yang diparkir. Mengembalikan slot aktif baru. */
+export function setGrid(doc: LayoutDoc, grid: GridKind, activeId: string | null, seed?: ChartSlot): { doc: LayoutDoc; activeId: string } {
+  const cells = GRID_CELLS[grid]
+  let slots = doc.slots.slice()
+  let parked = (doc.parked ?? []).slice()
+  if (slots.length > cells) {
+    const moved = slots.slice(cells)
+    slots = slots.slice(0, cells)
+    parked = [...parked, ...moved.reverse()].slice(-3)         // slot terakhir diparkir dulu; yang paling atas kembali dulu
+  }
+  while (slots.length < cells) {
+    const free = (i: string) => !slots.some((x) => x.id === i)
+    const back = parked.pop()
+    if (back) {
+      slots.push(free(back.id) ? back : { ...back, id: [1, 2, 3, 4].map((n) => `s${n}`).find(free)! })
+    } else {
+      const id = [1, 2, 3, 4].map((n) => `s${n}`).find(free)!
+      const base = seed ?? slots[0]
+      slots.push(normalizeSlot({ account: base?.account, symbol: base?.symbol, tf: base?.tf, chartType: base?.chartType, id }, id)!)
+    }
+  }
+  const act = activeId && slots.some((x) => x.id === activeId) ? activeId : slots[0].id
+  const { parked: _p, ...rest } = doc
+  return { doc: { ...rest, grid, slots, ...(parked.length ? { parked } : {}) }, activeId: act }
+}
