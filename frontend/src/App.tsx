@@ -3,6 +3,7 @@ import { api, live, setUnauthorizedHandler, type Account, type Health, type Symb
 import { Login } from './Login'
 import { usePrefs, DEFAULT_PREFS, type UiPrefs } from './store'
 import { useLayout } from './layout/useLayout'
+import { useActiveSlot } from './layout/useActiveSlot'
 import { overlayPrefs, splitUpdate } from './layout/layoutDoc'
 import { useApplyTheme, useResolvedTheme } from './theme'
 import { IndicatorDialog } from './components/IndicatorDialog'
@@ -79,18 +80,21 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [health, setHealth] = useState<Record<string, Health>>({})
   const [rawPrefs, updateRaw] = usePrefs()
   const layout = useLayout(rawPrefs, updateRaw)
+  const { activeSlotId } = useActiveSlot(layout)   // T13A-1: slot aktif per perangkat; semua konsumen membaca slot ini
   // T13C-1: data chart (akun, simbol/TF, tipe, indikator, pengaturan, ukuran panel) berasal dari layout aktif di server;
   // `prefs` di bawah adalah tampilan prefs global yang ditimpa slot aktif, jadi konsumen lama tidak berubah.
   const rawRef = useRef(rawPrefs)
   rawRef.current = rawPrefs
+  const activeRef = useRef(activeSlotId)
+  activeRef.current = activeSlotId
   const prefs = useMemo(
-    () => (!rawPrefs ? null : layout.failed ? rawPrefs : layout.doc ? overlayPrefs(rawPrefs, layout.doc) : null),
-    [rawPrefs, layout.doc, layout.failed])
+    () => (!rawPrefs ? null : layout.failed ? rawPrefs : layout.doc ? overlayPrefs(rawPrefs, layout.doc, activeSlotId) : null),
+    [rawPrefs, layout.doc, layout.failed, activeSlotId])
   const { update: updateLayout, getDoc, failed: layoutFailed } = layout
   const updatePrefs = useCallback((f: (p: UiPrefs) => UiPrefs) => {
     if (layoutFailed) { updateRaw(f); return }
-    updateLayout((d) => splitUpdate(rawRef.current ?? DEFAULT_PREFS, d, f).doc)
-    updateRaw((r) => { const d = getDoc(); return d ? splitUpdate(r, d, f).prefs : r })
+    updateLayout((d) => splitUpdate(rawRef.current ?? DEFAULT_PREFS, d, f, activeRef.current).doc)
+    updateRaw((r) => { const d = getDoc(); return d ? splitUpdate(r, d, f, activeRef.current).prefs : r })
   }, [layoutFailed, updateLayout, updateRaw, getDoc])
   useApplyTheme(prefs?.theme ?? DEFAULT_PREFS.theme)
   const [rows, setRows] = useState<SymbolRow[]>([])

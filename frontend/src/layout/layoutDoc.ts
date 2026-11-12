@@ -103,8 +103,23 @@ export function migrateFromPrefs(prefs: UiPrefs): LayoutDoc {
 const LAYOUT_OWNED = new Set(['account', 'perAccount', 'chartType', 'indicators', 'chartSettings', 'layout'])
 
 /** Satu chart (T13C-1): slot pertama. Tampilan prefs dibentuk dari layout, sehingga konsumen lama tidak berubah. */
-export function overlayPrefs(p: UiPrefs, doc: LayoutDoc): UiPrefs {
-  const s = doc.slots[0]
+export function slotIndex(doc: LayoutDoc, activeId?: string | null): number {
+  const i = activeId ? doc.slots.findIndex((x) => x.id === activeId) : 0
+  return i < 0 ? 0 : i
+}
+
+/** Ganti satu slot saja (T13A-1); slot lain tidak berubah. */
+export function updateSlot(doc: LayoutDoc, id: string, patch: Partial<ChartSlot> | ((s: ChartSlot) => ChartSlot)): LayoutDoc {
+  const i = doc.slots.findIndex((x) => x.id === id)
+  if (i < 0) return doc
+  const old = doc.slots[i]
+  const nu = typeof patch === 'function' ? patch(old) : { ...old, ...patch }
+  if (nu === old) return doc
+  return { ...doc, slots: doc.slots.map((x, j) => (j === i ? nu : x)) }
+}
+
+export function overlayPrefs(p: UiPrefs, doc: LayoutDoc, activeId?: string | null): UiPrefs {
+  const s = doc.slots[slotIndex(doc, activeId)]
   const { chartSettings: _cs, layout: _l, account: _a, ...rest } = p
   return {
     ...rest,
@@ -118,10 +133,11 @@ export function overlayPrefs(p: UiPrefs, doc: LayoutDoc): UiPrefs {
 }
 
 /** Terapkan pembaruan gaya lama `f(prefs)` ke layout (field milik layout) dan prefs global (sisanya). */
-export function splitUpdate(raw: UiPrefs, doc: LayoutDoc, f: (p: UiPrefs) => UiPrefs): { prefs: UiPrefs; doc: LayoutDoc } {
-  const view = overlayPrefs(raw, doc)
+export function splitUpdate(raw: UiPrefs, doc: LayoutDoc, f: (p: UiPrefs) => UiPrefs, activeId?: string | null): { prefs: UiPrefs; doc: LayoutDoc } {
+  const ai = slotIndex(doc, activeId)
+  const view = overlayPrefs(raw, doc, activeId)
   const next = f(view)
-  const s0 = doc.slots[0]
+  const s0 = doc.slots[ai]
   let s: ChartSlot = s0
   if (next.account !== view.account) {
     const per = next.account ? raw.perAccount[next.account] : undefined
@@ -152,7 +168,7 @@ export function splitUpdate(raw: UiPrefs, doc: LayoutDoc, f: (p: UiPrefs) => UiP
     else (prefs as unknown as Record<string, unknown>)[k] = nv
   }
   let nd = doc
-  if (s !== s0) nd = { ...nd, slots: [s, ...nd.slots.slice(1)] }
+  if (s !== s0) nd = { ...nd, slots: nd.slots.map((x, j) => (j === ai ? s : x)) }
   if (next.layout !== view.layout) {
     const { panels: _p, ...rest } = nd
     nd = next.layout && Object.keys(next.layout).length ? { ...rest, panels: next.layout } : rest
