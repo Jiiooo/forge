@@ -133,7 +133,8 @@ export function overlayPrefs(p: UiPrefs, doc: LayoutDoc, activeId?: string | nul
 }
 
 /** Terapkan pembaruan gaya lama `f(prefs)` ke layout (field milik layout) dan prefs global (sisanya). */
-export function splitUpdate(raw: UiPrefs, doc: LayoutDoc, f: (p: UiPrefs) => UiPrefs, activeId?: string | null): { prefs: UiPrefs; doc: LayoutDoc } {
+export function splitUpdate(raw: UiPrefs, doc: LayoutDoc, f: (p: UiPrefs) => UiPrefs, activeId?: string | null,
+                           has?: (account: string | undefined, symbol: string) => boolean): { prefs: UiPrefs; doc: LayoutDoc } {
   const ai = slotIndex(doc, activeId)
   const view = overlayPrefs(raw, doc, activeId)
   const next = f(view)
@@ -169,11 +170,31 @@ export function splitUpdate(raw: UiPrefs, doc: LayoutDoc, f: (p: UiPrefs) => UiP
   }
   let nd = doc
   if (s !== s0) nd = { ...nd, slots: nd.slots.map((x, j) => (j === ai ? s : x)) }
+  if (s !== s0) nd = syncSlots(nd, ai, s0, s, has)
   if (next.layout !== view.layout) {
     const { panels: _p, ...rest } = nd
     nd = next.layout && Object.keys(next.layout).length ? { ...rest, panels: next.layout } : rest
   }
   return { prefs, doc: nd }
+}
+
+/** Sinkron simbol/TF (T13A-3, D10-7): perubahan slot aktif ikut ke slot lain dalam SATU dokumen baru.
+ *  Slot memakai akunnya sendiri; bila simbol tak ada di akun itu (`has` false) slotnya tidak diubah. */
+export function syncSlots(doc: LayoutDoc, ai: number, before: ChartSlot, after: ChartSlot,
+                          has?: (account: string | undefined, symbol: string) => boolean): LayoutDoc {
+  const symCh = doc.sync.symbol && after.symbol && after.symbol !== before.symbol && after.account === before.account
+  const tfCh = doc.sync.tf && after.tf !== before.tf
+  if (!symCh && !tfCh) return doc
+  let changed = false
+  const slots = doc.slots.map((x, j) => {
+    if (j === ai) return x
+    let n = x
+    if (symCh && n.symbol !== after.symbol && (!has || has(n.account, after.symbol!))) n = { ...n, symbol: after.symbol }
+    if (tfCh && n.tf !== after.tf) n = { ...n, tf: after.tf }
+    if (n !== x) changed = true
+    return n
+  })
+  return changed ? { ...doc, slots } : doc
 }
 
 /** Bentuk yang dikirim ke server: JSON kanonik tanpa `active` (E10-3), dipakai juga untuk membandingkan perubahan. */

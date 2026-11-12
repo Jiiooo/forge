@@ -1,3 +1,4 @@
+import { emitCrosshair, emitTime, registerChart } from '../layout/syncBus'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { dispose, init, type Chart, type KLineData, type OverlayEvent, type Period } from 'klinecharts'
 import { api, live, newClientId, sendCommand, type Bar, type Health, type PendingOrder, type Position, type Tf } from '../api'
@@ -63,6 +64,7 @@ interface Props {
   menuBlocked?: boolean                       // sedang menggambar: menu tidak dibuka
   settings?: ChartSettings                    // T10-2: override pengaturan chart atas palet tema
   candleTimer?: boolean                       // hitung mundur tutup bar di bawah label harga (opsi menu ⚙)
+  syncId?: string                             // T13A-3: id slot; chart ikut sinkron crosshair/waktu lewat layout/syncBus
   active?: boolean                            // T13A-2: chart slot aktif (berganti → `onChart` dipanggil ulang untuk lapisan gambar)
   children?: ReactNode                        // elemen di atas chart (properti gambar, tombol Selesai)
 }
@@ -126,7 +128,9 @@ export function timerStyles(theme: 'dark' | 'light', show: boolean, settings?: C
 
 export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators, health,
                             positions = [], orders = [], canTrade = false, onChart, hideIndicators = false,
-                            hidePositions = false, cursor = 'cross', replay, onPickBar, candleTimer = true, settings, onContextMenu, menuBlocked = false, active = true, children }: Props) {
+                            hidePositions = false, cursor = 'cross', replay, onPickBar, candleTimer = true, settings, onContextMenu, menuBlocked = false, active = true, syncId, children }: Props) {
+  const activeSyncRef = useRef(active)
+  activeSyncRef.current = active
   const el = useRef<HTMLDivElement>(null)
   const chartRef = useRef<Chart | null>(null)
   const [error, setError] = useState('')
@@ -214,6 +218,18 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       },
       unsubscribeBar: () => unsub?.(),
     })
+    // T13A-3: sinkron crosshair (semua pane memancar saat mouse asli bergerak) + waktu (hanya pane aktif)
+    let offSync: (() => void) | undefined
+    const onXhair = (d: unknown) => { if (syncId) emitCrosshair(syncId, (d as { timestamp?: number }).timestamp ?? null) }
+    const onRange = () => { if (syncId && activeSyncRef.current) emitTime(syncId) }
+    const leave = () => { if (syncId) emitCrosshair(syncId, null) }
+    if (syncId) {
+      offSync = registerChart(syncId, chart)
+      chart.subscribeAction('onCrosshairChange', onXhair as never)
+      chart.subscribeAction('onVisibleRangeChange', onRange as never)
+      el.current.addEventListener('pointerleave', leave)
+    }
+    const syncEl = el.current
     let frame = 0   // paling banyak satu resize per frame (seret splitter memicu banyak event)
     const onResize = () => {
       if (frame) return
@@ -227,6 +243,8 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
       window.removeEventListener('resize', onResize)
       ro.disconnect()
       unsub?.()
+      offSync?.()
+      syncEl.removeEventListener('pointerleave', leave)
       chartRef.current = null
       dispose(chart) // lewat instance: aman untuk efek ganda React StrictMode
     }

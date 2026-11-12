@@ -4,9 +4,9 @@ import { Columns2, LayoutGrid, PanelLeft, PanelRight, Rows2, Square, type Lucide
 import { Splitter } from '../components/Splitter'
 import { LAYOUT_LIMITS } from '../store'
 import { usePanelSize, type LayoutStore } from './usePanelSize'
-import { GRIDS, type ChartSlot, type GridKind } from './layoutDoc'
+import { GRIDS, type ChartSlot, type GridKind, type LayoutSync } from './layoutDoc'
 
-export interface PaneInfo { title: string; account: string; aria: string }
+export interface PaneInfo { title: string; account: string; aria: string; hint?: string }
 
 const SPLIT_PX = 4
 
@@ -36,7 +36,11 @@ export const GRID_META: Record<GridKind, { icon: LucideIcon; label: string }> = 
   '4': { icon: LayoutGrid, label: '4 chart' },
 }
 
-export function GridPicker({ grid, onPick }: { grid: GridKind; onPick: (g: GridKind) => void }) {
+const SYNC_LABELS: [keyof LayoutSync, string][] = [['crosshair', 'Crosshair'], ['symbol', 'Simbol'], ['tf', 'Interval'], ['time', 'Waktu']]
+
+export function GridPicker({ grid, onPick, sync, onSync }: {
+  grid: GridKind; onPick: (g: GridKind) => void; sync?: LayoutSync; onSync?: (k: keyof LayoutSync, v: boolean) => void
+}) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x: 0, y: 0 })   // popover fixed: topbar punya overflow-x yang memotong
@@ -65,6 +69,14 @@ export function GridPicker({ grid, onPick }: { grid: GridKind; onPick: (g: GridK
               </button>
             )
           })}
+          {grid !== '1' && sync && onSync && (
+            <fieldset className="sync-opts" aria-label="Sinkronkan antar chart">
+              <legend className="muted">Sinkronkan</legend>
+              {SYNC_LABELS.map(([k, label]) => (
+                <label key={k}><input type="checkbox" checked={sync[k]} onChange={(e) => onSync(k, e.target.checked)} /> {label}</label>
+              ))}
+            </fieldset>
+          )}
         </div>
       )}
     </div>
@@ -77,7 +89,7 @@ export function ChartPane({ index, active, header, info, onActivate, children }:
   return (
     <section className={`chart-pane${active ? ' active' : ''}`} role="region" aria-label={info.aria}
              aria-current={active ? 'true' : undefined} data-slot={index + 1} onPointerDownCapture={onActivate}>
-      {header && <div className="pane-head"><span className="pane-title">{info.title}</span><span className="pane-acct muted">{info.account}</span></div>}
+      {header && <div className="pane-head"><span className="pane-title">{info.title}</span><span className="pane-acct muted">{info.account}</span>{info.hint && <span className="pane-hint">{info.hint}</span>}</div>}
       <div className="pane-body">{children}</div>
     </section>
   )

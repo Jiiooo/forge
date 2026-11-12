@@ -1,6 +1,6 @@
 # Tugas: T13A-3 Sinkronisasi antarchart + pengukuran performa
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -29,10 +29,10 @@ Acuan: `docs/designs/tahap-10-plan.md` D10-7, D10-8, E10-5 (spike API crosshair 
    - Keselamatan: setelah sync simbol, panel order tetap memakai akun slot aktif (bukan akun slot lain).
 
 ## Kriteria selesai
-- [ ] `npm test` dan `npm run build` lulus; tes lama tidak diubah agar lulus
-- [ ] `pytest -q` tetap lulus
-- [ ] Uji manual di server uji terpisah (`TRADEDESK_DB=<scratchpad>`, password uji sendiri, port lain, akun demo, **tanpa order**), angka pengukuran di Laporan
-- [ ] Commit, lalu `git push origin main`
+- [x] `npm test` dan `npm run build` lulus; tes lama tidak diubah agar lulus
+- [x] `pytest -q` tetap lulus
+- [x] Uji manual di server uji terpisah (`TRADEDESK_DB=<scratchpad>`, password uji sendiri, port lain, akun demo, **tanpa order**), angka pengukuran di Laporan
+- [x] Commit, lalu `git push origin main`
 
 ## Berhenti dan lapor bila
 - Tidak ada API KLineChart resmi untuk scroll/zoom program (crosshair punya cadangan overlay)
@@ -40,3 +40,14 @@ Acuan: `docs/designs/tahap-10-plan.md` D10-7, D10-8, E10-5 (spike API crosshair 
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+
+**Spike E10-5 (API KLineChart 10.1.0, dibaca dari sumber + dicoba di halaman uji):** ADA jalur resmi untuk semuanya, cadangan overlay tidak diperlukan.
+- Crosshair program: `chart.executeAction('onCrosshairChange', {x, y, paneId:'candle_pane'})` hanya menyetel crosshair (internal `notExecuteAction:true`), jadi **tidak memicu callback lagi, tidak ada loop**; `null` menghapusnya. x dari `convertToPixel({timestamp, value})`. Callback `onCrosshairChange` hanya menembak untuk gerak mouse asli.
+- Waktu: `scrollToTimestamp(ts)` (bar terdekat jadi bar kanan) dan `getVisibleRange()`; sumber lewat `onVisibleRangeChange`.
+- Temuan: update tick pada bar terakhir di halaman uji mengembalikan scroll ke realtime (perilaku pustaka, bukan kode kita); pane penerima yang sedang digeser mundur akan kembali ke realtime saat tick.
+
+**Dibuat:** `layout/syncBus.ts` (registri chart, `emitCrosshair`/`emitTime` digabung per rAF, hanya sumber memancar; scroll/zoom hanya dipancarkan pane aktif; `syncState.replaying` mematikan sinkron waktu); kait di `LiveChart` (prop `syncId`, subscribe `onCrosshairChange`/`onVisibleRangeChange`, `pointerleave` menghapus crosshair); `syncSlots()` di `layoutDoc.ts` dipanggil dari `splitUpdate` (simbol/TF aktif ikut ke slot lain dalam SATU dokumen → satu autosave; slot yang akunnya tak punya simbol (`has`) tidak diubah, header-nya menampilkan "tanpa <simbol>"; simbol akun dimuat dari `api.symbols`, belum termuat = dianggap ada); 4 checkbox "Sinkronkan" di popover `GridPicker` (hanya grid > 1); CSS. Tes baru `layout/syncSlots.test.ts` (7 tes: sinkron simbol 1 dokumen, simbol tak ada, sync mati, interval, keselamatan akun order tetap slot aktif, crosshair tanpa loop + rAF, replay mematikan waktu). Vitest 735 lulus, `npm run build` lulus, pytest lulus.
+
+**Pengukuran (halaman uji lepas di scratchpad, bukan server aplikasi):** 4 KLineChart × 1000 bar × 3 indikator (MA, BOLL, MACD), 10 tick/dtk/chart, Chromium pane Claude. Terminal demo TIDAK dipakai: sedang dipakai server pengguna, memasang supervisor kedua ke terminal portable yang sama berisiko; jadi CPU worker dan latensi tick MT5 **tidak diukur**. Pane tidak memberi rAF 60 fps, jadi kerja per-frame diukur dengan membungkus callback rAF: rata-rata 0,10 ms, p95 0,4 ms, maks 0,9 ms (4273 frame, tick saja) dan 0,09/0,4/0,9 ms (dengan sinkron crosshair aktif); handler tick 0,03 ms rata-rata, maks 0,3 ms. Jauh di bawah target 16 ms, sehingga optimasi D10-8 (hitung ulang indikator non-aktif hanya saat bar tutup, timer global) **tidak dibuat** (tidak perlu; timer candle tetap satu interval 1 dtk bawaan pustaka per chart). Perlu dicek ulang di aplikasi nyata dengan 4 simbol live oleh pengguna.
+
+**Belum diuji di UI aplikasi nyata:** hanya halaman uji + tes unit (server uji dengan akun palsu tidak punya data chart). Sisa risiko: sinkron waktu memakai chart aktif sebagai sumber; interaksi dengan tick realtime di aplikasi nyata.

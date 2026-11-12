@@ -688,3 +688,7 @@ body.resizing canvas, body.resizing iframe { pointer-events: none !important; }
 @media (max-width: 767px) {
   .layout-panel { left: 0; right: 0; bottom: 0; top: auto !important; max-width: none; border-radius: var(--r-md) var(--r-md) 0 0; padding-bottom: var(--sp-4); }
 }
+.sync-opts { grid-column: 1 / -1; border: 0; margin: 6px 0 0; padding: 6px 4px 0; border-top: 1px solid var(--border, #2a2e39); display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.sync-opts label { display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+.sync-opts legend { font-size: 11px; padding: 0; }
+.pane-hint { margin-left: auto; font-size: 11px; color: var(--warn, #f0b429); }

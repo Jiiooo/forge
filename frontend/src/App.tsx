@@ -4,7 +4,8 @@ import { Login } from './Login'
 import { usePrefs, DEFAULT_PREFS, type UiPrefs } from './store'
 import { useLayout } from './layout/useLayout'
 import { useActiveSlot } from './layout/useActiveSlot'
-import { overlayPrefs, setGrid, splitUpdate, type ChartSlot, type GridKind } from './layout/layoutDoc'
+import { syncState } from './layout/syncBus'
+import { overlayPrefs, setGrid, splitUpdate, type ChartSlot, type GridKind, type LayoutSync } from './layout/layoutDoc'
 import { ChartGrid, GridPicker } from './layout/ChartGrid'
 import { LayoutMenu, LayoutConflictBanner } from './layout/LayoutMenu'
 import { PaneData } from './layout/PaneData'
@@ -94,11 +95,14 @@ function Main({ onLogout }: { onLogout: () => void }) {
     () => (!rawPrefs ? null : layout.failed ? rawPrefs : layout.doc ? overlayPrefs(rawPrefs, layout.doc, activeSlotId) : null),
     [rawPrefs, layout.doc, layout.failed, activeSlotId])
   const { update: updateLayout, getDoc, failed: layoutFailed } = layout
+  // T13A-3: simbol tiap akun (untuk sinkron simbol); belum termuat = dianggap ada
+  const symSets = useRef<Record<string, Set<string>>>({})
+  const hasSym = useCallback((acc: string | undefined, sym: string) => { const s = acc ? symSets.current[acc] : undefined; return !s || s.has(sym) }, [])
   const updatePrefs = useCallback((f: (p: UiPrefs) => UiPrefs) => {
     if (layoutFailed) { updateRaw(f); return }
-    updateLayout((d) => splitUpdate(rawRef.current ?? DEFAULT_PREFS, d, f, activeRef.current).doc)
+    updateLayout((d) => splitUpdate(rawRef.current ?? DEFAULT_PREFS, d, f, activeRef.current, hasSym).doc)
     updateRaw((r) => { const d = getDoc(); return d ? splitUpdate(r, d, f, activeRef.current).prefs : r })
-  }, [layoutFailed, updateLayout, updateRaw, getDoc])
+  }, [layoutFailed, updateLayout, updateRaw, getDoc, hasSym])
   useApplyTheme(prefs?.theme ?? DEFAULT_PREFS.theme)
   const [rows, setRows] = useState<SymbolRow[]>([])
   const [watch, setWatch] = useState<string[]>([])
@@ -298,6 +302,21 @@ function Main({ onLogout }: { onLogout: () => void }) {
     updateLayout(() => r.doc)
     if (r.activeId !== activeSlotId) selectSlot(r.activeId)
   }
+  const sync = doc?.sync
+  useEffect(() => {
+    syncState.crosshair = !!sync?.crosshair && gridKind !== '1'
+    syncState.time = !!sync?.time && gridKind !== '1'
+    syncState.replaying = replaying
+  }, [sync?.crosshair, sync?.time, gridKind, replaying])
+  const accKey = gridSlots.map((s) => s.account ?? '').join('|')
+  useEffect(() => {
+    if (!sync?.symbol) return
+    for (const id of new Set(gridSlots.map((s) => slotView(s).acc))) {
+      if (symSets.current[id] || !health[id] || (health[id].state !== 'HEALTHY' && health[id].state !== 'DEGRADED')) continue
+      api.symbols(id).then((r) => { symSets.current[id] = new Set(r.map((x) => x.name)) }, () => {})
+    }
+  }, [sync?.symbol, accKey, health])   // eslint-disable-line react-hooks/exhaustive-deps
+  const changeSync = (k: keyof LayoutSync, v: boolean) => { if (doc && !layoutFailed) updateLayout((d) => ({ ...d, sync: { ...d.sync, [k]: v } })) }
   const slotView = (s: ChartSlot) => {
     const acc = accounts.find((a) => a.id === s.account)?.id ?? accounts[0].id
     const symbol = s.symbol ?? prefs.perAccount[acc]?.symbol ?? 'XAUUSD'
@@ -308,7 +327,9 @@ function Main({ onLogout }: { onLogout: () => void }) {
     const v = slotView(s)
     const sym = v.acc === accountId ? display(v.symbol) : v.symbol
     const a = accounts.find((x) => x.id === v.acc)
-    return { title: `${sym} · ${s.tf} · ${s.chartType}`, account: a ? `${a.broker.slice(0, 1).toUpperCase()}${String(a.login).slice(-4)}` : '', aria: `Chart ${i + 1}: ${sym} ${s.tf}` }
+    const act = gridSlots.find((x) => x.id === activeSlotId)
+    const hint = sync?.symbol && act?.symbol && s.id !== act.id && s.symbol !== act.symbol ? `tanpa ${display(act.symbol)}` : undefined
+    return { hint, title: `${sym} · ${s.tf} · ${s.chartType}`, account: a ? `${a.broker.slice(0, 1).toUpperCase()}${String(a.login).slice(-4)}` : '', aria: `Chart ${i + 1}: ${sym} ${s.tf}` }
   }
   const activate = (id: string) => {
     if (id === activeSlotId) return
@@ -320,11 +341,11 @@ function Main({ onLogout }: { onLogout: () => void }) {
     const common = { settings: active ? (chartPreview ?? prefs.chartSettings) : (slot.chartSettings ?? prefs.chartSettings),
                      candleTimer: prefs.candleTimer, hideIndicators: hidden.indicators, hidePositions: hidden.positions, cursor }
     if (!active) {
-      return <PaneData active={false} accountId={v.acc} symbol={v.symbol} tf={slot.tf} chartType={slot.chartType} indicators={slot.indicators}
+      return <PaneData active={false} syncId={slot.id} accountId={v.acc} symbol={v.symbol} tf={slot.tf} chartType={slot.chartType} indicators={slot.indicators}
                        health={health[v.acc]} {...common} />
     }
     return (
-          <PaneData active digits={digits(per.symbol)} accountId={accountId} symbol={per.symbol} tf={per.tf}
+          <PaneData active syncId={slot.id} digits={digits(per.symbol)} accountId={accountId} symbol={per.symbol} tf={per.tf}
                      chartType={prefs.chartType} indicators={prefs.indicators} health={health[accountId]}
                      positions={trading.positions} orders={trading.orders} canTrade={ready && unlocked}
                      onChart={setChart} hideIndicators={hidden.indicators} hidePositions={hidden.positions} cursor={cursor}
@@ -391,7 +412,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                       onSetDefault={() => { if (layout.id) updateRaw((r) => ({ ...r, defaultLayoutId: layout.id! })) }}
                       onAutosave={(on) => layout.update((d) => ({ ...d, autosave: on }))} />
         ) : undefined}
-        gridPicker={!layoutFailed && doc ? <GridPicker grid={gridKind} onPick={changeGrid} /> : undefined}
+        gridPicker={!layoutFailed && doc ? <GridPicker grid={gridKind} onPick={changeGrid} sync={doc.sync} onSync={changeSync} /> : undefined}
       />
       <KillSwitch />
       </div>
