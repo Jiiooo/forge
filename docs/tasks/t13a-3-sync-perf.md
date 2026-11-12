@@ -13,7 +13,7 @@ Acuan: `docs/designs/tahap-10-plan.md` D10-7, D10-8, E10-5 (spike API crosshair 
 - TIDAK boleh disentuh: order, `validate.ts`, `realKeys.ts`, backend, bulk, bot, gambar (gambar sudah sinkron per akun+simbol lewat tabel `drawings`).
 
 ## Langkah
-1. **Spike E10-5 (dulu, maks ~30 menit):** pastikan API KLineChart v10.1 untuk menampilkan crosshair secara program (mis. `executeAction`/`ActionType.OnCrosshairChange` atau setara) dan untuk `scrollToTimestamp`/zoom. Catat temuan di Laporan. Bila tidak ada jalur resmi untuk crosshair, berhenti dan lapor (jangan membuat hack DOM).
+1. **Spike E10-5 (dulu, maks ~30 menit):** pastikan API KLineChart v10.1 untuk menampilkan crosshair secara program (mis. `executeAction`/`ActionType.OnCrosshairChange` atau setara) dan untuk `scrollToTimestamp`/zoom. Catat temuan di Laporan. Bila tidak ada jalur resmi untuk crosshair, pakai cadangan E10-5: garis vertikal overlay sendiri (overlay KLineChart, bukan hack DOM).
 2. `LayoutDoc.sync` (`crosshair`, `symbol`, `tf`, `time`, default semua false). Sakelar di popover `GridPicker` sebagai checkbox berlabel (G10-4). Hanya tampil bila grid > 1.
 3. Crosshair: hover di satu pane → pane lain menampilkan crosshair pada waktu yang sama (bar terdekat ≤ waktu itu), dibatasi rAF. Hanya pane sumber yang memancarkan; pane penerima tidak memancarkan ulang (cegah loop).
 4. Simbol: ganti simbol chart aktif → semua slot ikut, tiap slot tetap memakai akunnya. Bila simbol tidak ada di akun slot itu (pakai peta simbol yang ada), slot itu tidak diubah dan tampilkan petunjuk kecil di headernya. Satu perubahan doc (satu autosave), bukan 4.
@@ -35,7 +35,7 @@ Acuan: `docs/designs/tahap-10-plan.md` D10-7, D10-8, E10-5 (spike API crosshair 
 - [ ] Commit, lalu `git push origin main`
 
 ## Berhenti dan lapor bila
-- Tidak ada API KLineChart resmi untuk crosshair/scroll program
+- Tidak ada API KLineChart resmi untuk scroll/zoom program (crosshair punya cadangan overlay)
 - Frame jauh di atas target dan butuh perubahan arsitektur
 - Rencana bertentangan dengan kode
 
