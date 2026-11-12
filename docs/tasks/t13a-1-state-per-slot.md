@@ -39,3 +39,6 @@ Acuan: `docs/designs/tahap-10-plan.md` Fitur A, E10-3, dan E10-8 (risiko order k
 - Hasil: vitest 711 lulus, build OK, pytest 992 lulus. Tes lama tidak diubah. Catatan: `setAccount` pada hook tidak memulihkan simbol terakhir per akun (jembatan lama tetap melakukannya); T13A-2 perlu memutuskan itu.
 
 ## Review (diisi perancang)
+
+## Review (Opus, 2026-11-12)
+LULUS. Commit 7c3a1cd menyentuh hanya App.tsx, layoutDoc.ts, useActiveSlot.ts dan tes baru; validate.ts, realKeys.ts, backend, order, bulk, bot tidak berubah. Tes keselamatan order (akun+simbol slot aktif) ada di activeSlot.test.tsx. Vitest 711, pytest 992, build lulus menurut laporan sesi.
