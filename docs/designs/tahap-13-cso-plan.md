@@ -1,6 +1,6 @@
 # Tahap 13: Audit keamanan `/cso --code` sebelum order real pertama
 
-Status: **DRAFT, menunggu persetujuan pengguna** (2026-11-16). Belum ada audit atau perbaikan yang dijalankan.
+Status: **DISETUJUI rencananya (2026-11-16); audit belum dijalankan.** Keputusan pengguna ada di GSTACK REVIEW REPORT.
 Sumber: TODOS "Tahap 7: sebelum order real pertama" (review T7A-5 hanya `/cso --paths` parsial). Aturan CLAUDE.md berlaku penuh.
 
 ## 1. Tujuan
@@ -31,6 +31,16 @@ Total ±4.300 baris pada modul inti backend, ditambah frontend. Keparahan memaka
 | A7 | Dependensi | P1 | `backend/pyproject.toml`, `frontend/package-lock.json` | `pip-audit` dan `npm audit --omit=dev`, lisensi (PineTS AGPL sudah tercatat). Hanya laporan; upgrade dikerjakan lewat tugas t16. |
 | A8 | Lain-lain sapuan `/cso` | P2 | seluruh repo | Rahasia di git history, log (apakah password/token tercatat?), `subprocess`/PowerShell injection di `terminals.py`/`account_admin.py`, deserialisasi, SQL string-format, dan skrip MQL5 baca-saja. |
 
+## 3a. Model ancaman (D2)
+Aplikasi tidak bisa dijangkau dari internet publik: server bind ke 127.0.0.1 dan hanya diakses lewat `tailscale serve`. Keparahan temuan dinilai terhadap penyerang realistis berikut:
+1. Perangkat tailnet yang dicuri atau terinfeksi, dengan atau tanpa cookie sesi.
+2. Malware lokal di PC (akses ke DB, backup, env `TRADEDESK_ALLOW_REAL`, dan terminal MT5).
+3. Skrip Pine pihak ketiga yang ditempel pengguna.
+4. Paket npm/pip yang disusupi.
+5. Situs web lain yang dibuka di browser yang sama (CSRF, Origin).
+
+Untuk area 2, aplikasi tidak bisa membela diri sepenuhnya. Temuan di area ini dinilai dari **dampak tambahan** yang ditimbulkan aplikasi, misalnya rahasia yang tersimpan polos.
+
 ## 4. Cara menjalankan
 **Fase 1, audit (sesi Opus terpisah, baca-saja).**
 1. Jalankan satu `/cso --code` penuh atas seluruh repo supaya ada baseline.
@@ -50,7 +60,8 @@ Keluaran fase ini adalah `docs/designs/tahap-13-cso-findings.md`. Untuk setiap t
 - [ ] 0 temuan KRITIS/TINGGI berstatus terbuka. Temuan SEDANG di A1/A2 ditutup atau diterima pengguna secara tertulis di findings.
 - [ ] Ada tes otomatis yang membuktikan order ke akun `real`/`contest` ditolak bila salah satu dari tiga lapis mati, untuk setiap jalur: order manual, ubah/tutup, bulk close, drag SL/TP, bot (termasuk setelah restart), dan WS (bila ada perintah trading).
 - [ ] Ada tes yang membuktikan saklar akun gugur bila login/server terminal berubah (identitas).
-- [ ] Rate-limit reauth/login efektif di belakang `tailscale serve` (F-01 tertutup).
+- [x] ~~F-01 tertutup~~: pengguna menerimanya sebagai RENDAH (D1, 2026-11-16).
+- [ ] Tes celah dari pemetaan `tests/test_real_keys.py` ditambahkan untuk bulk close, ubah SL/TP, replay trading, dan `/calc` (D3).
 - [ ] `pip-audit` dan `npm audit --omit=dev` tanpa TINGGI/KRITIS, atau ada pengecualian beralasan.
 - [ ] Verifikasi ulang fase 4 lulus, dan `/review` Opus atas kode order/akun tercatat.
 
@@ -154,12 +165,13 @@ Completion summary: Scope accepted as-is · premise table 6, unverified 0 · Ars
 | DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | — |
 
 - **OUTSIDE COVERAGE:** Codex, plan-review, disabled oleh pengaturan proyek.
-- **VERDICT:** Eng review selesai dengan keputusan terbuka. Audit dimulai setelah pengguna menjawab D1–D3 dan Q1–Q3.
+- **Jawaban pengguna (2026-11-16):**
+  - D1: F-01 **diterima sebagai RENDAH**. Butir gerbang §5 tentang F-01 dihapus.
+  - D2: **tambah model ancaman** (§3a).
+  - D3: **petakan tes yang ada**; gerbang §5 hanya menuntut tes untuk celah.
+  - Q1: audit **dibagi 3 sesi** (Opus A1+A2; dua sesi Sonnet baca-saja).
+  - Q2: temuan SEDANG di luar jalur uang/auth **masuk TODOS**.
+  - Q3: dependensi dev-only **ditunda**.
+- **VERDICT:** ENG CLEARED, siap menjalankan audit Fase 1 setelah pengguna memberi lampu hijau.
 
-**UNRESOLVED DECISIONS:**
-- D1 keparahan F-01 (terima RENDAH atau wajib ditutup)
-- D2 tambah model ancaman di §3
-- D3 petakan tes yang ada, gerbang §5 hanya untuk celah
-- Q1 bentuk sesi audit (dibagi atau 1 sesi Opus)
-- Q2 temuan SEDANG di luar A1/A2 (TODOS atau wajib)
-- Q3 upgrade dependensi dev-only (tunda atau ikut t16)
+NO UNRESOLVED DECISIONS
