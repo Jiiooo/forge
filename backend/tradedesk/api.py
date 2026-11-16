@@ -13,6 +13,7 @@ import io
 import sys
 import json
 import logging
+import math
 import re
 import time
 import uuid
@@ -68,6 +69,11 @@ TRADE_FLUSH_EVERY = 2            # flush event trading tiap 2 × 250 ms (≤ 2/d
 SYMBOL_INFO_CACHE_S = 60
 MAX_HISTORY_MS = 90 * 86_400_000
 MAX_PROFILE_MS = 7 * 86_400_000
+def floor_step(v: float, step: float) -> float:
+    """Bulatkan ke bawah ke kelipatan step (dipakai /calc dan cockpit)."""
+    return round(int(v / step + 1e-9) * step, 8) if step > 0 else v
+
+
 TRADE_DEFAULTS = {"max_lot": 1.0, "deviation": 10, "one_click": False}
 REQUEST_FIELDS = {   # field request yang boleh dikirim browser per jenis perintah
     "open": {"symbol", "side", "type", "volume", "price", "sl", "tp"},
@@ -887,28 +893,56 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         account(acc_id)
         side, symbol = body.get("side"), body.get("symbol")
         price, sl = body.get("price"), body.get("sl")
-        volume, risk_pct = body.get("volume"), body.get("risk_pct")
-        nums = [price, sl] + [x for x in (volume, risk_pct) if x is not None]
+        volume, risk_pct, risk_money = body.get("volume"), body.get("risk_pct"), body.get("risk_money")
+        basis = body.get("basis", "balance")
+        modes = [x for x in (volume, risk_pct, risk_money) if x is not None]
+        nums = [price, sl] + modes
         if side not in ("buy", "sell") or not isinstance(symbol, str) or not all(
-                isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 for x in nums):
-            raise HTTPException(422, "Isi simbol, arah, harga, SL, dan lot atau % risiko")
-        if (volume is None) == (risk_pct is None):
-            raise HTTPException(422, "Isi salah satu: lot atau % risiko")
+                isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x > 0
+                for x in nums):
+            raise HTTPException(422, "Isi simbol, arah, harga, SL, dan lot, % risiko, atau jumlah risiko (angka valid > 0)")
+        if len(modes) != 1:
+            raise HTTPException(422, "Isi tepat satu: lot, % risiko, atau jumlah risiko")
+        if basis not in ("balance", "equity"):
+            raise HTTPException(422, "basis harus balance atau equity")
         if risk_pct is not None and risk_pct > 100:
             raise HTTPException(422, "% risiko maksimal 100")
         reply = await st["sup"].calc_risk(acc_id, symbol=symbol, side=side, price=float(price), sl=float(sl),
                                           volume=None if volume is None else float(volume),
-                                          risk_pct=None if risk_pct is None else float(risk_pct))
+                                          risk_pct=None if risk_pct is None else float(risk_pct),
+                                          risk_money=None if risk_money is None else float(risk_money),
+                                          basis=basis)
         if not reply.ok:
             raise HTTPException(503, reply.error)
-        return reply.data
+        data = dict(reply.data)
+        # R3: batas Lot maks/volume_max di satu tempat (hanya mode risiko; mode lot memakai lot pengguna apa adanya)
+        vol, lpl = float(data.get("volume") or 0), data.get("loss_per_lot")
+        bv = float(data.get("basis_value") or 0)
+        if volume is None and lpl and float(lpl) > 0 and (bv > 0 or risk_money is not None):
+            info = await fresh_symbol_info(acc_id, symbol)
+            step, vmax, vmin = float(info["volume_step"]), float(info["volume_max"]), float(info["volume_min"])
+            max_lot = float(trade_settings(acc_id)["max_lot"])
+            target = float(risk_money) if risk_money is not None else bv * float(risk_pct) / 100
+            wanted = floor_step(target / float(lpl), step)      # lot sesuai target sebelum batas
+            new = floor_step(min(wanted, vmax, max_lot), step)
+            if new < wanted - 1e-9 and wanted >= vmin - 1e-9 and not (risk_money is not None and bv > 0 and risk_money > bv):
+                data["capped_by"] = "volume_max" if vmax <= max_lot else "max_lot"
+                if new < vmin - 1e-9:
+                    data.update(volume=0.0, risk_money=0.0, risk_pct=0.0, margin=0.0,
+                                note="Batas lot lebih kecil dari lot minimum")
+                else:
+                    data["volume"] = new
+                    data["risk_money"] = round(float(lpl) * new, 2)
+                    data["risk_pct"] = round(data["risk_money"] / bv * 100, 2) if bv else 0.0
+                    m = await st["sup"].calc_risk(acc_id, symbol=symbol, side=side, price=float(price),
+                                                  sl=float(sl), volume=new, risk_pct=None, basis=basis)
+                    if m.ok:
+                        data["margin"] = m.data.get("margin")
+        return data
 
     # ---------- cockpit multi-akun (T5-8): hanya menghitung, tidak mengirim apa pun ----------
     def cockpit_label(spec: AccountSpec) -> str:
         return f"{spec.id} · {spec.broker} {spec.login}"
-
-    def floor_step(v: float, step: float) -> float:
-        return round(int(v / step + 1e-9) * step, 8) if step > 0 else v
 
     async def cockpit_row(spec: AccountSpec, idea: dict) -> dict:
         row: dict = {"account_id": spec.id, "label": cockpit_label(spec), "broker_symbol": None, "entry": None,

@@ -65,7 +65,8 @@ class FakeMT5:
             return None
         profit = round(sum(p.profit for p in self.positions), 2)
         return SimpleNamespace(login=self.login, server=self.server, trade_mode=self.trade_mode,
-                               balance=10000.0, equity=10000.0 + profit, margin=0.0, margin_free=10000.0 + profit,
+                               balance=10000.0, equity=10000.0 + profit + getattr(self, "equity_bonus", 0.0), margin=0.0,
+                               margin_free=10000.0 + profit,
                                margin_level=0.0, profit=profit, currency="USD", leverage=200,
                                margin_mode=self.margin_mode)
 

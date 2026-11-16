@@ -367,18 +367,30 @@ class WorkerCore:
             return Reply(cmd.req_id, False, error=f"order_calc_profit gagal ({code}): {msg}")
         loss_per_lot = abs(float(per_lot))
         step, vmin, vmax = float(info.volume_step), float(info.volume_min), float(info.volume_max)
-        balance = float(getattr(ai, "balance", 0))
+        basis = "equity" if cmd.basis == "equity" else "balance"
+        balance = float(getattr(ai, basis, 0))
+        extra = {"loss_per_lot": loss_per_lot, "basis": basis, "basis_value": balance}
+        currency = str(getattr(ai, "currency", ""))
         volume = cmd.volume
-        if cmd.risk_pct is not None:
+        if cmd.risk_pct is not None or cmd.risk_money is not None:
             if loss_per_lot <= 0:
                 return Reply(cmd.req_id, False, error="SL sama dengan harga entry")
-            raw = balance * cmd.risk_pct / 100 / loss_per_lot
+            if cmd.risk_money is not None:
+                if balance > 0 and cmd.risk_money > balance:
+                    return Reply(cmd.req_id, True, {"volume": 0.0, "risk_money": 0.0, "risk_pct": 0.0, "margin": 0.0,
+                                                    "currency": currency, **extra,
+                                                    "note": f"Risiko {cmd.risk_money:g} lebih dari 100% basis ({basis})"})
+                raw = cmd.risk_money / loss_per_lot
+                label = f"Risiko {cmd.risk_money:g} {currency}".strip()
+            else:
+                raw = balance * cmd.risk_pct / 100 / loss_per_lot
+                label = f"Risiko {cmd.risk_pct:g}%"
             volume = min(vmax, int(raw / step + 1e-9) * step)
             volume = round(volume, 8)
             if volume < vmin:
                 return Reply(cmd.req_id, True, {"volume": 0.0, "risk_money": 0.0, "risk_pct": 0.0, "margin": 0.0,
-                                                "currency": str(getattr(ai, "currency", "")),
-                                                "note": f"Risiko {cmd.risk_pct:g}% terlalu kecil untuk lot minimum {vmin:g}"})
+                                                "currency": currency, **extra,
+                                                "note": f"{label} terlalu kecil untuk lot minimum {vmin:g}"})
         if volume is None:
             return Reply(cmd.req_id, False, error="Isi lot atau % risiko")
         margin = self.gw.order_calc_margin(otype, cmd.symbol, volume, cmd.price)
@@ -386,7 +398,7 @@ class WorkerCore:
         return Reply(cmd.req_id, True, {"volume": volume, "risk_money": risk,
                                         "risk_pct": round(risk / balance * 100, 2) if balance else 0.0,
                                         "margin": float(margin) if margin is not None else None,
-                                        "currency": str(getattr(ai, "currency", "")), "note": ""})
+                                        "currency": currency, **extra, "note": ""})
 
     def positions_fresh(self, cmd: GetPositions) -> Reply:
         pos = self.gw.positions_get()

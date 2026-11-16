@@ -127,6 +127,8 @@ class CalcRisk:
     sl: float
     volume: float | None = None
     risk_pct: float | None = None
+    risk_money: float | None = None   # mata uang akun
+    basis: str = "balance"            # balance | equity (basis untuk risk_pct dan persen aktual)
 
 
 # ---- worker -> supervisor ----

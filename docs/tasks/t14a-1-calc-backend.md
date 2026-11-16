@@ -19,9 +19,9 @@ Rencana: docs/designs/tahap-11-plan.md (baca §3 keputusan dan §10 ledger R1-R4
 5. Tes pytest: mode uang, basis equity, isfinite (inf, nan, bool, string), tepat-satu, potong max_lot + capped_by, properti seed tetap 500 kombinasi: risiko aktual <= target + 0,01. Regresi: respons mode volume/risk_pct lama tetap punya field lama; tes cockpit tetap lulus.
 
 ## Kriteria selesai
-- [ ] `backend/.venv/Scripts/python -m pytest -q` lulus
-- [ ] Semua butir Langkah 5 punya tes
-- [ ] Commit + `git push origin main`
+- [x] `backend/.venv/Scripts/python -m pytest -q` lulus
+- [x] Semua butir Langkah 5 punya tes
+- [x] Commit + `git push origin main`
 
 ## Berhenti dan lapor bila
 - Rencana tidak cocok dengan kode yang ada
@@ -29,5 +29,9 @@ Rencana: docs/designs/tahap-11-plan.md (baca §3 keputusan dan §10 ledger R1-R4
 - Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
 
 ## Laporan (diisi pelaksana)
+- Selesai: `CalcRisk` (+`risk_money`, `basis`), `Worker.calc_risk` (mode uang, basis balance/equity, respons +`loss_per_lot/basis/basis_value`), `api.calc` (isfinite, bukan bool, tepat satu mode, basis 422, potong `volume_max`/`max_lot` + `capped_by`, hitung ulang risiko dan margin), `floor_step` jadi fungsi modul. Fake MT5: `equity_bonus`. Tes baru: `tests/test_calc.py`.
+- pytest penuh: 1060 lulus.
+- Keputusan: pemotongan Lot maks hanya di mode risiko (`risk_pct`/`risk_money`); mode `volume` memakai lot pengguna apa adanya. `capped_by` dihitung dari lot sesuai target sebelum batas (worker sudah memotong ke vmax sendiri).
+- `bots.py` masih punya `floor_step` sendiri (di luar Lingkup, tidak disentuh).
 
 ## Review (diisi perancang)
