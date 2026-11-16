@@ -59,3 +59,6 @@ Keputusan/catatan:
 - Sinkron berkala 5 menit + dipicu bila posisi hilang dari snapshot (`request()`), dijalankan oleh `JournalSync.loop` di lifespan.
 - Event WS `journal_synced` diemit setelah sinkron manual, tetapi belum masuk `TRADE_EVENTS` (belum ada konsumen UI; T13B-3).
 - `test_push.py` flaky tidak muncul kali ini.
+
+## Review (Opus, 2026-11-16)
+LULUS. Commit 3486fd7: worker/supervisor hanya menambah perintah baca-saja `GetHistoryOrders` dan dua field balasan deal; jalur kirim order, bulk, bot tidak berubah; tidak ada impor dari `orders.py`. Tes E10-1 (tunda saat queued/sending, perintah di tengah sinkron menghentikan potongan berikutnya, restart melanjutkan), E10-2, E10-6, E10-7 ada. pytest 1006 + npm 735 lulus menurut laporan. Catatan untuk B2/B3: event `journal_synced` belum di `TRADE_EVENTS`; SL dari pending order tua bisa null (diterima). Uji sinkron terhadap MT5 demo nyata masuk T13-QA.
