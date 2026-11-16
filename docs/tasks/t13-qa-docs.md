@@ -68,3 +68,6 @@ Acuan: `docs/designs/tahap-10-plan.md` (Rencana tes), bagian Review di `docs/tas
 Bug: tidak ada bug baru ditemukan, tidak ada perubahan kode. Dokumen: panduan (bab 14 Multi-chart dan layout, bab 15 Jurnal, pemecahan masalah; pemecahan masalah jadi bab 16), instalasi (tzdata, journal-files), dua PDF dibangun ulang dengan `make-pdf` (A4, nomor halaman; berisi bagian baru), `CLAUDE.md`, `TODOS.md`.
 
 Tes penuh: pytest 1022 lulus, npm test lulus, npm run build lulus.
+
+## Review (Opus, 2026-11-16)
+LULUS dengan sisa. Commit 5c381e2 hanya dokumen/PDF/CLAUDE.md/TODOS.md, tanpa kode. Uji dilakukan tanpa MT5 dan tanpa order. Sisa (di TODOS, tugas pengguna): 4 chart live + sinkron waktu, sinkron jurnal terhadap terminal demo, uji HP fisik, "Lampirkan ke trade…" dari UI, sinkron tab kedua dan autosave mati di UI. Tahap 10 selesai di PC.
