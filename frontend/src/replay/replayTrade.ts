@@ -32,7 +32,7 @@ export function visibleExits(deals: TradeDeal[], cursorTime: number | null): Tra
   return exitDeals(deals).filter((d) => cursorTime >= d.time_ms)   // kursor = awal bar: tidak pernah membocorkan lebih awal
 }
 
-export interface SltpRow { time_ms: number; sl: number | null; tp: number | null; prev_sl: number | null; prev_tp: number | null; exact: number }
+export interface SltpRow { time_ms: number; sl: number | null; tp: number | null; prev_sl: number | null; prev_tp: number | null; exact: number; source?: string }
 export interface SltpSegment { from: number; to: number; price: number; kind: 'sl' | 'tp'; exact: boolean; changed: boolean }
 
 /** D10: segmen SL/TP bertangga. Perubahan dengan time_ms > cursor tidak ditampilkan; segmen terakhir berakhir di min(cursor, end).
@@ -47,7 +47,7 @@ export function sltpSegments(rows: SltpRow[], open_ms: number, end_ms: number, c
     let price = initial[kind], from = open_ms, exact = true, changed = false
     const flush = (to: number) => { if (price != null && to > from) out.push({ from, to, price, kind, exact, changed }) }
     for (const r of sorted) {
-      const isBase = r.prev_sl === null && r.prev_tp === null
+      const isBase = r.source !== undefined ? r.source === 'awal' : (r.prev_sl === null && r.prev_tp === null)   // SL dipasang belakangan (prev null) bukan baseline
       const v = r[kind]
       if (isBase) { if (r.time_ms <= open_ms || price == null) { price = v; } continue }
       if (v === price) continue

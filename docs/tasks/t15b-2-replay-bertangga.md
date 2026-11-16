@@ -33,3 +33,7 @@ Replay trade menggambar SL/TP sesuai riwayat perubahan, tanpa membocorkan peruba
 - Screenshot TIDAK dibuat: replay butuh candle dari terminal MT5 dan instance uji tanpa MT5 tidak punya candle. Perlu cek visual oleh pengguna/perancang.
 
 ## Review (diisi perancang)
+
+**Review Opus (2026-11-16): LULUS dengan perbaikan kecil.**
+- Diperbaiki Opus: baris dengan prev_sl/prev_tp null dikira baseline, sehingga SL yang dipasang belakangan (posisi dibuka tanpa SL) digambar sejak entry. Kini baseline = `source === 'awal'`; tes ditambah.
+- Sisa: cek visual di chart dengan terminal demo (screenshot belum ada, instance uji tanpa MT5 tidak punya candle); masuk T15-QA.

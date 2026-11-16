@@ -94,3 +94,14 @@ describe('sltpSegments (T15B-2, D10)', () => {
     expect(of(s, 'sl')[1].exact).toBe(false)
   })
 })
+
+describe('sltpSegments: SL dipasang belakangan (review Opus)', () => {
+  it('posisi tanpa SL/TP lalu SL dipasang: segmen mulai di waktu pemasangan, bukan di entry', () => {
+    const rows = [
+      { time_ms: 1000, sl: null, tp: null, prev_sl: null, prev_tp: null, exact: 1, source: 'awal' },
+      { time_ms: 5000, sl: 90, tp: null, prev_sl: null, prev_tp: null, exact: 1, source: 'luar' },
+    ]
+    const segs = sltpSegments(rows, 1000, 9000, 9000, { sl: null, tp: null })
+    expect(segs).toEqual([{ from: 5000, to: 9000, price: 90, kind: 'sl', exact: true, changed: true }])
+  })
+})
