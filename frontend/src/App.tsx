@@ -67,6 +67,10 @@ import { JournalPage } from './journal/JournalPage'
 import { AttachDialog } from './journal/AttachDialog'
 import { openInChartPrefs } from './journal/openChart'
 import type { JournalTrade } from './api'
+import { Button } from './components/Button'
+import { Modal } from './components/Modal'
+import { ReplayTradeMarks } from './replay/ReplayTradeMarks'
+import { startMs, tfForDuration, type TradeDeal } from './replay/replayTrade'
 import './App.css'
 
 export default function App() {
@@ -195,6 +199,39 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const dprefs: DrawingPrefs = prefs?.drawing ?? DEFAULT_DRAWING
   const replay = useReplay(accountId, perNow.symbol, perNow.tf)
   const replaying = replay.mode !== 'off'
+  // T14B-2: "Replay trade ini". Alur: konfirmasi (bila replay aktif) → set akun/simbol/TF → effect menunggu prefs berlaku → startAt.
+  const [rtConfirm, setRtConfirm] = useState<JournalTrade | null>(null)
+  const [rtReq, setRtReq] = useState<{ trade: JournalTrade; tf: Tf; start: number } | null>(null)
+  const [rtMarks, setRtMarks] = useState<{ trade: JournalTrade; tf: Tf; deals: TradeDeal[] } | null>(null)
+  const [rtMsg, setRtMsg] = useState('')
+  const launchReplayTrade = (t: JournalTrade) => {
+    if (!t.symbol || !t.open_ms) return
+    const sym = t.symbol, open = t.open_ms
+    const tf = tfForDuration((t.close_ms ?? Date.now()) - open)
+    setRtConfirm(null); setRtMsg(''); setRtMarks(null)
+    setRtReq({ trade: t, tf, start: startMs(open, tf) })
+    updatePrefs((p) => {
+      const n = openInChartPrefs(p, t.account_id, sym)
+      return { ...n, perAccount: { ...n.perAccount, [t.account_id]: { ...n.perAccount[t.account_id], tf } } }
+    })
+    setJournalOpen(false); setView('chart')
+  }
+  const askReplayTrade = (t: JournalTrade) => { if (replay.mode !== 'off') setRtConfirm(t); else launchReplayTrade(t) }
+  useEffect(() => {
+    if (!rtReq) return
+    const { trade, tf, start } = rtReq
+    if (accountId !== trade.account_id || perNow.symbol !== trade.symbol || perNow.tf !== tf) return
+    setRtReq(null)
+    replay.pickBar(start)
+    setRtMsg(`Replay trade #${trade.position_id}: mulai 100 bar sebelum entry (${tf}). Jika bar sebelum itu tak tersedia, replay mulai dari bar tertua.`)
+    api.journal.deals(trade.account_id, trade.position_id, trade.seq).then(
+      (r) => setRtMarks({ trade, tf, deals: r.deals }), (e: Error) => setRtMsg(`Penanda trade tidak termuat: ${e.message}`))
+  }, [rtReq, accountId, perNow.symbol, perNow.tf])   // eslint-disable-line react-hooks/exhaustive-deps
+  const prevRtMode = useRef(replay.mode)
+  useEffect(() => {   // penanda hilang saat replay ditutup
+    if (prevRtMode.current === 'play' && replay.mode === 'off') { setRtMarks(null); setRtMsg('') }
+    prevRtMode.current = replay.mode
+  }, [replay.mode])
   const alerts = useAlerts(accountId, display, digits)
   useEffect(() => {   // Alt+A = tambah alert (bebas dari shortcut alat gambar)
     const onKey = (e: KeyboardEvent) => {
@@ -381,6 +418,10 @@ function Main({ onLogout }: { onLogout: () => void }) {
                         digits={digits(per.symbol)} hidden={replaying} locked={!!drawings.activeTool}
                         onMove={(kind, price) => setDraftMove((m) => ({ nonce: (m?.nonce ?? 0) + 1, kind, price }))} />
             <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
+            {rtMarks && replay.mode === 'play' && rtMarks.trade.account_id === accountId && rtMarks.trade.symbol === per.symbol && (
+              <ReplayTradeMarks chart={chart} trade={rtMarks.trade} deals={rtMarks.deals} tf={rtMarks.tf} cursorTime={replay.state.cursorTime} digits={digits(per.symbol)} />
+            )}
+            {rtMsg && replay.mode === 'play' && <div className="chart-error ok" role="status" onClick={() => setRtMsg('')}>{rtMsg} <X size={12} aria-hidden /></div>}
             {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} <X size={12} aria-hidden /></div>}
             {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
             <FloatingProps drawings={drawings} onAlert={replaying ? undefined : () => setDialog('drawingalert')}>
@@ -514,7 +555,14 @@ function Main({ onLogout }: { onLogout: () => void }) {
                        }
                        if (t.open_ms) setScrollTo(t.open_ms)
                        setJournalOpen(false); setView('chart')
-                     }} />
+                     }}
+                     onReplayTrade={askReplayTrade} />
+      )}
+      {rtConfirm && (
+        <Modal title="Ganti replay?" onClose={() => setRtConfirm(null)}
+               footer={<><Button variant="ghost" onClick={() => setRtConfirm(null)}>Batal</Button><Button variant="primary" onClick={() => launchReplayTrade(rtConfirm)}>Ganti replay</Button></>}>
+          Replay yang sedang berjalan ditutup dan posisi simulasinya di-Flat, lalu replay trade #{rtConfirm.position_id} dimulai.
+        </Modal>
       )}
       {attachBlob && <AttachDialog accountId={accountId} symbol={per.symbol} blob={attachBlob} onClose={() => setAttachBlob(null)} />}
       {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} <X size={12} aria-hidden /></div>}

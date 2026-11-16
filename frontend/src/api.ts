@@ -313,6 +313,8 @@ const journal = {
   putNote: (account: string, position: number, seq: number, body: { note: string; tags: string[]; version: number }) =>
     req<JournalNote>('PUT', `/journal/notes/${q(account)}/${position}?seq=${seq}`, body, true),
   files: (account: string, position: number, seq: number) => req<{ files: JournalFile[] }>('GET', `/journal/files/${q(account)}/${position}?seq=${seq}`),
+  deals: (account: string, position: number, seq: number) =>
+    req<{ deals: { ticket: number; time_ms: number; entry: string; side: string; price: number; volume: number; profit: number }[] }>('GET', `/journal/trades/${q(account)}/${position}/deals?seq=${seq}`),
   fileUrl: (id: string) => `/api/journal/files/${id}`,
   upload: uploadJournalFile,
   deleteFile: (id: string) => req<{ ok: boolean }>('DELETE', `/journal/files/${id}`, undefined, true),

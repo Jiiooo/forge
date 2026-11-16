@@ -18,11 +18,14 @@ export function uploadErrorMessage(e: unknown): string {
   return (e as Error).message
 }
 
-export function TradeDetail({ trade, accountName, tagSuggestions, onClose, onChanged, onOpenChart }: {
+export function TradeDetail({ trade, accountName, tagSuggestions, onClose, onChanged, onOpenChart, onReplayTrade, replayDisabled }: {
   trade: JournalTrade; accountName: string; tagSuggestions: string[]
   onClose: () => void; onChanged: (patch: Partial<JournalTrade>) => void
   onOpenChart: (t: JournalTrade) => void
+  onReplayTrade?: (t: JournalTrade) => void
+  replayDisabled?: string   // alasan tombol "Replay trade ini" nonaktif (mis. akun tidak aktif)
 }) {
+  const noReplay = replayDisabled ?? (!trade.symbol || !trade.open_ms ? 'Trade tanpa simbol/waktu buka' : undefined)
   const [note, setNote] = useState(trade.note)
   const [tags, setTags] = useState<string[]>(trade.tags)
   const [tagInput, setTagInput] = useState('')
@@ -108,7 +111,13 @@ export function TradeDetail({ trade, accountName, tagSuggestions, onClose, onCha
         <dt>R</dt><dd title={trade.r_multiple == null ? 'Tanpa SL awal' : undefined}>{fmtR(trade.r_multiple)}</dd>
         <dt>Sumber</dt><dd>{trade.source ?? '—'}</dd>
       </dl>
-      <Button variant="secondary" onClick={() => onOpenChart(trade)}>Buka di chart</Button>
+      <div className="jr-row">
+        <Button variant="secondary" onClick={() => onOpenChart(trade)}>Buka di chart</Button>
+        {onReplayTrade && (
+          <Button variant="secondary" disabled={!!noReplay} title={noReplay} onClick={() => onReplayTrade(trade)}>Replay trade ini</Button>
+        )}
+      </div>
+      {noReplay && onReplayTrade && <div className="jr-note-s">{noReplay}</div>}
 
       <h4 className="jr-h">Catatan</h4>
       <textarea className="jr-note" aria-label="Catatan trade" rows={5} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)} />

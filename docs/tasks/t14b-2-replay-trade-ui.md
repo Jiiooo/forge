@@ -29,5 +29,13 @@ Dari detail trade Jurnal, satu tombol membuka replay di akun+simbol trade itu de
 - Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
 
 ## Laporan (diisi pelaksana)
+Selesai (Sonnet, 2026-11-16). `npm test` 779 lulus, `npm run build` lulus.
+- Baru: `replay/replayTrade.ts` (tfForDuration, startMs, exitDeals, visibleExits), `replay/ReplayTradeMarks.tsx` (overlay terkunci `tdReplayTrade`: panah entry, x exit, segmen SL/TP; "TP tidak diketahui" bila TP null), `replay/replayTrade.test.tsx`.
+- Diubah: `TradeDetail.tsx` (tombol + alasan nonaktif), `JournalPage.tsx` (akun tak terdaftar → "Akun tidak aktif"), `App.tsx` (konfirmasi Modal bila replay aktif, set akun/simbol/TF lewat `openInChartPrefs`, effect menunggu prefs berlaku lalu mulai, ambil deals, penanda hilang saat replay ditutup).
+- Penyimpangan dari Lingkup: (1) `api.ts` ditambah `api.journal.deals` (T14B-1 hanya menambah tipe). (2) `useReplay.ts` TIDAK diubah: `cursorTime` sudah ada di `replay.state.cursorTime`; mulai replay memakai `replay.pickBar` (= startAt) yang sudah diekspos.
+- Exit tampil bila `cursorTime >= time_ms` (kursor = awal bar, jadi tak pernah bocor lebih awal). Segmen SL/TP hanya memanjang ke exit terakhir setelah exit itu terlihat.
+- Riwayat bar kurang: perilaku controller (mulai dari bar tertua) + pesan umum; pesan spesifik "Riwayat M1 hanya sampai …" belum ada.
+- Tidak diuji otomatis: alur konfirmasi di App (integrasi berat; dicakup T14-QA). Screenshot ditunda ke T14-QA (instance uji tanpa candle).
 
+## Review (diisi perancang)
 ## Review (diisi perancang)

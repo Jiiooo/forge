@@ -23,9 +23,10 @@ const tradeKey = (t: Pick<JournalTrade, 'account_id' | 'position_id' | 'seq'>) =
 const SOURCE_LABEL: Record<string, string> = { manual: 'manual', bot: 'bot', lain: 'lain' }
 const srcOf = (s: string | null) => (s ? SOURCE_LABEL[s.split(':')[0]] ?? s : '—')
 
-export function JournalPage({ accounts, health, onClose, onOpenChart }: {
+export function JournalPage({ accounts, health, onClose, onOpenChart, onReplayTrade }: {
   accounts: Account[]; health: Record<string, Health>
   onClose: () => void; onOpenChart: (t: JournalTrade) => void
+  onReplayTrade?: (t: JournalTrade) => void
 }) {
   const [filter, setFilter] = useState<JournalFilterState>(loadFilter)
   const [stats, setStats] = useState<JournalStats | null>(null)
@@ -210,7 +211,8 @@ export function JournalPage({ accounts, health, onClose, onOpenChart }: {
           {sel && (
             <div className={narrow ? 'jr-sheet' : 'jr-side'}>
               <TradeDetail trade={sel} accountName={accName(sel.account_id)} tagSuggestions={tagSuggestions}
-                           onClose={() => setSelected(null)} onChanged={(p) => patchTrade(sel, p)} onOpenChart={onOpenChart} />
+                           onClose={() => setSelected(null)} onChanged={(p) => patchTrade(sel, p)} onOpenChart={onOpenChart}
+                           onReplayTrade={onReplayTrade} replayDisabled={accounts.some((a) => a.id === sel.account_id) ? undefined : 'Akun tidak aktif'} />
             </div>
           )}
         </div>
