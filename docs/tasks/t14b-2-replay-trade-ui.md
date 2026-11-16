@@ -39,3 +39,5 @@ Selesai (Sonnet, 2026-11-16). `npm test` 779 lulus, `npm run build` lulus.
 
 ## Review (diisi perancang)
 ## Review (diisi perancang)
+
+Review Opus (2026-11-16): **LULUS dengan sisa.** Logika murni teruji (tabel TF, startMs, exit tersembunyi), tanpa jalur order. Catatan: kursor = awal bar, jadi exit di tengah bar baru tampil di bar berikutnya (konservatif, tidak membocorkan). 100 bar dihitung dari waktu, jadi akhir pekan mengurangi bar konteks (dapat diterima). Sisa ke T14-QA: screenshot dengan candle demo, konfirmasi saat replay aktif (belum ada tes otomatis di App).
