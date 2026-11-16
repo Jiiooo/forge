@@ -264,6 +264,18 @@ describe('OrderPanel risiko + lot otomatis (T14A-2)', () => {
     await waitFor(() => expect(calc.mock.calls.length).toBe(n + 1), { timeout: 2000 })
   })
 
+  it('QA T14: note lot minimum menampilkan risiko lot yang ada di kolom, bukan 0', async () => {
+    const { calc } = mount()
+    await ready()
+    calc.mockResolvedValue({ ...R, volume: 0, risk_money: 0, risk_pct: 0, margin: 0, note: 'Risiko 1% terlalu kecil untuk lot minimum 0.01' })
+    fireEvent.change(screen.getByLabelText('Lot'), { target: { value: '0.01' } })
+    fireEvent.click(screen.getByLabelText(/Lot otomatis/))
+    fireEvent.change(screen.getByLabelText('SL'), { target: { value: '4170' } })
+    await waitFor(() => expect(screen.getByText(/Risiko: 5,00 USD \(0.05%\)/)).toBeTruthy(), { timeout: 2000 })
+    expect(screen.getByText(/lot 0.01 tetap/)).toBeTruthy()
+    expect(lot()).toBe('0.01')
+  })
+
   it('mengetik lot atau +/- mematikan sakelar', async () => {
     mount()
     await ready()

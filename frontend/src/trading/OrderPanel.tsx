@@ -197,13 +197,20 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
     if (!v || !Number.isFinite(v) || v <= 0) return null
     return riskMode === '%' ? { risk_pct: v } : { risk_money: v }
   }
+  /** Hasil berupa note (mis. risiko < lot minimum): lot di kolom tidak diubah, jadi tampilkan risiko lot itu, bukan 0. */
+  const forCurrentLot = (r: CalcResult): CalcResult => {
+    if (!r.note || !r.loss_per_lot || !Number.isFinite(volume) || volume <= 0) return r
+    const rm = Math.round(r.loss_per_lot * volume * 100) / 100
+    return { ...r, volume, risk_money: rm, risk_pct: r.basis_value ? Math.round(rm / r.basis_value * 10000) / 100 : 0,
+             margin: null, note: `${r.note}; lot ${volume} tetap` }
+  }
   const noteText = (r: CalcResult) => [r.note, capText(r, settings?.max_lot)].filter(Boolean).join(' · ')
 
   const lotFromRisk = () => {
     const e = entryFor(), ra = riskArg()
     if (!spec || !e || !ra) { setError(`Isi harga, SL, dan ${riskMode === '%' ? '% risiko' : 'jumlah risiko'} dulu`); return }
     api.calc({ account_id: accountId, symbol, side: e.side, price: e.price, sl: slV!, basis, ...ra }).then((r) => {
-      setRisk(r); setCalcFail(false)
+      setRisk(forCurrentLot(r)); setCalcFail(false)
       if (r.note) setError(r.note)
       else { setError(''); setLot(String(r.volume)) }
     }, (er: Error) => setError(er.message))
@@ -218,7 +225,7 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
     const t = window.setTimeout(() => {
       api.calc({ account_id: accountId, symbol, side: e.side, price: e.price, sl: slV!, basis, ...ra }).then((r) => {
         if (dead) return
-        setRisk(r); setCalcFail(false)
+        setRisk(forCurrentLot(r)); setCalcFail(false)
         if (!r.note) setLot(String(r.volume))
       }, () => { if (!dead) setCalcFail(true) })
     }, 400)
