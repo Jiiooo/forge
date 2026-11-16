@@ -1,0 +1,31 @@
+# Tugas: T15B-2 garis SL/TP bertangga di replay trade
+
+Status: SIAP
+Perancang: Opus · Pelaksana: Sonnet
+Rencana: docs/designs/tahap-12-plan.md (baca §3 keputusan D1-D11 dan §9 ledger R1-R2, P1-P2)
+
+## Tujuan
+Replay trade menggambar SL/TP sesuai riwayat perubahan, tanpa membocorkan perubahan setelah kursor.
+
+## Lingkup
+- Boleh: `frontend/src/replay/ReplayTradeMarks.tsx`, `replayTrade.ts`, `App.tsx` (ambil data sltp saat mulai replay trade), tes.
+- Tidak boleh: backend, controller kecuali yang sudah diekspos.
+
+## Langkah
+1. `replayTrade.ts`: `sltpSegments(rows, open_ms, end_ms, cursor)` -> segmen {from,to,price,kind}; perubahan dengan time_ms > cursor tidak ditampilkan; segmen terakhir berakhir di min(cursor, end). Fallback ke `initial_sl/tp` datar bila riwayat kosong.
+2. Overlay menggambar tiap segmen + tanda kecil di titik perubahan; `exact=0` digambar putus-putus.
+3. Tes: segmen dari riwayat, masa depan tersembunyi, fallback, null SL (segmen putus).
+
+## Kriteria selesai
+- [ ] `npm test` dan `npm run build` lulus
+- [ ] Screenshot instance uji di `docs/tasks/t15-shots/`
+- [ ] Commit + push
+
+## Berhenti dan lapor bila
+- Rencana tidak cocok dengan kode yang ada
+- Butuh keputusan pengguna, atau perlu menyentuh orders.py / submit / kunci real / jalur order
+- Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
+
+## Laporan (diisi pelaksana)
+
+## Review (diisi perancang)

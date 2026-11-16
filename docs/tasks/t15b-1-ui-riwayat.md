@@ -1,0 +1,31 @@
+# Tugas: T15B-1 UI riwayat SL/TP + filter disiplin
+
+Status: SIAP
+Perancang: Opus · Pelaksana: Sonnet
+Rencana: docs/designs/tahap-12-plan.md (baca §3 keputusan D1-D11 dan §9 ledger R1-R2, P1-P2)
+
+## Tujuan
+Detail trade menampilkan Riwayat SL/TP; Jurnal punya filter dan angka tanda disiplin.
+
+## Lingkup
+- Boleh: `frontend/src/journal/*`, `frontend/src/api.ts`, CSS, tes Vitest.
+- Tidak boleh: backend, panel order, replay.
+
+## Langkah
+1. TradeDetail: bagian "Riwayat SL/TP" (waktu lokal, SL lama -> baru, TP lama -> baru, sumber: TradeDesk/Bot/Luar/Awal/Terdeteksi saat start). `exact=0` -> label "waktu tidak pasti (server mati)". `compacted` -> "riwayat dipadatkan". Kosong -> "Belum ada riwayat (posisi dibuka sebelum Tahap 12 atau saat server mati)".
+2. Badge "SL dilebarkan" / "SL ke impas" di baris trade dan detail.
+3. Filter di JournalPage + angka di statistik. Teks fakta saja, tanpa saran.
+4. Tes Vitest butir 1-3; HP 375 px tanpa overflow.
+
+## Kriteria selesai
+- [ ] `npm test` dan `npm run build` lulus
+- [ ] Commit + push
+
+## Berhenti dan lapor bila
+- Rencana tidak cocok dengan kode yang ada
+- Butuh keputusan pengguna, atau perlu menyentuh orders.py / submit / kunci real / jalur order
+- Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
+
+## Laporan (diisi pelaksana)
+
+## Review (diisi perancang)
