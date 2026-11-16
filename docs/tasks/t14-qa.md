@@ -53,3 +53,5 @@ Tahap 11 teruji (DB uji + akun demo) dan terdokumentasi.
 Belum dikerjakan: pytest/npm test/build, uji DB uji, uji nyata demo (kalkulator vs hitungan manual, 1 order demo, replay 2 trade), screenshot, uji HP 375 px, `docs/instalasi-laptop-baru.md` (tidak perlu bila tak ada perubahan), PDF panduan (`docs/pdf/`), commit + push. Uji demo butuh terminal menyala: perlu izin pengguna.
 
 ## Review (diisi perancang)
+
+Review Opus (2026-11-16): **LULUS dengan sisa. Tahap 11 selesai di PC.** Kalkulator cocok dengan hitungan manual di 3 simbol (termasuk konversi JPY), risiko aktual ≤ target; order demo $4,14 ≤ $5; geser garis draf tidak mengirim perintah; replay trade dan konfirmasi ganti replay lulus. Sisa: (1) temuan lot otomatis saat note menampilkan "0,00 USD" padahal lot lama tetap (perbaikan kecil, menunggu persetujuan); (2) replay partial close, uji sentuh HP, dan apakah viewport replay mengikuti kursor: tugas pengguna (TODOS).
