@@ -219,3 +219,67 @@ def test_api_status_and_rate_limit(api):
     ok = api.post("/api/journal/sync/ex1", json={}, headers=H)
     assert ok.status_code == 200 and ok.json()["result"] in ("ok", "deferred", "busy", "error")
     assert api.post("/api/journal/sync/ex1", json={}, headers=H).status_code == 429
+
+
+# ---------- T14B-1: TP awal + deal per trade ----------
+def put_cmd_levels(db, cid, pos, sl=None, tp=None):
+    CommandStore(db).close()
+    con = sqlite3.connect(db)
+    con.execute("INSERT INTO commands (client_id, account_id, kind, request, status, created_at, expires_at, position_ticket, order_ticket)"
+                " VALUES (?,?,?,?,?,1,2,?,?)", (cid, ACC, "open", json.dumps({"sl": sl, "tp": tp}), "FILLED", pos, None))
+    con.commit()
+    con.close()
+
+
+def test_tp_source_priority(store, tmp_path):
+    db = tmp_path / "td.db"
+    for pid, order in ((1, 101), (2, 102), (3, 103)):
+        store.upsert_deals(ACC, [deal(order, pid, 0, 0, 1.0, 1.10, 1000, order=order),
+                                 deal(order + 10, pid, 1, 1, 1.0, 1.12, 2000, profit=20)])
+    put_cmd_levels(db, "c1xxxxxx", 1, sl=1.09, tp=1.15)
+    store.rebuild_positions(ACC, [1, 2, 3], {101: 1.05}, {101: 1.30, 102: 1.20})
+    got = {t["position_id"]: t for t in store.trades(ACC)}
+    assert (got[1]["initial_tp"], got[1]["tp_source"]) == (1.15, "commands")      # commands menang atas history
+    assert (got[2]["initial_tp"], got[2]["tp_source"]) == (1.20, "history")
+    assert (got[3]["initial_tp"], got[3]["tp_source"]) == (None, None)
+    store.rebuild_positions(ACC, [2])                                             # tanpa data order: TP tersimpan dipertahankan
+    assert {t["position_id"]: t for t in store.trades(ACC)}[2]["tp_source"] == "history"
+
+
+def test_migration_twice_backfills_from_commands_only(tmp_path):
+    db = tmp_path / "old.db"
+    s = JournalStore(db)
+    s.upsert_deals(ACC, [deal(1, 1, 0, 0, 1.0, 1.10, 1000), deal(2, 1, 1, 1, 1.0, 1.12, 2000)])
+    s.upsert_deals(ACC, [deal(3, 2, 0, 0, 1.0, 1.10, 1000), deal(4, 2, 1, 1, 1.0, 1.12, 2000)])
+    s.rebuild_positions(ACC, [1, 2])
+    s.close()
+    con = sqlite3.connect(db)                       # jadikan skema lama: buang kolom TP
+    con.execute("ALTER TABLE journal_trades DROP COLUMN initial_tp")
+    con.execute("ALTER TABLE journal_trades DROP COLUMN tp_source")
+    con.commit()
+    con.close()
+    put_cmd_levels(db, "c1xxxxxx", 1, tp=1.15)
+    for _ in range(2):                              # idempoten
+        s = JournalStore(db)
+        got = {t["position_id"]: t for t in s.trades(ACC)}
+        assert (got[1]["initial_tp"], got[1]["tp_source"]) == (1.15, "commands")
+        assert (got[2]["initial_tp"], got[2]["tp_source"]) == (None, None)
+        s.close()
+
+
+def test_deals_endpoint_partial_close_and_404(api, tmp_path):
+    s = JournalStore(tmp_path / "td.db")
+    d = lambda *a, **k: {**deal(*a, **k), "account_id": "ex1"}   # noqa: E731
+    s.upsert_deals("ex1", [d(1, 10, 0, 0, 1.0, 1.10, 1000), d(3, 10, 1, 1, 0.6, 1.12, 3000, profit=12),
+                           d(2, 10, 1, 1, 0.4, 1.11, 2000, profit=4), d(9, 10, 2, 2, 100, 0, 500)])
+    s.rebuild_positions("ex1", [10])
+    s.close()
+    r = api.get("/api/journal/trades/ex1/10/deals")
+    assert r.status_code == 200
+    ds = r.json()["deals"]
+    assert [(x["time_ms"], x["entry"], x["side"], x["volume"]) for x in ds] == [
+        (1000, "in", "buy", 1.0), (2000, "out", "sell", 0.4), (3000, "out", "sell", 0.6)]
+    assert api.get("/api/journal/trades/ex1/10/deals?seq=5").status_code == 404
+    assert api.get("/api/journal/trades/ex1/99/deals").status_code == 404
+    assert api.get("/api/journal/trades/nope/10/deals").status_code == 404
+    assert "initial_tp" in api.get("/api/journal/trades?accounts=ex1").json()["trades"][0]

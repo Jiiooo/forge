@@ -247,7 +247,7 @@ const q = encodeURIComponent
 export interface JournalTrade {
   account_id: string; position_id: number; seq: number; symbol: string | null; side: string | null
   open_ms: number | null; close_ms: number | null; volume: number; open_price: number; close_price: number | null
-  initial_sl: number | null; net: number; r_multiple: number | null; source: string | null; status: string
+  initial_sl: number | null; initial_tp?: number | null; tp_source?: string | null; net: number; r_multiple: number | null; source: string | null; status: string
   note: string; tags: string[]; note_version: number; files: number; currency: string
 }
 export interface JournalFilter { accounts?: string[]; from?: number | null; to?: number | null; symbol?: string; source?: string; tag?: string }

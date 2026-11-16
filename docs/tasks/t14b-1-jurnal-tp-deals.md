@@ -28,5 +28,10 @@ Jurnal menyimpan TP awal dan menyediakan daftar deal entry/exit per trade untuk 
 - Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
 
 ## Laporan (diisi pelaksana)
+- Selesai. pytest penuh: 1063 lulus (3 tes baru di tests/test_journal.py).
+- `journal.py`: migrasi idempoten `_migrate_tp` (kolom `initial_tp`, `tp_source`; backfill hanya dari `commands` lokal, tanpa MT5, hanya saat kolom baru ditambahkan); `command_tp`; `rebuild_positions(..., orders_tp)` dengan prioritas commands > history > nilai tersimpan; sinkron mengumpulkan `tp` dari history orders; `trade_deals()`.
+- `api.py`: `GET /api/journal/trades/{account_id}/{position_id}/deals?seq=` (404 akun/trade tak ada); `/journal/trades` otomatis memuat `initial_tp`, `tp_source` (SELECT t.*). `frontend/src/api.ts`: tipe saja.
+- Worker tidak diubah (`history_orders` sudah mengirim `tp`). CSV ekspor tidak diubah (di luar lingkup).
+- Catatan: deal INOUT pemecah trade muncul di kedua trade bertetangga (sebagai exit dan entry).
 
 ## Review (diisi perancang)

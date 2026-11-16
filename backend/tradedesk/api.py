@@ -558,6 +558,13 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             raise HTTPException(422, f"Maks {JOURNAL_MAX_TAGS} tag")
         return out
 
+    @api.get("/journal/trades/{account_id}/{position_id}/deals")
+    def journal_trade_deals(account_id: str, position_id: int, seq: int = Query(0, ge=0)) -> dict:
+        if account_id not in st["specs"]:
+            raise HTTPException(404, f"Akun tidak dikenal: {account_id}")
+        _journal_trade(account_id, position_id, seq)
+        return {"deals": st["journal_store"].trade_deals(account_id, position_id, seq)}
+
     @api.put("/journal/notes/{account_id}/{position_id}", dependencies=[Depends(require_csrf)])
     def journal_put_note(account_id: str, position_id: int, body: dict = Body(...), seq: int = Query(0, ge=0)) -> dict:
         _journal_trade(account_id, position_id, seq)

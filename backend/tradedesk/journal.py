@@ -190,6 +190,24 @@ class JournalStore:
             self.conn.execute("PRAGMA busy_timeout=5000")
             for stmt in SCHEMA:
                 self.conn.execute(stmt)
+            self._migrate_tp()
+
+    def _migrate_tp(self) -> None:
+        """D10: kolom initial_tp/tp_source (idempoten), backfill trade lama HANYA dari commands lokal (R4)."""
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(journal_trades)")}
+        added = False
+        for col, ddl in (("initial_tp", "REAL"), ("tp_source", "TEXT")):
+            if col not in cols:
+                self.conn.execute(f"ALTER TABLE journal_trades ADD COLUMN {col} {ddl}")
+                added = True
+        if not added:
+            return
+        rows = self.conn.execute("SELECT account_id, position_id FROM journal_trades WHERE seq=0 AND initial_tp IS NULL").fetchall()
+        for acc, pid in rows:
+            tp = self._command_level(acc, pid, None, "tp", locked=True)
+            if tp:
+                self.conn.execute("UPDATE journal_trades SET initial_tp=?, tp_source='commands' WHERE account_id=? AND position_id=? AND seq=0",
+                                  (tp, acc, pid))
 
     def close(self) -> None:
         with self.lock:
@@ -240,17 +258,31 @@ class JournalStore:
         except sqlite3.OperationalError:   # tabel milik modul lain belum ada (mis. di tes)
             return []
 
-    def command_sl(self, account_id: str, position_id: int, order_ticket: int | None) -> float | None:
-        rows = self._try(
-            """SELECT request FROM commands WHERE account_id=? AND kind='open' AND (position_ticket=? OR order_ticket=?)
-               ORDER BY created_at LIMIT 1""", (account_id, position_id, order_ticket or -1))
+    def _command_level(self, account_id: str, position_id: int, order_ticket: int | None, key: str,
+                       locked: bool = False) -> float | None:
+        sql = ("SELECT request FROM commands WHERE account_id=? AND kind='open' AND (position_ticket=? OR order_ticket=?) "
+               "ORDER BY created_at LIMIT 1")
+        params = (account_id, position_id, order_ticket or -1)
+        try:
+            if locked:   # dipanggil saat self.lock sudah dipegang (migrasi)
+                rows = [{"request": r[0]} for r in self.conn.execute(sql, params)]
+            else:
+                rows = self._q(sql, params)
+        except sqlite3.OperationalError:   # tabel commands belum ada (mis. di tes)
+            return None
         if not rows:
             return None
         try:
-            sl = float(json.loads(rows[0]["request"]).get("sl") or 0.0)
-        except (ValueError, TypeError):
+            v = float(json.loads(rows[0]["request"]).get(key) or 0.0)
+        except (ValueError, TypeError, AttributeError):
             return None
-        return sl if sl > 0 else None
+        return v if v > 0 else None
+
+    def command_sl(self, account_id: str, position_id: int, order_ticket: int | None) -> float | None:
+        return self._command_level(account_id, position_id, order_ticket, "sl")
+
+    def command_tp(self, account_id: str, position_id: int, order_ticket: int | None) -> float | None:
+        return self._command_level(account_id, position_id, order_ticket, "tp")
 
     def bot_of(self, client_id: str) -> str | None:
         rows = self._try("SELECT bot_id FROM bot_commands WHERE client_id=?", (client_id,))
@@ -261,13 +293,15 @@ class JournalStore:
         return bool(rows)
 
     # ---- trades ----
-    def rebuild_positions(self, account_id: str, position_ids: list[int], orders_sl: dict[int, float] | None = None) -> None:
+    def rebuild_positions(self, account_id: str, position_ids: list[int], orders_sl: dict[int, float] | None = None,
+                        orders_tp: dict[int, float] | None = None) -> None:
         """Bangun ulang trade tiap posisi dari journal_deals. SL awal seq 0: commands > history order > (yang sudah tersimpan) > null."""
         orders_sl = orders_sl or {}
+        orders_tp = orders_tp or {}
         for pid in position_ids:
             deals = self.deals_for_position(account_id, pid)
             trades = build_trades(deals, self.bot_of)
-            old = {r["seq"]: r for r in self._q("SELECT seq, initial_sl, sl_source FROM journal_trades WHERE account_id=? AND position_id=?",
+            old = {r["seq"]: r for r in self._q("SELECT seq, initial_sl, sl_source, initial_tp, tp_source FROM journal_trades WHERE account_id=? AND position_id=?",
                                                 (account_id, pid))}
             for t in trades:
                 if t["seq"] == 0:
@@ -278,6 +312,15 @@ class JournalStore:
                     if not sl and old.get(0) and old[0]["initial_sl"]:
                         sl, src = old[0]["initial_sl"], old[0]["sl_source"]
                     t["initial_sl"], t["sl_source"] = sl, src
+                    tp, tsrc = self.command_tp(account_id, pid, t.get("open_order")), "commands"
+                    if not tp:
+                        o = orders_tp.get(t.get("open_order") or -1)
+                        tp, tsrc = (o, "history") if o else (None, None)
+                    if not tp and old.get(0) and old[0]["initial_tp"]:
+                        tp, tsrc = old[0]["initial_tp"], old[0]["tp_source"]
+                    t["initial_tp"], t["tp_source"] = tp, tsrc
+                t.setdefault("initial_tp", None)
+                t.setdefault("tp_source", None)
                 if t["status"] == "closed":
                     t["r_multiple"] = r_multiple(t["side"], t["open_price"], t["close_price"], t["initial_sl"])
                 t.pop("open_order", None)
@@ -288,9 +331,9 @@ class JournalStore:
                     for t in trades:
                         self.conn.execute(
                             """INSERT INTO journal_trades (account_id, position_id, seq, symbol, side, open_ms, close_ms, volume,
-                               open_price, close_price, initial_sl, sl_source, net, r_multiple, source, status)
+                               open_price, close_price, initial_sl, sl_source, initial_tp, tp_source, net, r_multiple, source, status)
                                VALUES (:account_id,:position_id,:seq,:symbol,:side,:open_ms,:close_ms,:volume,:open_price,
-                               :close_price,:initial_sl,:sl_source,:net,:r_multiple,:source,:status)""", t)
+                               :close_price,:initial_sl,:sl_source,:initial_tp,:tp_source,:net,:r_multiple,:source,:status)""", t)
                     self.conn.execute("COMMIT")
                 except Exception:
                     self.conn.execute("ROLLBACK")
@@ -382,6 +425,24 @@ class JournalStore:
         r = self._q("SELECT COALESCE(SUM(profit),0) s FROM journal_deals WHERE account_id=? AND type=2 AND time_ms<=?",
                     (account_id, before_ms))
         return float(r[0]["s"])
+
+    def trade_deals(self, account_id: str, position_id: int, seq: int) -> list[dict]:
+        """Deal entry/exit satu trade, urut waktu (D11). Deal INOUT pemecah trade muncul di kedua trade bertetangga."""
+        tr = self._q("SELECT open_ms, close_ms FROM journal_trades WHERE account_id=? AND position_id=? AND seq=?",
+                     (account_id, position_id, seq))
+        if not tr:
+            return []
+        lo, hi = tr[0]["open_ms"], tr[0]["close_ms"]
+        out = []
+        for d in self.deals_for_position(account_id, position_id):
+            if d["entry"] not in ENTRY_NAMES or d["type"] not in (0, 1):
+                continue
+            if d["time_ms"] < lo or (hi is not None and d["time_ms"] > hi):
+                continue
+            out.append({"ticket": d["ticket"], "time_ms": d["time_ms"], "entry": ENTRY_NAMES[d["entry"]],
+                        "side": "buy" if d["type"] == 0 else "sell", "price": d["price"], "volume": d["volume"],
+                        "profit": d["profit"]})
+        return out
 
     def trade_exists(self, account_id: str, position_id: int, seq: int) -> bool:
         return bool(self._q("SELECT 1 FROM journal_trades WHERE account_id=? AND position_id=? AND seq=?",
@@ -508,12 +569,15 @@ class JournalSync:
                         raise RuntimeError(deals_r.error or "history gagal")
                     orders_r = await self._orders(account_id, max(cursor - DAY_MS, 0), end)
                     orders_sl: dict[int, float] = {}
+                    orders_tp: dict[int, float] = {}
                     if orders_r.ok:   # kegagalan order tidak menggagalkan deal: SL awal saja yang null
                         for o in orders_r.data["orders"]:
                             if o.get("sl"):
                                 orders_sl[o["ticket"]] = o["sl"]
+                            if o.get("tp"):
+                                orders_tp[o["ticket"]] = o["tp"]
                     touched = self.store.upsert_deals(account_id, deals_r.data["deals"])
-                    self.store.rebuild_positions(account_id, touched, orders_sl)
+                    self.store.rebuild_positions(account_id, touched, orders_sl, orders_tp)
                 except Exception as e:  # noqa: BLE001
                     self.store.save_sync(account_id, error=str(e)[:300], last_run_ms=self.now_ms())
                     return "error"
