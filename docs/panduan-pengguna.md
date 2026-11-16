@@ -268,13 +268,24 @@ Tab **Alert** (panel bawah) menampilkan Simbol, Kondisi, Harga, Status, Pesan. *
 Panel order (di HP: tab **Trade**):
 1. Pilih **Akun** (label DEMO atau AKUN REAL terlihat jelas).
 2. Pilih jenis: **Market**, **Limit**, atau **Stop**. Untuk Limit/Stop isi **Harga**.
-3. Ukuran: isi **Lot** langsung, atau pakai **Lot dari %** (isi **Risiko %** dan SL, lot dihitung otomatis).
+3. Ukuran: isi **Lot** langsung, atau hitung dari risiko (lihat "Kalkulator risiko" di bawah).
 4. **SL** dan **TP**: kosong berarti tanpa SL/TP.
 5. Klik **BUY** atau **SELL** → periksa jendela **Konfirmasi order** → konfirmasi.
 
 Status order: Dalam antrian, Tereksekusi, Order terpasang, atau Ditolak. Bila muncul "Status belum pasti — cek tab Jurnal", jangan langsung mengirim ulang; cek tab **Jurnal** dan terminal MT5 dulu.
 
 Batas lot dan deviation per akun diatur di **Setelan trading akun** (Batas lot 0–100, Deviation 0–1000 point).
+
+### Kalkulator risiko
+- Sakelar mode **%** atau **uang** (mata uang akun). Isi risiko dan **SL**, lalu klik **Lot dari %** / **Lot dari uang**. Nilai kontrak dan konversi mata uang dihitung oleh terminal MT5 (`order_calc_profit`), bukan tebakan aplikasi.
+- **Basis** persen: **Balance** (default) atau **Equity**.
+- Lot selalu **dibulatkan ke bawah** ke langkah lot broker, jadi risiko aktual tidak pernah melebihi target. Panel menampilkan risiko aktual, dan alasan bila lot dipotong (batas **Lot maks** akun atau volume maks simbol). Bila risiko target lebih kecil dari lot minimum, tampil catatan dan lot **tidak** diubah.
+- **Lot otomatis** (default mati): bila dinyalakan, lot dihitung ulang setiap Anda mengubah risiko, SL, atau simbol (bukan setiap tick harga). Mengetik lot sendiri mematikannya. Bila tidak bisa dihitung (pasar tutup, simbol belum aktif), muncul "tidak bisa dihitung" dan lot lama tetap, jadi baca angkanya di dialog konfirmasi.
+- Dialog **Konfirmasi order** menghitung risiko segar untuk lot yang akan dikirim, tanpa mengubah lot.
+- Kalkulator tidak pernah mengirim order.
+
+### Garis draf di chart
+Saat panel order terisi (entry untuk Limit/Stop, **SL**, **TP**), garis berlabel **DRAF** muncul di chart aktif dengan gaya putus-putus yang berbeda dari garis posisi nyata. Seret garis draf untuk mengisi kolom panel (dibulatkan ke digit simbol). **Menggeser garis draf tidak mengirim apa pun**; order baru terkirim lewat BUY/SELL dan konfirmasi. Garis draf hanya tampil di chart aktif pada akun dan simbol yang sama dengan panel, disembunyikan saat replay, dan terkunci saat alat gambar dipakai. Berbeda dengan garis posisi nyata, yang bila digeser mengubah order sungguhan (dengan chip ✓).
 
 ### Order dari gambar Long/Short
 Gambar alat Long/Short Position di chart, lalu pilih **Kirim order dari gambar**. Harga, SL, TP, dan R:R diambil dari gambar; lot dari Risiko %. Tetap ada konfirmasi.
@@ -493,6 +504,8 @@ Jurnal membaca riwayat deal akun dari MT5 dan **hanya membaca**: tidak ada tombo
 ### Detail trade, catatan, lampiran
 - Klik baris trade untuk membuka detail: catatan teks, **tag**, dan lampiran. Simpan catatan dengan tombol **Simpan catatan**. Bila catatan yang sama sudah diubah dari perangkat lain, muncul pesan konflik dan Anda memilih versi mana yang dipakai.
 - Lampiran: hanya **PNG atau JPEG**, maksimal **2 MB** per file dan **5 file** per trade. File lain, file terlalu besar, atau lampiran ke-6 ditolak dengan pesan.
+- **TP awal** ditampilkan bila diketahui (dari perintah aplikasi atau riwayat MT5); trade lama di luar riwayat menampilkan "TP: tidak diketahui". Perubahan SL/TP selama posisi terbuka belum dilacak.
+- **Replay trade ini** memutar ulang trade itu di chart. Timeframe dipilih otomatis dari durasi trade (di bawah 2 jam M1, di bawah 12 jam M5, di bawah 3 hari M15, di bawah 14 hari H1, selebihnya H4), replay mulai 100 bar sebelum entry (akhir pekan mengurangi bar yang tersedia). Penanda entry, SL, dan TP tampil sejak awal, sedangkan penanda **exit disembunyikan sampai replay melewati waktunya** (exit di tengah bar muncul di bar berikutnya) agar latihan jujur. Tombol nonaktif bila akun trade itu tidak aktif. Bila replay lain sedang berjalan, muncul konfirmasi karena posisi simulasi akan dihapus.
 - **Buka di chart** membuka simbol trade itu di chart aktif. **Lampirkan ke trade…** (menu Snapshot) menempelkan gambar chart sekarang ke sebuah trade.
 - **CSV** (tombol di pojok kanan atas) mengekspor trade sesuai filter. Waktu di CSV memakai **UTC**, sedangkan tabel di layar memakai zona waktu perangkat, jadi jamnya bisa berbeda. Sel yang diawali rumus diberi tanda petik agar aman dibuka di Excel; buka di editor teks bila ragu.
 

@@ -215,3 +215,10 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - Bersihkan field chart lama di prefs (D10-4) setelah layout server terbukti stabil.
 - `test_push.py::test_gone_deletes_other_errors_keep` kadang gagal acak (flaky), bukan regresi.
 - Jurnal: kolom R kosong untuk data deal yang hanya punya SL di deal (R memakai SL awal dari perintah/order); periksa dengan riwayat nyata.
+
+## Tahap 11 (sisa, dari T14-QA 2026-11-16)
+- Uji nyata di akun demo (butuh terminal demo menyala, dengan izin pengguna): bandingkan lot kalkulator dengan hitungan manual `symbol_info` untuk XAUUSD, EURJPY, satu indeks; 1 order demo kecil dari lot otomatis dan cek rugi di SL; replay 2 trade nyata dari jurnal demo (1 dengan partial close bila ada).
+- Screenshot garis draf dan replay trade dengan candle demo (`docs/tasks/t14-shots/`); uji geser garis draf dan tombol replay di HP 375 px (fisik).
+- Konfirmasi "replay sedang berjalan" saat Replay trade ini: belum ada tes otomatis di App, uji manual.
+- Lot otomatis saat hasil note/gagal: lot lama tetap di kolom (dialog konfirmasi menampilkan risiko aktual); periksa kejelasan di UI nyata.
+- Perubahan SL/TP selama posisi terbuka belum dilacak (di luar lingkup Tahap 11).

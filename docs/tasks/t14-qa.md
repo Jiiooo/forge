@@ -28,4 +28,12 @@ Tahap 11 teruji (DB uji + akun demo) dan terdokumentasi.
 
 ## Laporan (diisi pelaksana)
 
+**Update (setelah shell pulih):** pytest 1063 lulus; `npm test` 78 file / 779 tes lulus; `npm run build` lulus; `docs/pdf/panduan-pengguna.pdf` dibangun ulang (make-pdf, A4, 5941 kata, 1068 KB). Uji nyata demo, screenshot, dan uji HP BELUM dijalankan (butuh terminal demo; tidak dinyalakan tanpa izin pengguna) dan tercatat di TODOS "Tahap 11 (sisa)". `instalasi-laptop-baru.md` tidak berubah (tak ada dependensi/skrip baru).
+
+**Catatan awal (SEBAGIAN, 2026-11-16, Sonnet).** Shell sempat gagal terus. Edit file:
+- `docs/panduan-pengguna.md`: bagian "Kalkulator risiko", "Garis draf di chart" (bab 7), TP awal dan "Replay trade ini" (bab 15).
+- `TODOS.md`: bagian "Tahap 11 (sisa)". `CLAUDE.md`: baris status dan tabel Tahap 11.
+
+Belum dikerjakan: pytest/npm test/build, uji DB uji, uji nyata demo (kalkulator vs hitungan manual, 1 order demo, replay 2 trade), screenshot, uji HP 375 px, `docs/instalasi-laptop-baru.md` (tidak perlu bila tak ada perubahan), PDF panduan (`docs/pdf/`), commit + push. Uji demo butuh terminal menyala: perlu izin pengguna.
+
 ## Review (diisi perancang)
