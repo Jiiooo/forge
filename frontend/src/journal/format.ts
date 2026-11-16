@@ -12,3 +12,5 @@ export function fmtTime(ms: number | null | undefined): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 export const fmtClock = (ms: number): string => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+export const SLTP_SOURCE: Record<string, string> = { awal: 'Awal', tradedesk: 'TradeDesk', bot: 'Bot', luar: 'Luar', 'terdeteksi saat start': 'Terdeteksi saat start' }
+export const fmtLevel = (v: number | null | undefined): string => (v == null ? '—' : String(v))

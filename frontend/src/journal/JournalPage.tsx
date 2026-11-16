@@ -5,7 +5,7 @@ import { api, ApiError, live, type Account, type Health, type JournalStats, type
 import { Button, IconButton } from '../components/Button'
 import { DEFAULT_FILTER, PERIOD_LABEL, deviceTz, loadFilter, saveFilter, toApiFilter, type JournalFilterState, type Period } from './filters'
 import { EquityCurve, Groups, SummaryStrip } from './Summary'
-import { TradeDetail } from './TradeDetail'
+import { DisciplineBadges, TradeDetail } from './TradeDetail'
 import { fmtClock, fmtMoney, fmtR, fmtTime, signClass } from './format'
 import './journal.css'
 
@@ -134,6 +134,8 @@ export function JournalPage({ accounts, health, onClose, onOpenChart, onReplayTr
           </select>
         </label>
         <label>Tag <input aria-label="Tag" value={filter.tag} placeholder="semua" onChange={(e) => set({ tag: e.target.value })} /></label>
+        <label><input type="checkbox" aria-label="Hanya SL dilebarkan" checked={!!filter.slWidened} onChange={(e) => set({ slWidened: e.target.checked })} /> SL dilebarkan</label>
+        <label><input type="checkbox" aria-label="Hanya SL ke impas" checked={!!filter.slToBe} onChange={(e) => set({ slToBe: e.target.checked })} /> SL ke impas</label>
       </div>
 
       {errored.length > 0 && (
@@ -167,6 +169,11 @@ export function JournalPage({ accounts, health, onClose, onOpenChart, onReplayTr
       ) : (
         <div className={`jr-main${sel ? ' has-detail' : ''}`}>
           <div className="jr-left">
+            {stats?.discipline && (
+              <div className="jr-note-s" data-testid="jr-discipline">
+                Tanda disiplin: SL dilebarkan {stats.discipline.sl_widened} trade · SL ke impas {stats.discipline.sl_to_be} trade
+              </div>
+            )}
             {curs.map(([cur, block]) => <SummaryStrip key={cur} cur={cur} block={block} mixed={mixed} />)}
             {curs.map(([cur, block]) => (
               <div key={cur} className="jr-eqwrap">
@@ -183,7 +190,7 @@ export function JournalPage({ accounts, health, onClose, onOpenChart, onReplayTr
                 {trades.map((t) => (
                   <li key={tradeKey(t)}>
                     <button className={tradeKey(t) === selected ? 'on' : ''} onClick={() => setSelected(tradeKey(t))}>
-                      <span className="jr-l1"><b>{t.symbol} {t.side === 'buy' ? '▲' : '▼'}</b><span className={signClass(t.net)}>{fmtMoney(t.net, t.currency)}</span></span>
+                      <span className="jr-l1"><b>{t.symbol} {t.side === 'buy' ? '▲' : '▼'}<DisciplineBadges t={t} /></b><span className={signClass(t.net)}>{fmtMoney(t.net, t.currency)}</span></span>
                       <span className="jr-l2"><span>{fmtTime(t.close_ms ?? t.open_ms)}</span><span title={t.r_multiple == null ? 'Tanpa SL awal' : undefined}>{fmtR(t.r_multiple)}</span></span>
                     </button>
                   </li>
@@ -196,7 +203,7 @@ export function JournalPage({ accounts, health, onClose, onOpenChart, onReplayTr
                   {trades.map((t) => (
                     <tr key={tradeKey(t)} className={tradeKey(t) === selected ? 'on' : ''} onClick={() => setSelected(tradeKey(t))} tabIndex={0}
                         onKeyDown={(e) => { if (e.key === 'Enter') setSelected(tradeKey(t)) }}>
-                      <td>{t.status === 'closed' ? fmtTime(t.close_ms) : 'terbuka'}</td><td>{accShort(t.account_id)}</td><td>{t.symbol}</td>
+                      <td>{t.status === 'closed' ? fmtTime(t.close_ms) : 'terbuka'}</td><td>{accShort(t.account_id)}</td><td>{t.symbol}<DisciplineBadges t={t} /></td>
                       <td>{t.side === 'buy' ? 'Buy' : t.side === 'sell' ? 'Sell' : t.side}</td><td className="num">{t.volume}</td>
                       <td className={`num ${signClass(t.net)}`}>{fmtMoney(t.net)}</td>
                       <td className="num" title={t.r_multiple == null ? 'Tanpa SL awal' : undefined}>{fmtR(t.r_multiple)}</td>

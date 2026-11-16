@@ -1,10 +1,10 @@
 // Detail trade (T13B-3): catatan + tag (versi optimistis), lampiran, "Buka di chart". Tanpa tombol order.
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import { api, ApiError, type JournalFile, type JournalTrade } from '../api'
+import { api, ApiError, type JournalFile, type JournalTrade, type SltpChange } from '../api'
 import { Button, IconButton } from '../components/Button'
 import { Modal } from '../components/Modal'
-import { fmtMoney, fmtR, fmtTime, signClass } from './format'
+import { SLTP_SOURCE, fmtLevel, fmtMoney, fmtR, fmtTime, signClass } from './format'
 
 export const MAX_FILES = 5
 
@@ -16,6 +16,49 @@ export function uploadErrorMessage(e: unknown): string {
     return e.message
   }
   return (e as Error).message
+}
+
+export function DisciplineBadges({ t }: { t: Pick<JournalTrade, 'sl_widened' | 'sl_to_be'> }) {
+  return (
+    <>
+      {!!t.sl_widened && <span className="jr-badge jr-badge--warn">SL dilebarkan</span>}
+      {!!t.sl_to_be && <span className="jr-badge">SL ke impas</span>}
+    </>
+  )
+}
+
+export function SltpHistory({ acc, pos, seq }: { acc: string; pos: number; seq: number }) {
+  const [rows, setRows] = useState<SltpChange[] | null>(null)
+  const [compacted, setCompacted] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    let live = true
+    setRows(null); setErr('')
+    api.journal.sltp(acc, pos, seq).then((r) => { if (live) { setRows(r.changes); setCompacted(!!r.compacted || r.changes.some((c) => c.compacted)) } },
+      (e: Error) => { if (live) setErr(e.message) })
+    return () => { live = false }
+  }, [acc, pos, seq])
+  return (
+    <section aria-label="Riwayat SL/TP">
+      <h4 className="jr-h">Riwayat SL/TP</h4>
+      {err && <div role="alert" className="jr-msg warn">{err}</div>}
+      {rows && rows.length === 0 && <div className="jr-note-s">Belum ada riwayat (posisi dibuka sebelum Tahap 12 atau saat server mati)</div>}
+      {rows && rows.length > 0 && (
+        <ul className="jr-sltp">
+          {rows.map((c) => (
+            <li key={c.id}>
+              <span>{fmtTime(c.time_ms)}</span>
+              <span>SL {fmtLevel(c.prev_sl)} → {fmtLevel(c.sl)}</span>
+              <span>TP {fmtLevel(c.prev_tp)} → {fmtLevel(c.tp)}</span>
+              <span className="chip chip--muted">{SLTP_SOURCE[c.source] ?? c.source}</span>
+              {!c.exact && <span className="jr-note-s">waktu tidak pasti (server mati)</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {compacted && <div className="jr-note-s">riwayat dipadatkan</div>}
+    </section>
+  )
 }
 
 export function TradeDetail({ trade, accountName, tagSuggestions, onClose, onChanged, onOpenChart, onReplayTrade, replayDisabled }: {
@@ -110,6 +153,7 @@ export function TradeDetail({ trade, accountName, tagSuggestions, onClose, onCha
         <dt>Net</dt><dd className={signClass(trade.net)}>{fmtMoney(trade.net, trade.currency)}</dd>
         <dt>R</dt><dd title={trade.r_multiple == null ? 'Tanpa SL awal' : undefined}>{fmtR(trade.r_multiple)}</dd>
         <dt>Sumber</dt><dd>{trade.source ?? '—'}</dd>
+        {(!!trade.sl_widened || !!trade.sl_to_be) && <><dt>Tanda</dt><dd><DisciplineBadges t={trade} /></dd></>}
       </dl>
       <div className="jr-row">
         <Button variant="secondary" onClick={() => onOpenChart(trade)}>Buka di chart</Button>
@@ -118,6 +162,8 @@ export function TradeDetail({ trade, accountName, tagSuggestions, onClose, onCha
         )}
       </div>
       {noReplay && onReplayTrade && <div className="jr-note-s">{noReplay}</div>}
+
+      <SltpHistory acc={acc} pos={pos} seq={seq} />
 
       <h4 className="jr-h">Catatan</h4>
       <textarea className="jr-note" aria-label="Catatan trade" rows={5} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)} />

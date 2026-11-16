@@ -254,7 +254,7 @@ export interface JournalTrade {
   initial_sl: number | null; initial_tp?: number | null; tp_source?: string | null; sl_widened?: number; sl_to_be?: number; net: number; r_multiple: number | null; source: string | null; status: string
   note: string; tags: string[]; note_version: number; files: number; currency: string
 }
-export interface JournalFilter { accounts?: string[]; from?: number | null; to?: number | null; symbol?: string; source?: string; tag?: string }
+export interface JournalFilter { accounts?: string[]; from?: number | null; to?: number | null; symbol?: string; source?: string; tag?: string; slWidened?: boolean; slToBe?: boolean }
 export interface SltpChange { id: number; time_ms: number; sl: number | null; tp: number | null; prev_sl: number | null; prev_tp: number | null; source: string; client_id: string | null; exact: number; compacted: number }
 export interface JournalGroupRow { key: string | number; count: number; wins: number; win_rate: number; net: number; avg_r: number | null; r_count: number }
 export interface JournalSummary {
@@ -264,6 +264,7 @@ export interface JournalSummary {
 }
 export interface JournalStats {
   tz: string
+  discipline?: { sl_widened: number; sl_to_be: number }
   currencies: Record<string, { summary: JournalSummary; groups: { symbol: JournalGroupRow[]; hour: JournalGroupRow[]; weekday: JournalGroupRow[]; session: JournalGroupRow[] } }>
   sessions: Record<string, [number, number]>
 }
@@ -279,6 +280,8 @@ export function journalQuery(f: JournalFilter, extra: Record<string, string | nu
   if (f.symbol) p.set('symbol', f.symbol)
   if (f.source) p.set('source', f.source)
   if (f.tag) p.set('tag', f.tag)
+  if (f.slWidened) p.set('sl_widened', 'true')
+  if (f.slToBe) p.set('sl_to_be', 'true')
   for (const [k, v] of Object.entries(extra)) p.set(k, String(v))
   return p.toString()
 }
@@ -316,6 +319,8 @@ const journal = {
   files: (account: string, position: number, seq: number) => req<{ files: JournalFile[] }>('GET', `/journal/files/${q(account)}/${position}?seq=${seq}`),
   deals: (account: string, position: number, seq: number) =>
     req<{ deals: { ticket: number; time_ms: number; entry: string; side: string; price: number; volume: number; profit: number }[] }>('GET', `/journal/trades/${q(account)}/${position}/deals?seq=${seq}`),
+  sltp: (account: string, position: number, seq: number) =>
+    req<{ changes: SltpChange[]; compacted: boolean }>('GET', `/journal/trades/${q(account)}/${position}/sltp?seq=${seq}`),
   fileUrl: (id: string) => `/api/journal/files/${id}`,
   upload: uploadJournalFile,
   deleteFile: (id: string) => req<{ ok: boolean }>('DELETE', `/journal/files/${id}`, undefined, true),

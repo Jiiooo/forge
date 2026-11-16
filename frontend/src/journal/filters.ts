@@ -10,9 +10,11 @@ export interface JournalFilterState {
   symbol: string
   source: '' | 'manual' | 'bot' | 'lain'
   tag: string
+  slWidened: boolean
+  slToBe: boolean
 }
 
-export const DEFAULT_FILTER: JournalFilterState = { accounts: [], period: '30d', customFrom: '', customTo: '', symbol: '', source: '', tag: '' }
+export const DEFAULT_FILTER: JournalFilterState = { accounts: [], period: '30d', customFrom: '', customTo: '', symbol: '', source: '', tag: '', slWidened: false, slToBe: false }
 const KEY = 'td.journal.filter'
 
 export function loadFilter(): JournalFilterState {
@@ -47,7 +49,7 @@ export function periodRange(f: JournalFilterState, now = new Date()): { from: nu
 
 export function toApiFilter(f: JournalFilterState, now = new Date()): JournalFilter {
   const { from, to } = periodRange(f, now)
-  return { accounts: f.accounts, from, to, symbol: f.symbol.trim(), source: f.source, tag: f.tag.trim() }
+  return { accounts: f.accounts, from, to, symbol: f.symbol.trim(), source: f.source, tag: f.tag.trim(), slWidened: !!f.slWidened, slToBe: !!f.slToBe }
 }
 
 export const PERIOD_LABEL: Record<Period, string> = { '7d': '7 hari', '30d': '30 hari', month: 'Bulan ini', year: 'Tahun ini', custom: 'Kustom' }

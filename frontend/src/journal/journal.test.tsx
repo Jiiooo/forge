@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api')
   const j = { trades: vi.fn(), stats: vi.fn(), exportUrl: vi.fn(() => '/x.csv'), syncStatus: vi.fn(), syncNow: vi.fn(), putNote: vi.fn(),
-              files: vi.fn(), fileUrl: (id: string) => `/f/${id}`, upload: vi.fn(), deleteFile: vi.fn() }
+              files: vi.fn(), sltp: vi.fn(), fileUrl: (id: string) => `/f/${id}`, upload: vi.fn(), deleteFile: vi.fn() }
   const orderish = { createCommand: vi.fn() }
   return { ...actual, api: { ...orderish, journal: j }, live: { onJournalSynced: () => () => {} } }
 })
@@ -41,6 +41,7 @@ beforeEach(() => {
   J.stats.mockResolvedValue(stats({ USD: summary() }))
   J.trades.mockResolvedValue({ trades: [trade()], next_cursor: null })
   J.files.mockResolvedValue({ files: [] })
+  J.sltp.mockResolvedValue({ changes: [], compacted: false })
   localStorage.clear()
 })
 afterEach(cleanup)
@@ -165,5 +166,34 @@ describe('buka di chart + tanpa order', () => {
     expect(container.querySelector('.order-panel')).toBeNull()
     expect(screen.queryByText(/^(Buy|Sell) (Market|Limit|Stop)/i)).toBeNull()
     expect((api as any).createCommand).not.toHaveBeenCalled()
+  })
+})
+
+describe('T15B-1 riwayat SL/TP dan disiplin', () => {
+  const ch = (o: Record<string, unknown>) => ({ id: 1, time_ms: 1_700_000_000_000, sl: 1990, tp: 2020, prev_sl: null, prev_tp: null, source: 'awal', client_id: null, exact: 1, compacted: 0, ...o })
+  const detail = () => render(<TradeDetail trade={trade({ sl_widened: 1 })} accountName="Exness 1111" tagSuggestions={[]} onClose={() => {}} onChanged={() => {}} onOpenChart={() => {}} />)
+
+  it('menampilkan riwayat, sumber, dan label tidak pasti/dipadatkan', async () => {
+    J.sltp.mockResolvedValue({ changes: [ch({}), ch({ id: 2, prev_sl: 1990, sl: 1980, source: 'luar', exact: 0 })], compacted: true })
+    detail()
+    expect(await screen.findByText('Luar')).toBeTruthy()
+    expect(screen.getByText('Awal')).toBeTruthy()
+    expect(screen.getByText('SL 1990 → 1980')).toBeTruthy()
+    expect(screen.getByText('waktu tidak pasti (server mati)')).toBeTruthy()
+    expect(screen.getByText('riwayat dipadatkan')).toBeTruthy()
+    expect(screen.getByText('SL dilebarkan')).toBeTruthy()
+  })
+  it('riwayat kosong menampilkan pesan', async () => {
+    detail()
+    expect(await screen.findByText(/Belum ada riwayat/)).toBeTruthy()
+  })
+  it('filter disiplin masuk query dan statistik tampil', async () => {
+    J.stats.mockResolvedValue({ ...stats({ USD: summary() }), discipline: { sl_widened: 3, sl_to_be: 2 } })
+    renderPage()
+    expect((await screen.findByTestId('jr-discipline')).textContent).toContain('SL dilebarkan 3 trade')
+    fireEvent.click(screen.getByLabelText('Hanya SL dilebarkan'))
+    await waitFor(() => expect(J.stats.mock.calls.some((c) => c[0].slWidened === true)).toBe(true))
+    const qs = new URLSearchParams(journalQuery({ slWidened: true, slToBe: true }))
+    expect([qs.get('sl_widened'), qs.get('sl_to_be')]).toEqual(['true', 'true'])
   })
 })

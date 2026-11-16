@@ -27,5 +27,10 @@ Detail trade menampilkan Riwayat SL/TP; Jurnal punya filter dan angka tanda disi
 - Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
 
 ## Laporan (diisi pelaksana)
+- Status: SELESAI. `npm test` 783 lulus (78 file), `npm run build` lulus.
+- api.ts: `api.journal.sltp`, filter `slWidened/slToBe` (query `sl_widened/sl_to_be=true`), tipe `discipline` di statistik.
+- TradeDetail: `SltpHistory` (waktu lokal, SL/TP lama -> baru, sumber, label "waktu tidak pasti (server mati)", "riwayat dipadatkan", pesan kosong) dan `DisciplineBadges` (baris trade tabel/HP dan detail).
+- JournalPage: 2 kotak centang filter + baris angka "Tanda disiplin". Teks fakta saja.
+- Tes baru 3 di journal.test.tsx. CSS: wrap `overflow-wrap:anywhere` untuk 375 px; tidak diuji di HP fisik/browser.
 
 ## Review (diisi perancang)
