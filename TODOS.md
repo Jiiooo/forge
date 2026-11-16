@@ -217,8 +217,8 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - Jurnal: kolom R kosong untuk data deal yang hanya punya SL di deal (R memakai SL awal dari perintah/order); periksa dengan riwayat nyata.
 
 ## Tahap 11 (sisa, dari T14-QA 2026-11-16)
-- Uji nyata di akun demo (butuh terminal demo menyala, dengan izin pengguna): bandingkan lot kalkulator dengan hitungan manual `symbol_info` untuk XAUUSD, EURJPY, satu indeks; 1 order demo kecil dari lot otomatis dan cek rugi di SL; replay 2 trade nyata dari jurnal demo (1 dengan partial close bila ada).
-- Screenshot garis draf dan replay trade dengan candle demo (`docs/tasks/t14-shots/`); uji geser garis draf dan tombol replay di HP 375 px (fisik).
-- Konfirmasi "replay sedang berjalan" saat Replay trade ini: belum ada tes otomatis di App, uji manual.
-- Lot otomatis saat hasil note/gagal: lot lama tetap di kolom (dialog konfirmasi menampilkan risiko aktual); periksa kejelasan di UI nyata.
+- (Selesai 2026-11-16, lihat docs/tasks/t14-qa.md) kalkulator vs manual di 3 simbol, order demo dari lot otomatis, garis draf, 2 replay trade, konfirmasi replay aktif.
+- Lihat sendiri di PC (panel browser QA tersembunyi): penanda Replay trade ini (entry/exit/SL) tergambar di posisi benar, dan chart mengikuti kursor replay (QA melihat viewport di bar 601–699 dari 1108 sampai `scrollToRealTime()`); replay trade dengan partial close (mis. BTCUSD 4889331483).
+- Uji HP fisik: geser garis draf dengan sentuhan dan tombol "Replay trade ini" (di 375 px tanpa overflow, tetapi sentuh belum teruji).
+- UX lot otomatis saat note (risiko < lot min): panel dan label garis draf menampilkan "0,00 USD" padahal lot 0,01 berisiko lebih besar; perbaiki tampilannya.
 - Perubahan SL/TP selama posisi terbuka belum dilacak (di luar lingkup Tahap 11).
