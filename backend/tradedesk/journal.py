@@ -367,7 +367,8 @@ class JournalStore:
         n = 0
         with self.lock:
             ids = [r[0] for r in self.conn.execute("SELECT id FROM journal_files WHERE account_id=?", (account_id,))]
-            for tbl in ("journal_deals", "journal_trades", "journal_sync", "journal_notes", "journal_files", "journal_sltp"):                n += self.conn.execute(f"DELETE FROM {tbl} WHERE account_id=?", (account_id,)).rowcount
+            for tbl in ("journal_deals", "journal_trades", "journal_sync", "journal_notes", "journal_files", "journal_sltp"):
+                n += self.conn.execute(f"DELETE FROM {tbl} WHERE account_id=?", (account_id,)).rowcount
         for fid in ids:   # E10-6: file di disk dihapus SETELAH DB; kegagalan hanya di-log
             self._unlink_file(fid)
         return n

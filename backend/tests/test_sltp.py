@@ -84,7 +84,7 @@ def test_change_sl_only_tp_only_both_and_zero_to_null(env):
     assert [(r["prev_sl"], r["prev_tp"], r["sl"], r["tp"]) for r in rs[1:]] == [
         (4000.0, 4100.0, 4010.0, 4100.0), (4010.0, 4100.0, 4010.0, 4120.0),
         (4010.0, 4120.0, 4020.0, 4130.0), (4020.0, 4130.0, None, 4130.0)]
-    assert all(r["source"] == "luar" and r["exact"] == 0 for r in rs[1:])
+    assert all(r["source"] == "luar" and r["exact"] == 1 for r in rs[1:])
 
 
 def test_zero_levels_stored_as_null_in_baseline(env):

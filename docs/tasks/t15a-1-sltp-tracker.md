@@ -40,3 +40,9 @@ Selesai. `pytest -q` penuh: 1080 lulus (17 tes baru di `tests/test_sltp.py`, tia
 - Tidak menyentuh `orders.py`, jalur order, kunci real, atau frontend. Tanpa order real.
 
 ## Review (diisi perancang)
+
+**Review Opus (2026-11-16): LULUS dengan perbaikan kecil.**
+- Diperbaiki Opus: perubahan yang terpantau langsung kini `exact=1` (sebelumnya 0, sehingga UI akan menandai semua perubahan "waktu tidak pasti"); `exact=0` hanya untuk baseline terlambat dan "terdeteksi saat start". Tes diperbarui.
+- Diperbaiki Opus: baris `delete_for_account` yang tergabung satu baris dirapikan.
+- Catatan (tidak diubah): posisi yang hilang sementara dari snapshot lalu muncul dengan nilai berbeda dilabeli "terdeteksi saat start" (exact=0). Itu aman tetapi labelnya kurang tepat; jarang terjadi.
+- Atribusi memakai toleransi relatif 1e-6, bukan setengah point. Cukup untuk nilai yang dikirim panel.

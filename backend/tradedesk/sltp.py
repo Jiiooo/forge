@@ -121,7 +121,7 @@ class SltpTracker:
                     self._write(account_id, pid, now, sl, tp, None, None, "awal", None, exact)
             elif not (_same(old[0], sl) and _same(old[1], tp)):
                 source, cid = self._attribute(account_id, {int(it["ticket"]), pid}, sl, tp, now)
-                self._write(account_id, pid, now, sl, tp, old[0], old[1], source, cid, 0)
+                self._write(account_id, pid, now, sl, tp, old[0], old[1], source, cid, 1)   # terpantau langsung: waktu pasti (± interval poll)
             self.mem[key] = (sl, tp)
         for key in [k for k in self.mem if k[0] == account_id and k[1] not in seen]:
             del self.mem[key]   # D4/langkah 5: hanya memori; DB tidak disentuh
