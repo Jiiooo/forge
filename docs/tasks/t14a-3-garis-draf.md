@@ -39,3 +39,5 @@ Sonnet, 2026-11-16. `npm test` 762 lulus, `npm run build` lulus.
 - Catatan: HP memakai pola sentuh yang sama dengan garis alert (overlay KLineChart), belum diuji fisik.
 
 ## Review (diisi perancang)
+
+Review Opus (2026-11-16): **LULUS dengan sisa.** Overlay terpisah (`td-draft`), tidak mengimpor `sendCommand`, `tradeLines.ts` tidak disentuh, tersembunyi saat replay, terkunci saat alat gambar aktif (F5), hanya akun+simbol slot aktif; tes 762 lulus. Sisa: screenshot dan uji geser nyata (PC + HP) butuh candle dari terminal demo → dipindah ke T14-QA.
