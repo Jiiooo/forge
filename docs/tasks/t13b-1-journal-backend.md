@@ -1,6 +1,6 @@
 # Tugas: T13B-1 Jurnal backend: sinkron deal + trade builder
 
-Status: SIAP
+Status: SELESAI (menunggu review Opus)
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -31,13 +31,31 @@ Acuan: `docs/designs/tahap-10-plan.md` Fitur B D10-10, E10-1 (CRITICAL: worker b
    - Rate limit POST sync.
 
 ## Kriteria selesai
-- [ ] `pytest -q` lulus (catatan: `test_push.py::test_gone_deletes_other_errors_keep` kadang gagal acak, bukan regresi)
-- [ ] `npm test` tetap lulus
+- [x] `pytest -q` lulus (catatan: `test_push.py::test_gone_deletes_other_errors_keep` kadang gagal acak, bukan regresi)
+- [x] `npm test` tetap lulus
 - [ ] Uji nyata opsional hanya bila terminal demo bebas dipakai dan dengan `TRADEDESK_DB` terpisah + password uji sendiri; jangan pasang supervisor kedua ke terminal yang dipakai server pengguna. Tanpa order apa pun.
-- [ ] Commit, lalu `git push origin main`
+- [x] Commit, lalu `git push origin main`
 
 ## Berhenti dan lapor bila
 - Perlu mengubah jalur kirim order atau perilaku worker untuk order
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+
+Hasil: `pytest -q` 1006 lulus; `npm test` 735 lulus (75 berkas). Uji nyata opsional TIDAK dijalankan (tanpa panggilan MT5 nyata, tanpa order).
+
+Dibuat/diubah:
+- `backend/tradedesk/journal.py` (baru): skema, `build_trades` (murni), `JournalStore`, `JournalSync`.
+- `protocol.py`/`worker.py`/`supervisor.py`: perintah baca-saja `GetHistoryOrders` + `Supervisor.history_orders`; balasan deal ditambah `type` dan `fee` (tidak mengubah jalur order).
+- `config.py`: `TRADEDESK_JOURNAL_DAYS` (default 365). `api.py`: wiring + `GET /api/journal/sync`, `POST /api/journal/sync/{account}` (CSRF, 429 bila <30 dtk). `account_admin.py`: hapus jurnal akun (E10-6).
+- Tes: `tests/test_journal.py` baru (builder partial/OUT_BY/INOUT/tanpa SL/biaya, urutan SL, idempoten, E10-1, restart, rate limit, hapus akun); `test_account_admin.py` diperluas (baris jurnal ikut terhapus). `fake_mt5.py` tidak perlu diubah (deals/hist_orders sudah ada; tes memakai dict deal langsung).
+
+Keputusan/catatan:
+- **E10-7:** PK `journal_trades` = (account_id, position_id, **seq**). INOUT: profit+komisi deal INOUT masuk trade lama; trade baru (seq+1) buka di harga INOUT dengan sisa volume.
+- `journal_sync` ditambah kolom `start_ms` dan `initial_done` untuk kemajuan sinkron pertama (progress_pct di GET).
+- E10-1: sebelum tiap potongan (dan setelah jeda 200 ms) dicek `commands` berstatus QUEUED/SENDING; bila ada, sinkron berhenti ("deferred") dan lanjut pada putaran berikutnya dari `last_ms − 1 hari`. Tiap potongan = permintaan terpisah ke worker (maks 7 hari), jadi perintah order masuk antrean di antaranya.
+- `source`: magic 0 → manual; magic TradeDesk + comment `td:<client_id>` yang ada di `bot_commands` → `bot:<id>`; order TradeDesk lain → manual; magic lain → `lain`. Konstanta magic disalin (tanpa impor `orders.py`).
+- SL awal hanya untuk trade seq 0; SL dari order historis dicari di rentang potongan −1 hari, jadi pending order lebih tua dari itu bisa jadi null. SL yang sudah tersimpan dipertahankan saat rebuild.
+- Sinkron berkala 5 menit + dipicu bila posisi hilang dari snapshot (`request()`), dijalankan oleh `JournalSync.loop` di lifespan.
+- Event WS `journal_synced` diemit setelah sinkron manual, tetapi belum masuk `TRADE_EVENTS` (belum ada konsumen UI; T13B-3).
+- `test_push.py` flaky tidak muncul kali ini.

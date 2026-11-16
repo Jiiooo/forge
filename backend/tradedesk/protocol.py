@@ -100,6 +100,14 @@ class GetHistory:
 
 
 @dataclass(frozen=True)
+class GetHistoryOrders:
+    """T13B-1: riwayat order (baca saja) untuk SL awal jurnal."""
+    req_id: str
+    from_ms: int  # UTC ms
+    to_ms: int
+
+
+@dataclass(frozen=True)
 class GetTickProfile:
     """Volume profile dari tick nyata; agregasi di worker, hanya ember yang dikirim lewat pipe."""
     req_id: str

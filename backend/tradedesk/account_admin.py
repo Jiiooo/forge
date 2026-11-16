@@ -356,6 +356,7 @@ class AccountAdmin:
                 alerts.reload()
             registry.delete_account_data(account_id)
             self.st["drawings"].delete_for_account(account_id)
+            self.st["journal_store"].delete_for_account(account_id)
             self.st["replay_store"].delete_for_account(account_id)
             for kind in ("account", "positions", "orders"):
                 self.snapshots.pop((kind, account_id), None)

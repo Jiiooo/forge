@@ -34,6 +34,7 @@ from .backup import BackupState, due as backup_due, run_once as backup_once, INT
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
+from .journal import JournalStore, JournalSync
 from .layouts import LayoutConflict, LayoutError, LayoutStore, LayoutTooLarge
 from .templates_store import TemplateConflict, TemplateError, TemplateStore
 from .custom_indicators import CustomIndicatorStore, IndicatorConflict, IndicatorError
@@ -180,6 +181,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                 bs = st["bot_store"]
                 evt = {**evt, "items": [{**it, "bot": (c := bot_client_id(it)) is not None and bs.owner(c) is not None}
                                         for it in evt["items"]]}
+            if t == "positions" and st.get("journal") is not None:   # T13B-1: posisi hilang = kemungkinan tertutup
+                prev = {it.get("ticket") for it in snapshots.get((t, evt["account_id"]), {}).get("items", [])}
+                if prev - {it.get("ticket") for it in evt["items"]}:
+                    st["journal"].request(evt["account_id"])
             snapshots[(t, evt["account_id"])] = evt
         alerts = st.get("alerts")
         if alerts is not None:
@@ -216,6 +221,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         drawings = DrawingStore(settings.db_path)
         templates = TemplateStore(settings.db_path)
         layouts = LayoutStore(settings.db_path)
+        journal_store = JournalStore(settings.db_path)
         custom_indicators = CustomIndicatorStore(settings.db_path)
         alert_store = AlertStore(settings.db_path)
         push_store = PushStore(settings.db_path)
@@ -229,7 +235,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                          on_heartbeat=metrics.on_heartbeat, spawn=spawn, store=store, db_path=str(settings.db_path),
                          real_allowed=real_allowed)
         st.update(registry=registry, auth=Auth(registry, now=now), sup=sup, metrics=metrics, specs={s.id: s for s in specs},
-                  store=store, backup=BackupState(), drawings=drawings, templates=templates, layouts=layouts, custom_indicators=custom_indicators, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
+                  store=store, backup=BackupState(), drawings=drawings, templates=templates, layouts=layouts, journal_store=journal_store, custom_indicators=custom_indicators, alert_store=alert_store, push_store=push_store, pusher=pusher, replay_store=replay_store)
         sys.setswitchinterval(GIL_SWITCH_S)     # T8B-0/G2: loop event tetap lincah saat indikator dihitung di thread
         history = BarHistory(subscribe=sup.subscribe, unsubscribe=sup.unsubscribe, fetch=sup.candles)
         st["history"] = history
@@ -237,6 +243,11 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                               notify=notify or pusher.notify, history=history)
         st["alerts"] = app.state.alerts = alerts
         app.state.sup = sup
+        journal = JournalSync(
+            journal_store, history=sup.history, history_orders=sup.history_orders, days=settings.journal_days,
+            ready=lambda: [i for i, ac in sup.accounts.items() if ac.handle is not None and ac.state == State.HEALTHY],
+            emit=on_sup_event)
+        st["journal"] = app.state.journal = journal
         app.state.submit_command = st["submit_command"]
         bot_store = BotStore(settings.db_path)
 
@@ -272,6 +283,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         quote_task = asyncio.create_task(_quote_loop())
         backup_task = asyncio.create_task(_backup_loop())
         bot_task = asyncio.create_task(_bot_loop())
+        journal_task = asyncio.create_task(journal.loop())
         try:
             yield
         finally:
@@ -284,6 +296,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             quote_task.cancel()
             backup_task.cancel()
             bot_task.cancel()
+            journal_task.cancel()
             bots.close()
             await alerts.wait_idle()
             alerts.pool.shutdown(wait=False)
@@ -295,6 +308,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             drawings.close()
             templates.close()
             layouts.close()
+            journal_store.close()
             custom_indicators.close()
             pusher.close()
             push_store.close()
@@ -424,6 +438,20 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
 
     # ---------- wajib sesi ----------
     api = APIRouter(prefix="/api", dependencies=[Depends(require_session)])
+
+    @api.get("/journal/sync")
+    def journal_sync_status() -> dict:
+        return {"accounts": st["journal"].status(list(st["sup"].accounts))}
+
+    @api.post("/journal/sync/{account_id}", dependencies=[Depends(require_csrf)])
+    async def journal_sync_now(account_id: str) -> dict:
+        if account_id not in st["sup"].accounts:
+            raise HTTPException(404, "Akun tidak dikenal")
+        wait = st["journal"].can_manual(account_id, time.monotonic())
+        if wait > 0:
+            raise HTTPException(429, f"Sinkron manual dibatasi 1× per 30 dtk; coba lagi {int(wait) + 1} dtk lagi")
+        res = await st["journal"].manual(account_id)
+        return {"result": res, "status": st["journal"].status([account_id])[0]}
 
     @api.get("/backup/status")
     def backup_status() -> dict:

@@ -381,6 +381,9 @@ def test_delete_success_cleans_data_and_keeps_history(env):
                 " VALUES ('al-12345678','d2','XAUUSD','cross',1,1,'m','active',1,1,1)")
     con.execute("INSERT INTO drawings (id, account_id, symbol_key, tool, points, style, tf_visibility, version, created_at, updated_at)"
                 " VALUES ('dr-12345678','d2','k','line','[]','{}','[]',1,1,1)")
+    con.execute("INSERT INTO journal_deals (account_id, ticket, time_ms) VALUES ('d2',1,1)")
+    con.execute("INSERT INTO journal_trades (account_id, position_id, seq) VALUES ('d2',1,0)")
+    con.execute("INSERT INTO journal_sync (account_id, last_ms) VALUES ('d2',1)")
     con.commit()
     con.close()
     r = env.delete("d2")
@@ -392,6 +395,8 @@ def test_delete_success_cleans_data_and_keeps_history(env):
     con = sqlite3.connect(env.settings.db_path)
     assert con.execute("SELECT status FROM alerts WHERE id='al-12345678'").fetchone()[0] == "cancelled"
     assert con.execute("SELECT COUNT(*) FROM drawings WHERE account_id='d2'").fetchone()[0] == 0
+    for tbl in ("journal_deals", "journal_trades", "journal_sync"):                                    # E10-6
+        assert con.execute(f"SELECT COUNT(*) FROM {tbl} WHERE account_id='d2'").fetchone()[0] == 0
     assert con.execute("SELECT COUNT(*) FROM commands WHERE account_id='d2'").fetchone()[0] == 1     # riwayat disimpan
     assert con.execute("SELECT COUNT(*) FROM settings WHERE key='trade:d2'").fetchone()[0] == 0
     assert con.execute("SELECT COUNT(*) FROM watchlists WHERE account_id='d2'").fetchone()[0] == 0

@@ -15,7 +15,7 @@ from typing import Callable
 from . import orders, terminals
 from .mt5gw import ACCOUNT_TRADE_MODE, Gateway
 from .protocol import (
-    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetPositions, GetSymbolInfo, GetTickProfile,
+    AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetHistoryOrders, GetPositions, GetSymbolInfo, GetTickProfile,
     GetSymbols,
     Heartbeat, OffsetUpdate, Orders, Positions, Reconcile, Reply, Shutdown, State, Subscribe, Tick, TIMEFRAMES,
     Unsubscribe,
@@ -202,6 +202,8 @@ class WorkerCore:
             self.emit(self.symbol_info(cmd))
         elif isinstance(cmd, GetHistory):
             self.emit(self.history(cmd))
+        elif isinstance(cmd, GetHistoryOrders):
+            self.emit(self.history_orders(cmd))
         elif isinstance(cmd, GetPositions):
             self.emit(self.positions_fresh(cmd))
         elif isinstance(cmd, GetTickProfile):
@@ -309,8 +311,22 @@ class WorkerCore:
              "volume": float(d.volume), "price": float(getattr(d, "price", 0)), "profit": float(getattr(d, "profit", 0)),
              "swap": float(getattr(d, "swap", 0)), "commission": float(getattr(d, "commission", 0)),
              "time_ms": self.to_utc_ms(int(d.time_msc)), "comment": str(getattr(d, "comment", "")),
-             "magic": int(getattr(d, "magic", 0))}
+             "magic": int(getattr(d, "magic", 0)), "type": int(d.type), "fee": float(getattr(d, "fee", 0))}
             for d in rows]})
+
+    def history_orders(self, cmd: GetHistoryOrders) -> Reply:
+        """T13B-1 (baca saja): order historis untuk SL awal jurnal; waktu kembali ke UTC."""
+        off = self.offset_s or 0
+        rows = self.gw.history_orders_get(cmd.from_ms // 1000 + off, cmd.to_ms // 1000 + off)
+        if rows is None:
+            code, msg = self.gw.last_error()
+            return Reply(cmd.req_id, False, error=f"history_orders_get gagal ({code}): {msg}")
+        return Reply(cmd.req_id, True, {"orders": [
+            {"ticket": int(o.ticket), "position_id": int(getattr(o, "position_id", 0)),
+             "sl": float(getattr(o, "sl", 0) or 0), "tp": float(getattr(o, "tp", 0) or 0),
+             "type": int(getattr(o, "type", 0)), "symbol": str(getattr(o, "symbol", "")),
+             "time_ms": self.to_utc_ms(int(o.time_setup_msc)), "magic": int(getattr(o, "magic", 0)),
+             "comment": str(getattr(o, "comment", ""))} for o in rows]})
 
     def tick_profile(self, cmd: GetTickProfile) -> Reply:
         """Volume profile: rentang UTC -> jam server, tick diagregasi di sini (bukan dikirim lewat pipe)."""

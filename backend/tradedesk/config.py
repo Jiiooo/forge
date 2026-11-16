@@ -39,6 +39,7 @@ class Settings:
     metrics_keep_months: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_METRICS_KEEP_MONTHS", "3"))))
     log_dir: Path | None = field(default_factory=lambda: Path(v) if (v := os.environ.get("TRADEDESK_LOG_DIR")) else None)
     log_keep_days: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_LOG_KEEP_DAYS", "14"))))
+    journal_days: int = field(default_factory=lambda: max(1, int(os.environ.get("TRADEDESK_JOURNAL_DAYS", "365"))))
     poll_ms: int = field(default_factory=lambda: int(os.environ.get("TRADEDESK_POLL_MS", "200")))
 
     @property

@@ -1,0 +1,416 @@
+"""Jurnal (Tahap 10, T13B-1): salinan deal MT5 per akun + trade per posisi. HANYA BACA MT5.
+
+- Semua panggilan MT5 lewat worker (`Supervisor.history` / `history_orders`); modul ini tidak mengimpor jalur kirim order.
+- E10-1: potongan <= 7 hari, jeda 200 ms, dilewati bila akun punya perintah QUEUED/SENDING.
+- E10-2: SL awal = commands (order pembuka TradeDesk) > history_orders_get > null; sumbernya di `sl_source`.
+- E10-6: `delete_for_account` dipanggil saat akun dihapus.
+- E10-7: deal INOUT memecah trade; kunci trade (account_id, position_id, seq).
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Any, Awaitable, Callable
+
+DAY_MS = 86_400_000
+CHUNK_MS = 7 * DAY_MS
+CHUNK_PAUSE_S = 0.2
+OVERLAP_MS = DAY_MS
+SYNC_INTERVAL_S = 300
+MANUAL_MIN_GAP_S = 30
+EPS = 1e-9
+TRADEDESK_MAGIC = 26_101_600   # sama dengan orders.TRADEDESK_MAGIC (sengaja salinan: tanpa impor modul order)
+
+ENTRY_CODES = {"in": 0, "out": 1, "inout": 2, "out_by": 3}
+ENTRY_NAMES = {v: k for k, v in ENTRY_CODES.items()}
+
+SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS journal_deals (
+         account_id TEXT NOT NULL, ticket INTEGER NOT NULL,
+         position_id INTEGER, order_ticket INTEGER, time_ms INTEGER NOT NULL,
+         type INTEGER, entry INTEGER,
+         symbol TEXT, volume REAL, price REAL,
+         profit REAL, commission REAL, swap REAL, fee REAL,
+         magic INTEGER, comment TEXT, raw TEXT,
+         PRIMARY KEY (account_id, ticket))""",
+    "CREATE INDEX IF NOT EXISTS journal_deals_pos ON journal_deals (account_id, position_id)",
+    """CREATE TABLE IF NOT EXISTS journal_trades (
+         account_id TEXT NOT NULL, position_id INTEGER NOT NULL, seq INTEGER NOT NULL DEFAULT 0,
+         symbol TEXT, side TEXT, open_ms INTEGER, close_ms INTEGER,
+         volume REAL, open_price REAL, close_price REAL,
+         initial_sl REAL, sl_source TEXT, net REAL, r_multiple REAL,
+         source TEXT, status TEXT,
+         PRIMARY KEY (account_id, position_id, seq))""",
+    "CREATE INDEX IF NOT EXISTS journal_trades_close ON journal_trades (account_id, close_ms)",
+    """CREATE TABLE IF NOT EXISTS journal_sync (
+         account_id TEXT PRIMARY KEY, last_ms INTEGER, last_run_ms INTEGER, error TEXT,
+         start_ms INTEGER, initial_done INTEGER NOT NULL DEFAULT 0)""",
+)
+
+
+# ---------- builder (fungsi murni) ----------
+def trade_source(magic: int, comment: str, bot_of: Callable[[str], str | None] = lambda c: None) -> str:
+    """0 = manual; magic TradeDesk + comment td:<client_id> milik bot -> bot:<id>; TradeDesk lain = manual; sisanya 'lain'."""
+    if not magic:
+        return "manual"
+    if magic == TRADEDESK_MAGIC:
+        cid = comment[3:] if comment.startswith("td:") and len(comment) > 3 else None
+        bot = bot_of(cid) if cid else None
+        return f"bot:{bot}" if bot else "manual"
+    return "lain"
+
+
+def r_multiple(side: str | None, open_price: float | None, close_price: float | None, sl: float | None) -> float | None:
+    if not sl or not open_price or close_price is None:
+        return None
+    risk = abs(open_price - sl)
+    if risk < EPS:
+        return None
+    move = close_price - open_price if side == "buy" else open_price - close_price
+    return move / risk
+
+
+def _money(d: dict) -> float:
+    return (d.get("profit") or 0.0) + (d.get("commission") or 0.0) + (d.get("swap") or 0.0) + (d.get("fee") or 0.0)
+
+
+def build_trades(deals: list[dict], bot_of: Callable[[str], str | None] = lambda c: None) -> list[dict]:
+    """Deal satu posisi (urut waktu) -> daftar trade (seq 0..n). Deal tanpa posisi/entry trading diabaikan.
+
+    Trade baru dimulai oleh deal IN saat volume nol dan oleh sisa volume deal INOUT. Trade ditutup saat volume
+    kembali nol. Net = Σ(profit+commission+swap+fee) deal yang jatuh pada trade itu (komisi/profit INOUT ke trade lama).
+    """
+    rows = sorted((d for d in deals if d.get("entry") in ENTRY_NAMES and d.get("type") in (0, 1)),
+                  key=lambda d: (d["time_ms"], d["ticket"]))
+    trades: list[dict] = []
+    cur: dict | None = None
+    vol = 0.0
+
+    def start(d: dict, volume: float, price_of_open: float) -> dict:
+        t = {"account_id": d["account_id"], "position_id": d["position_id"], "seq": len(trades), "symbol": d.get("symbol"),
+             "side": "buy" if d["type"] == 0 else "sell", "open_ms": d["time_ms"], "close_ms": None, "volume": volume,
+             "open_price": price_of_open, "close_price": None, "initial_sl": None, "sl_source": None, "net": 0.0,
+             "r_multiple": None, "source": trade_source(d.get("magic") or 0, d.get("comment") or "", bot_of),
+             "status": "open", "_in_v": volume, "_in_pv": volume * price_of_open, "_out_v": 0.0, "_out_pv": 0.0,
+             "open_order": d.get("order_ticket")}
+        trades.append(t)
+        return t
+
+    def close_part(t: dict, d: dict, v: float) -> None:
+        t["_out_v"] += v
+        t["_out_pv"] += v * d["price"]
+        t["close_ms"] = d["time_ms"]
+
+    for d in rows:
+        e = d["entry"]
+        if e == 0:   # IN
+            if cur is None or vol <= EPS:
+                cur = start(d, d["volume"], d["price"])
+                vol = d["volume"]
+            else:
+                cur["volume"] += d["volume"]
+                cur["_in_v"] += d["volume"]
+                cur["_in_pv"] += d["volume"] * d["price"]
+                vol += d["volume"]
+            cur["net"] += _money(d)
+        elif e in (1, 3):   # OUT / OUT_BY
+            if cur is None:
+                continue   # penutupan tanpa pembukaan di jendela data: abaikan
+            v = min(d["volume"], vol) if vol > EPS else d["volume"]
+            close_part(cur, d, v)
+            vol -= v
+            cur["net"] += _money(d)
+            if vol <= EPS:
+                vol = 0.0
+                cur["status"] = "closed"
+                cur = None
+        else:   # INOUT: tutup trade lama dengan volume berjalan, buka trade baru dengan sisa
+            if cur is not None and vol > EPS:
+                close_part(cur, d, vol)
+                cur["net"] += _money(d)
+                cur["status"] = "closed"
+                rest = d["volume"] - vol
+            else:
+                rest = d["volume"]
+            if rest > EPS:
+                cur = start(d, rest, d["price"])
+                vol = rest
+            else:
+                cur, vol = None, 0.0
+    for t in trades:
+        t["open_price"] = t["_in_pv"] / t["_in_v"] if t["_in_v"] > EPS else t["open_price"]
+        t["close_price"] = t["_out_pv"] / t["_out_v"] if t["_out_v"] > EPS else None
+        t["volume"] = t["_in_v"]
+        for k in ("_in_v", "_in_pv", "_out_v", "_out_pv"):
+            del t[k]
+    return trades
+
+
+# ---------- store ----------
+def _rows(cur: sqlite3.Cursor) -> list[dict]:
+    cols = [c[0] for c in cur.description]
+    return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+
+class JournalStore:
+    def __init__(self, path: Path | str, now_ms: Callable[[], int] = lambda: int(time.time() * 1000)) -> None:
+        self.conn = sqlite3.connect(str(path), timeout=5.0, check_same_thread=False, isolation_level=None)
+        self.lock = threading.Lock()
+        self.now_ms = now_ms
+        with self.lock:
+            self.conn.execute("PRAGMA journal_mode=WAL")
+            self.conn.execute("PRAGMA busy_timeout=5000")
+            for stmt in SCHEMA:
+                self.conn.execute(stmt)
+
+    def close(self) -> None:
+        with self.lock:
+            self.conn.close()
+
+    def _q(self, sql: str, params: tuple = ()) -> list[dict]:
+        with self.lock:
+            return _rows(self.conn.execute(sql, params))
+
+    # ---- deals ----
+    def upsert_deals(self, account_id: str, deals: list[dict]) -> list[int]:
+        """Upsert idempoten per (account_id, ticket). Mengembalikan position_id yang tersentuh."""
+        touched: set[int] = set()
+        with self.lock:
+            self.conn.execute("BEGIN")
+            try:
+                for d in deals:
+                    pid = int(d.get("position_id") or 0)
+                    entry = d.get("entry")
+                    entry = ENTRY_CODES.get(entry, entry) if isinstance(entry, str) else entry
+                    if pid:
+                        touched.add(pid)
+                    self.conn.execute(
+                        """INSERT OR REPLACE INTO journal_deals (account_id, ticket, position_id, order_ticket, time_ms, type,
+                           entry, symbol, volume, price, profit, commission, swap, fee, magic, comment, raw)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (account_id, int(d["ticket"]), pid, int(d.get("order") or 0), int(d["time_ms"]), d.get("type"), entry,
+                         d.get("symbol"), d.get("volume"), d.get("price"), d.get("profit", 0.0), d.get("commission", 0.0),
+                         d.get("swap", 0.0), d.get("fee", 0.0), d.get("magic", 0), d.get("comment", ""),
+                         json.dumps(d, separators=(",", ":"))))
+                self.conn.execute("COMMIT")
+            except Exception:
+                self.conn.execute("ROLLBACK")
+                raise
+        return sorted(touched)
+
+    def deals_for_position(self, account_id: str, position_id: int) -> list[dict]:
+        return self._q("SELECT * FROM journal_deals WHERE account_id=? AND position_id=? ORDER BY time_ms, ticket",
+                       (account_id, position_id))
+
+    def count_deals(self, account_id: str) -> int:
+        return self._q("SELECT COUNT(*) n FROM journal_deals WHERE account_id=?", (account_id,))[0]["n"]
+
+    # ---- sumber SL / bot dari tabel lain di DB yang sama (baca saja) ----
+    def _try(self, sql: str, params: tuple) -> list[dict]:
+        try:
+            return self._q(sql, params)
+        except sqlite3.OperationalError:   # tabel milik modul lain belum ada (mis. di tes)
+            return []
+
+    def command_sl(self, account_id: str, position_id: int, order_ticket: int | None) -> float | None:
+        rows = self._try(
+            """SELECT request FROM commands WHERE account_id=? AND kind='open' AND (position_ticket=? OR order_ticket=?)
+               ORDER BY created_at LIMIT 1""", (account_id, position_id, order_ticket or -1))
+        if not rows:
+            return None
+        try:
+            sl = float(json.loads(rows[0]["request"]).get("sl") or 0.0)
+        except (ValueError, TypeError):
+            return None
+        return sl if sl > 0 else None
+
+    def bot_of(self, client_id: str) -> str | None:
+        rows = self._try("SELECT bot_id FROM bot_commands WHERE client_id=?", (client_id,))
+        return rows[0]["bot_id"] if rows else None
+
+    def has_pending_commands(self, account_id: str) -> bool:
+        rows = self._try("SELECT 1 FROM commands WHERE account_id=? AND status IN ('QUEUED','SENDING') LIMIT 1", (account_id,))
+        return bool(rows)
+
+    # ---- trades ----
+    def rebuild_positions(self, account_id: str, position_ids: list[int], orders_sl: dict[int, float] | None = None) -> None:
+        """Bangun ulang trade tiap posisi dari journal_deals. SL awal seq 0: commands > history order > (yang sudah tersimpan) > null."""
+        orders_sl = orders_sl or {}
+        for pid in position_ids:
+            deals = self.deals_for_position(account_id, pid)
+            trades = build_trades(deals, self.bot_of)
+            old = {r["seq"]: r for r in self._q("SELECT seq, initial_sl, sl_source FROM journal_trades WHERE account_id=? AND position_id=?",
+                                                (account_id, pid))}
+            for t in trades:
+                if t["seq"] == 0:
+                    sl, src = self.command_sl(account_id, pid, t.get("open_order")), "commands"
+                    if not sl:
+                        o = orders_sl.get(t.get("open_order") or -1)
+                        sl, src = (o, "history") if o else (None, None)
+                    if not sl and old.get(0) and old[0]["initial_sl"]:
+                        sl, src = old[0]["initial_sl"], old[0]["sl_source"]
+                    t["initial_sl"], t["sl_source"] = sl, src
+                if t["status"] == "closed":
+                    t["r_multiple"] = r_multiple(t["side"], t["open_price"], t["close_price"], t["initial_sl"])
+                t.pop("open_order", None)
+            with self.lock:
+                self.conn.execute("BEGIN")
+                try:
+                    self.conn.execute("DELETE FROM journal_trades WHERE account_id=? AND position_id=?", (account_id, pid))
+                    for t in trades:
+                        self.conn.execute(
+                            """INSERT INTO journal_trades (account_id, position_id, seq, symbol, side, open_ms, close_ms, volume,
+                               open_price, close_price, initial_sl, sl_source, net, r_multiple, source, status)
+                               VALUES (:account_id,:position_id,:seq,:symbol,:side,:open_ms,:close_ms,:volume,:open_price,
+                               :close_price,:initial_sl,:sl_source,:net,:r_multiple,:source,:status)""", t)
+                    self.conn.execute("COMMIT")
+                except Exception:
+                    self.conn.execute("ROLLBACK")
+                    raise
+
+    def trades(self, account_id: str) -> list[dict]:
+        return self._q("SELECT * FROM journal_trades WHERE account_id=? ORDER BY position_id, seq", (account_id,))
+
+    # ---- sinkron ----
+    def sync_row(self, account_id: str) -> dict | None:
+        rows = self._q("SELECT * FROM journal_sync WHERE account_id=?", (account_id,))
+        return rows[0] if rows else None
+
+    def save_sync(self, account_id: str, **kw: Any) -> None:
+        cols = {"last_ms", "last_run_ms", "error", "start_ms", "initial_done"}
+        assert set(kw) <= cols
+        with self.lock:
+            self.conn.execute("INSERT OR IGNORE INTO journal_sync (account_id) VALUES (?)", (account_id,))
+            if kw:
+                sets = ", ".join(f"{k}=?" for k in kw)
+                self.conn.execute(f"UPDATE journal_sync SET {sets} WHERE account_id=?", (*kw.values(), account_id))
+
+    def delete_for_account(self, account_id: str) -> int:
+        n = 0
+        with self.lock:
+            for tbl in ("journal_deals", "journal_trades", "journal_sync"):
+                n += self.conn.execute(f"DELETE FROM {tbl} WHERE account_id=?", (account_id,)).rowcount
+        return n
+
+
+# ---------- sinkron ----------
+class JournalSync:
+    """Tugas latar di proses API. Semua data MT5 datang lewat `history`/`history_orders` (permintaan ke worker)."""
+
+    def __init__(self, store: JournalStore, *, history: Callable[[str, int, int], Awaitable[Any]],
+                 history_orders: Callable[[str, int, int], Awaitable[Any]], ready: Callable[[], list[str]],
+                 days: int = 365, now_ms: Callable[[], int] = lambda: int(time.time() * 1000),
+                 sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+                 emit: Callable[[dict], None] = lambda e: None) -> None:
+        self.store, self._history, self._orders, self.ready = store, history, history_orders, ready
+        self.days, self.now_ms, self.sleep, self.emit = max(1, days), now_ms, sleep, emit
+        self.locks: dict[str, asyncio.Lock] = {}
+        self.manual_at: dict[str, float] = {}
+        self.wanted: set[str] = set()
+
+    def request(self, account_id: str) -> None:
+        """Event posisi tertutup: sinkron pada putaran berikutnya."""
+        self.wanted.add(account_id)
+
+    async def run_account(self, account_id: str) -> str:
+        """Satu putaran sinkron. Kembali: 'ok' | 'deferred' (ada perintah QUEUED/SENDING) | 'busy' | 'error'."""
+        lock = self.locks.setdefault(account_id, asyncio.Lock())
+        if lock.locked():
+            return "busy"
+        async with lock:
+            now = self.now_ms()
+            row = self.store.sync_row(account_id) or {}
+            floor = now - self.days * DAY_MS
+            start_ms = row.get("start_ms") or floor
+            if row.get("last_ms"):
+                cursor = max(row["last_ms"] - OVERLAP_MS, start_ms)
+            else:
+                cursor = start_ms
+            self.store.save_sync(account_id, start_ms=start_ms)
+            first = True
+            while cursor < now:
+                if self.store.has_pending_commands(account_id):
+                    self.store.save_sync(account_id, last_run_ms=self.now_ms())
+                    return "deferred"
+                if not first:
+                    await self.sleep(CHUNK_PAUSE_S)
+                    if self.store.has_pending_commands(account_id):
+                        self.store.save_sync(account_id, last_run_ms=self.now_ms())
+                        return "deferred"
+                first = False
+                end = min(cursor + CHUNK_MS, now)
+                try:
+                    deals_r = await self._history(account_id, cursor, end)
+                    if not deals_r.ok:
+                        raise RuntimeError(deals_r.error or "history gagal")
+                    orders_r = await self._orders(account_id, max(cursor - DAY_MS, 0), end)
+                    orders_sl: dict[int, float] = {}
+                    if orders_r.ok:   # kegagalan order tidak menggagalkan deal: SL awal saja yang null
+                        for o in orders_r.data["orders"]:
+                            if o.get("sl"):
+                                orders_sl[o["ticket"]] = o["sl"]
+                    touched = self.store.upsert_deals(account_id, deals_r.data["deals"])
+                    self.store.rebuild_positions(account_id, touched, orders_sl)
+                except Exception as e:  # noqa: BLE001
+                    self.store.save_sync(account_id, error=str(e)[:300], last_run_ms=self.now_ms())
+                    return "error"
+                self.store.save_sync(account_id, last_ms=end, error=None, last_run_ms=self.now_ms())
+                cursor = end
+            self.store.save_sync(account_id, initial_done=1, error=None, last_run_ms=self.now_ms())
+            return "ok"
+
+    async def manual(self, account_id: str) -> str:
+        res = await self.run_account(account_id)
+        self.emit({"type": "journal_synced", "account_id": account_id, "result": res})
+        return res
+
+    def can_manual(self, account_id: str, now_s: float) -> float:
+        """0 bila boleh; selain itu sisa detik tunggu. Mencatat waktu bila boleh."""
+        last = self.manual_at.get(account_id)
+        if last is not None and now_s - last < MANUAL_MIN_GAP_S:
+            return MANUAL_MIN_GAP_S - (now_s - last)
+        self.manual_at[account_id] = now_s
+        return 0.0
+
+    async def run_all(self) -> None:
+        for acc in list(self.ready()):
+            self.wanted.discard(acc)
+            await self.run_account(acc)
+
+    async def loop(self) -> None:
+        last_full = -SYNC_INTERVAL_S
+        while True:
+            await asyncio.sleep(1.0)
+            t = time.monotonic()
+            try:
+                if t - last_full >= SYNC_INTERVAL_S:
+                    last_full = t
+                    await self.run_all()
+                elif self.wanted:
+                    ready = set(self.ready())
+                    for acc in list(self.wanted & ready):
+                        self.wanted.discard(acc)
+                        await self.run_account(acc)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def status(self, account_ids: list[str]) -> list[dict]:
+        now = self.now_ms()
+        out = []
+        for acc in account_ids:
+            r = self.store.sync_row(acc) or {}
+            start, last = r.get("start_ms"), r.get("last_ms")
+            if r.get("initial_done"):
+                pct = 100
+            elif start and last and now > start:
+                pct = max(0, min(99, int((last - start) * 100 / (now - start))))
+            else:
+                pct = 0
+            out.append({"account_id": acc, "last_ms": last, "last_run_ms": r.get("last_run_ms"), "error": r.get("error"),
+                        "initial_done": bool(r.get("initial_done")), "progress_pct": pct,
+                        "deals": self.store.count_deals(acc)})
+        return out
