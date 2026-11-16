@@ -208,3 +208,10 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 
 - T12a: uji di HP fisik untuk menu tipe chart (bottom sheet) dan panah submenu toolbar gambar (sentuh segitiga di laci alat). Snapshot dikonfirmasi berfungsi oleh pengguna (2026-11-12).
 - T12b (Renko, Line break, Kagi, Point & figure, Range, Volume footprint, TPO, Session volume profile): **dibatalkan pengguna 2026-11-12**, tidak dikerjakan.
+
+## Tahap 10 (sisa, dari T13-QA 2026-11-16)
+- Uji HP fisik: grid/tab slot di HP, menu layout (bottom sheet), halaman Jurnal, lampiran dari HP.
+- Uji live yang dilewati (tanpa terminal demo bebas): 4 chart live (frame, sinkron waktu saat tick, CPU worker, latensi tick) dan sinkron jurnal dari riwayat deal demo (jumlah trade dan net cocok dengan riwayat terminal; tidak ada order tertunda).
+- Bersihkan field chart lama di prefs (D10-4) setelah layout server terbukti stabil.
+- `test_push.py::test_gone_deletes_other_errors_keep` kadang gagal acak (flaky), bukan regresi.
+- Jurnal: kolom R kosong untuk data deal yang hanya punya SL di deal (R memakai SL awal dari perintah/order); periksa dengan riwayat nyata.

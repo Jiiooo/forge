@@ -2,6 +2,8 @@
 
 Panduan ini menjelaskan cara memakai TradeDesk sehari-hari, dari membuka aplikasi sampai fitur lanjutan. Untuk memasang TradeDesk di laptop baru, baca [instalasi-laptop-baru.md](instalasi-laptop-baru.md).
 
+> **Tahap 10 (2026-11-16):** multi-chart (1-4 chart), layout tersimpan di server, dan Jurnal. Sudah diuji di PC dengan data contoh dan emulasi HP 375 px; sinkron jurnal dari riwayat deal MT5 nyata dan uji di HP fisik belum.
+>
 > **Tampilan baru (Tahap 9, 2026-11-11):** tema gelap/terang, timer candle, panel yang bisa diubah ukurannya, dan lembar order HP. Sudah diuji di PC dan emulasi HP 390x844; uji di HP fisik belum.
 >
 > **Status uji (2026-11-06).** Semua fitur di bawah sudah diuji di PC dengan akun demo. Yang **belum diuji nyata**:
@@ -26,7 +28,9 @@ Panduan ini menjelaskan cara memakai TradeDesk sehari-hari, dari membuka aplikas
 11. [Trading real (kunci tiga lapis)](#11-trading-real-kunci-tiga-lapis)
 12. [Akses dari HP dan PWA](#12-akses-dari-hp-dan-pwa)
 13. [Backup dan pemulihan](#13-backup-dan-pemulihan)
-14. [Pemecahan masalah](#14-pemecahan-masalah)
+14. [Multi-chart dan layout](#14-multi-chart-dan-layout)
+15. [Jurnal dan statistik](#15-jurnal-dan-statistik)
+16. [Pemecahan masalah](#16-pemecahan-masalah)
 
 ---
 
@@ -113,7 +117,7 @@ Tombol di bilah atas (atau **Shift+F**, **F11**) menyembunyikan watchlist, panel
 | **Replay** | Mode replay |
 | **⏰ Alert** (Alt+A) | Tambah alert harga |
 | **Pengaturan → Peta simbol** | Pengaturan → pemetaan simbol |
-| Badge kesehatan | Status akun (lihat [Pemecahan masalah](#14-pemecahan-masalah)) |
+| Badge kesehatan | Status akun (lihat [Pemecahan masalah](#16-pemecahan-masalah)) |
 | **⎋ Keluar** | Keluar sesi |
 
 ---
@@ -450,7 +454,51 @@ Panel order muncul sebagai lembar dari bawah dengan tiga tahap: tertutup (hanya 
 
 ---
 
-## 14. Pemecahan masalah
+## 14. Multi-chart dan layout
+
+### Grid chart
+- Tombol **Tata letak chart** di bilah atas membuka pemilih grid: 1, 2 (kiri-kanan atau atas-bawah), 3, atau 4 chart (2x2). Setiap chart punya simbol, timeframe, dan tipe chart sendiri.
+- **Chart aktif** ditandai bingkai biru. Klik sebuah chart, atau tekan **Alt+1** sampai **Alt+4**, untuk menjadikannya aktif. Bilah atas (simbol, timeframe, tipe chart), alat gambar, dan **panel order** mengikuti chart aktif. Judul panel order, misalnya "Order · XAUUSD · akun", menunjukkan simbol dan akun yang akan dipakai. Berpindah chart aktif tidak pernah mengirim order.
+- Mengecilkan grid (4 ke 2) lalu membesarkannya lagi memulihkan chart di slot 3 dan 4 apa adanya.
+- **Sinkron** (di pemilih grid, semuanya mati secara awal): *Crosshair*, *Simbol*, *Interval* (timeframe), dan *Waktu* (geser dan zoom). Aktifkan hanya yang dibutuhkan. Replay hanya berjalan di chart aktif dan mematikan sinkron waktu selama replay.
+- Gambar tetap milik akun + simbol, bukan milik layout: membuka EURUSD di slot mana pun menampilkan gambar EURUSD yang sama.
+- **HP (lebar di bawah sekitar 820 px):** hanya 1 chart yang tampil, dengan deretan tab kecil di atasnya untuk berpindah antar-slot.
+
+### Layout tersimpan
+- Tombol **nama layout** di kiri bilah atas membuka menu: daftar layout (★ = default, centang = aktif), **Simpan** (Ctrl+S), **Simpan sebagai…**, **Ganti nama…**, **Jadikan default**, **Autosave**, dan **Hapus…**.
+- Layout menyimpan grid, simbol/timeframe/tipe tiap slot, sakelar sinkron, indikator, pengaturan chart, dan ukuran panel. Disimpan di server, jadi PC dan HP melihat layout yang sama.
+- **Autosave** menyimpan perubahan sekitar 1,5 detik setelah Anda berhenti mengubah. Bila Anda mematikannya, titik "belum disimpan" muncul di nama layout dan Anda menyimpan dengan Ctrl+S atau tombol **Simpan**.
+- Chart aktif dan layout yang sedang dipakai adalah pilihan **per perangkat**, sehingga berganti tab di HP tidak menggeser chart aktif di PC.
+- **Konflik:** bila layout yang sama diubah di dua perangkat, muncul banner dengan dua pilihan, **Muat ulang** (ambil versi server, perubahan lokal dibuang) atau **Timpa** (versi Anda menggantikan server). Tidak ada penimpaan diam-diam.
+- Layout terakhir tidak bisa dihapus. Pada pertama kali dibuka setelah pembaruan, pengaturan chart lama otomatis menjadi layout pertama.
+
+---
+
+## 15. Jurnal dan statistik
+
+Jurnal membaca riwayat deal akun dari MT5 dan **hanya membaca**: tidak ada tombol order di sana. Buka lewat tombol **Jurnal** di bilah atas (halaman penuh) atau tab **Jurnal** di panel bawah.
+
+### Sinkron
+- Server mengambil riwayat deal tiap akun yang sehat tiap sekitar 5 menit dan saat posisi tertutup. Sinkron pertama bertahap mundur sampai 1 tahun, dengan bar progres per akun; statistik yang sudah ada tetap tampil. Tombol sinkron manual dibatasi sekali per 30 detik.
+- Akun yang sedang mati tampil sebagai chip abu dengan waktu "terakhir sinkron". Galat sinkron muncul sebagai banner kuning dengan **Coba lagi**.
+- Sinkron dilewati bila akun sedang memproses perintah order, supaya order tidak tertunda.
+
+### Filter dan statistik
+- Filter: akun (satu atau semua), periode (7 hari, 30 hari, bulan ini, tahun ini, kustom), simbol, sumber (Manual, Bot, Lain), dan tag.
+- Kartu ringkasan: Net, Win rate, Profit factor, rata-rata R, Expectancy, dan Max drawdown. Di bawahnya ada kurva equity dan tabel kelompok per **Simbol**, **Jam**, **Hari**, dan **Sesi**.
+- **Jam** dan **Hari** memakai zona waktu perangkat Anda. **Sesi** memakai jam **UTC**: Asia 00-08, London 07-16, New York 12-21 (trade yang dibuka pada jam tumpang tindih dihitung di kedua sesi).
+- **R** = laba dibagi risiko awal (jarak entry ke SL awal). Trade yang dibuka **tanpa SL awal** memiliki R "-" (arahkan kursor: "Tanpa SL awal") dan tidak ikut rata-rata R.
+- Akun dengan mata uang berbeda dihitung terpisah, tidak dijumlahkan.
+
+### Detail trade, catatan, lampiran
+- Klik baris trade untuk membuka detail: catatan teks, **tag**, dan lampiran. Simpan catatan dengan tombol **Simpan catatan**. Bila catatan yang sama sudah diubah dari perangkat lain, muncul pesan konflik dan Anda memilih versi mana yang dipakai.
+- Lampiran: hanya **PNG atau JPEG**, maksimal **2 MB** per file dan **5 file** per trade. File lain, file terlalu besar, atau lampiran ke-6 ditolak dengan pesan.
+- **Buka di chart** membuka simbol trade itu di chart aktif. **Lampirkan ke trade…** (menu Snapshot) menempelkan gambar chart sekarang ke sebuah trade.
+- **CSV** (tombol di pojok kanan atas) mengekspor trade sesuai filter. Waktu di CSV memakai **UTC**, sedangkan tabel di layar memakai zona waktu perangkat, jadi jamnya bisa berbeda. Sel yang diawali rumus diberi tanda petik agar aman dibuka di Excel; buka di editor teks bila ragu.
+
+---
+
+## 16. Pemecahan masalah
 
 ### "Server TradeDesk tidak berjalan atau tidak bisa dihubungi"
 Muncul di halaman login bila server mati.
@@ -487,3 +535,7 @@ Server gagal start dengan pesan alamat sudah dipakai. Biasanya server TradeDesk 
 - **Bot tidak jalan setelah restart PC**: bot memang dijeda setelah restart; tekan **Mulai**.
 - **Notifikasi tidak muncul di HP**: pastikan membuka lewat alamat HTTPS (bukan http), izin notifikasi diberikan, lalu **Kirim uji**.
 - **Chart kosong untuk simbol tertentu**: simbol harus ada di Market Watch terminal MT5 akun itu dan nama simbolnya benar untuk broker itu.
+- **Layout tidak tersimpan / titik "belum disimpan" tidak hilang:** autosave mati atau server tidak terjangkau. Tekan **Ctrl+S**; bila muncul banner konflik pilih Muat ulang atau Timpa.
+- **Chart kedua kosong setelah mengganti grid:** pastikan akunnya terhubung (badge hijau); slot baru memakai simbol dan timeframe chart aktif.
+- **Jurnal kosong atau "Sinkron pertama":** tunggu bar progres selesai; akun harus berstatus Terhubung. Periksa juga filter periode.
+- **Jam di CSV beda dengan di layar:** CSV memakai UTC, layar memakai zona waktu perangkat (selisih UTC+7 untuk WIB).

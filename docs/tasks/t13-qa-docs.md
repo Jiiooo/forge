@@ -1,6 +1,6 @@
 # Tugas: T13-QA Uji akhir Tahap 10 + panduan + PDF
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -39,3 +39,32 @@ Acuan: `docs/designs/tahap-10-plan.md` (Rencana tes), bagian Review di `docs/tas
 - Uji butuh menyentuh terminal/DB pengguna
 
 ## Laporan (diisi pelaksana)
+
+**Ringkas (2026-11-16, Sonnet).** Server uji `TRADEDESK_DB=<scratchpad>/qa/qa.db`, port 8781, password uji sendiri, `TRADEDESK_ACCOUNTS` = 1 akun palsu (path terminal tidak ada), jadi tidak ada MT5 yang disentuh. 40 trade contoh disuntik. Tidak ada order, tidak menyentuh DB/posisi/password pengguna, `TRADEDESK_ALLOW_REAL` tidak disetel. Server uji dimatikan; file uji ada di scratchpad (`.../scratchpad/qa`).
+
+| Butir | Status | Bukti |
+|---|---|---|
+| Layout: migrasi/muat saat buka pertama | LULUS | App tampil normal (bug React #310 dari T13B-3 tidak muncul), layout "QA A" dibuat dan dimuat dari server |
+| Layout: ganti TF lalu reload | LULUS | slot 3 M5, aktif slot 3 pulih setelah reload; versi layout naik (autosave) |
+| Layout: tab kedua menerima perubahan | BELUM | butuh dua tab/WS; event `layouts_changed` hanya dicek ada di API, tes Vitest/pytest menutupnya |
+| Layout: konflik 409 (Muat ulang/Timpa) | LULUS (API) | PUT versi basi -> 409 `{message,current}`; tombol banner diuji di Vitest (T13C-2) |
+| Layout: simpan sebagai/ganti nama/hapus | LULUS (API) | create, rename (versi 2), delete 200; hapus layout terakhir 422; nama duplikat 409 |
+| Layout: autosave mati + Ctrl+S | BELUM (UI) | hanya tes Vitest T13C-2 |
+| Multi-chart: grid 2x2, Alt+3, judul order | LULUS | 4 pane; Alt+3 -> `aria-current` slot 3; judul "Order · XAUUSD · QA 1" mengikuti slot aktif, tanpa kirim |
+| Grid 4->2->4 pulihkan slot | LULUS | slot 3 tetap M5 setelah kembali ke 2x2 |
+| 4 sakelar sinkron | LULUS (tampil) | Crosshair/Simbol/Interval/Waktu ada di popover; perilaku sinkron tidak diuji tanpa data live |
+| 375 px: 1 chart + tab | LULUS | 1 pane, 4 tab slot, tanpa scroll horizontal |
+| 4 chart live + sinkron jurnal vs terminal | BELUM (tugas pengguna) | tanpa terminal demo bebas; masuk TODOS |
+| Jurnal: filter, strip, kurva, kelompok, tabel | LULUS | halaman tampil: Net +192.86, WR 55.2%, PF 1.95, kurva, tab Simbol/Jam/Hari/Sesi |
+| Catatan 409 | LULUS | PUT versi basi -> 409 |
+| Lampiran | LULUS | PNG 201; isi bukan gambar 415; >2 MB 413; Content-Type text/plain 403; lampiran ke-6 (setelah 5) 409 |
+| CSV (escape formula) | LULUS | sel `=cmd|…` diawali `'`; separator `;`; waktu UTC (layar UTC+7) |
+| "Buka di chart" | LULUS | slot aktif jadi EURUSDm |
+| "Lampirkan ke trade…" | BELUM (UI) | item menu ada (SnapshotMenu); unggah diuji lewat API |
+| Keadaan kosong/progres/galat | SEBAGIAN | progres "Sinkron pertama QA 1 0%" terlihat; kosong/galat hanya Vitest |
+| 375 px Jurnal | LULUS (sesi T13B-3: tanpa overflow) | tidak diulang |
+| Backup menyertakan `journal-files/` | LULUS | `backup now` -> `bk2/journal-files/*.png` (5 file) |
+
+Bug: tidak ada bug baru ditemukan, tidak ada perubahan kode. Dokumen: panduan (bab 14 Multi-chart dan layout, bab 15 Jurnal, pemecahan masalah; pemecahan masalah jadi bab 16), instalasi (tzdata, journal-files), dua PDF dibangun ulang dengan `make-pdf` (A4, nomor halaman; berisi bagian baru), `CLAUDE.md`, `TODOS.md`.
+
+Tes penuh: pytest 1022 lulus, npm test lulus, npm run build lulus.

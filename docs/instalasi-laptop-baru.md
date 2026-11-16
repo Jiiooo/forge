@@ -72,7 +72,7 @@ py -3.14 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 ```
 - Folder `.venv` wajib bernama persis `.venv` di dalam `backend`, karena ikon Desktop dan skrip mencarinya di sana.
-- `-e ".[dev]"` memasang paket aplikasi (fastapi, uvicorn, psutil, argon2-cffi, pywebpush, MetaTrader5) plus alat tes (pytest).
+- `-e ".[dev]"` memasang paket aplikasi (fastapi, uvicorn, psutil, argon2-cffi, pywebpush, tzdata, MetaTrader5) plus alat tes (pytest).
 
 Periksa:
 ```
@@ -241,6 +241,7 @@ Data (akun, gambar, template, Pine, alert, bot, jurnal, password aplikasi) ada d
 ```
 Tertulis "Backup dibuat: …\backend\data\backups\tradedesk-….db". Salin file itu ke laptop baru (flashdisk/cloud pribadi). Salin juga, bila ada:
 - `backend\accounts.json`
+- folder `backend\data\journal-files\` (lampiran jurnal; `backup now` juga menyalinnya ke `backups\journal-files`)
 - `backend\data\vapid.pem` (kunci notifikasi push; tanpa ini, aktifkan ulang notifikasi di tiap perangkat)
 
 **Di laptop baru** (setelah langkah 1–5, server **mati**):
@@ -248,7 +249,7 @@ Tertulis "Backup dibuat: …\backend\data\backups\tradedesk-….db". Salin file 
 cd "D:\Project Program\trading-app\backend"
 .venv\Scripts\python -m tradedesk.backup restore D:\path\ke\tradedesk-xxxx.db
 ```
-Lalu salin `accounts.json` ke `backend\` dan `vapid.pem` ke `backend\data\`.
+Lampiran jurnal ikut dipulihkan dari folder `journal-files` di samping file backup (salin folder itu berdampingan dengan file `.db`). Lalu salin `accounts.json` ke `backend\` dan `vapid.pem` ke `backend\data\`.
 
 Penting:
 - Database menyimpan path terminal tiap akun (misalnya `D:\MT5\exness-demo-1\terminal64.exe`). Buat folder terminal di laptop baru dengan **path yang sama**, lalu login akun yang sama di tiap terminal (langkah 5a). Folder terminal MT5 tidak perlu disalin; login ulang di terminal baru lebih bersih.
@@ -271,7 +272,7 @@ npm run build
 ```
 Lalu buka lagi lewat ikon Desktop. Bila memakai autostart: `powershell -ExecutionPolicy Bypass -File backend\restart-server.ps1`.
 
-Database tidak tersentuh oleh `git pull`. Untuk berjaga-jaga, buat backup dulu (`python -m tradedesk.backup now`).
+Perintah `pip install -e ".[dev]"` wajib dijalankan setiap update karena Tahap 10 menambah dependensi `tzdata` (zona waktu statistik jurnal di Windows); tanpa itu jurnal gagal menghitung per jam/hari. Database tidak tersentuh oleh `git pull`. Untuk berjaga-jaga, buat backup dulu (`python -m tradedesk.backup now`).
 
 ---
 
