@@ -37,3 +37,5 @@ Panel order menghitung lot dari risiko (% atau uang, basis balance/equity) denga
 - Tidak menyentuh sendCommand/validateDraft/realKeys/backend.
 
 ## Review (diisi perancang)
+
+Review Opus (2026-11-16): **LULUS.** Tidak ada jalur order baru; `sendCommand`/`validateDraft` tidak berubah. Lot otomatis tidak bergantung pada quote (memakai ref), entry ask/bid per sisi (D5), konfirmasi menghitung risiko segar untuk lot draf tanpa mengubahnya (D7), storage dalam try/catch, default mati (P4). Catatan untuk QA: saat otomatis dan hasil berupa note (risiko < lot min) atau gagal, lot lama tetap di kolom; mitigasi = dialog konfirmasi menampilkan risiko aktual lot itu. Uji di browser dilakukan di T14-QA.
