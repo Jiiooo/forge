@@ -372,7 +372,7 @@ class JournalStore:
                     if not sl:
                         o = orders_sl.get(t.get("open_order") or -1)
                         sl, src = (o, "history") if o else (None, None)
-                    base_sl, base_tp = self._baseline(account_id, pid)
+                    base_sl, base_tp = self._baseline(account_id, pid) if t["seq"] == 0 else (None, None)   # baseline milik pembukaan pertama posisi
                     if not sl and base_sl:
                         sl, src = base_sl, "snapshot"
                     if not sl and old.get(0) and old[0]["initial_sl"]:

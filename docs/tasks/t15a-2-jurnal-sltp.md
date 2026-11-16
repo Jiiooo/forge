@@ -36,3 +36,7 @@ Jurnal memakai riwayat SL/TP: SL/TP awal dari baseline pasti, tanda `sl_widened`
 - Pilihan kecil: rebuild tidak menyalin tanda dari trade lama; selalu dihitung ulang dari `journal_sltp`. Tidak menyentuh jalur order ataupun `sltp.py`.
 
 ## Review (diisi perancang)
+
+**Review Opus (2026-11-16): LULUS dengan perbaikan kecil.**
+- Diperbaiki Opus: baseline snapshot hanya dipakai untuk trade `seq=0` (pembukaan pertama posisi); trade INOUT/netting berikutnya tidak lagi mewarisi SL awal pembukaan pertama.
+- Catatan: tanda `sl_widened`/`sl_to_be` dihitung saat rebuild trade (sinkron deal), jadi untuk posisi masih terbuka tanda bisa tertinggal sampai sinkron berikutnya (penutupan memicu sinkron). Diterima untuk Tahap 12.
