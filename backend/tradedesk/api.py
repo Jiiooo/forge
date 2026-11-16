@@ -474,7 +474,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         return {"result": res, "status": st["journal"].status([account_id])[0]}
 
     # ---------- jurnal (T13B-2): statistik, daftar, CSV, catatan, lampiran. Hanya baca data lokal ----------
-    def _journal_filter(accounts: str, from_ms: int | None, to_ms: int | None, symbol: str, source: str, tag: str) -> dict:
+    def _journal_filter(accounts: str, from_ms: int | None, to_ms: int | None, symbol: str, source: str, tag: str,
+                        sl_widened: bool = False, sl_to_be: bool = False) -> dict:
         if source and source not in ("manual", "bot", "lain"):
             raise HTTPException(422, "source harus manual, bot, atau lain")
         accs = [a.strip() for a in accounts.split(",") if a.strip()]
@@ -482,7 +483,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         if unknown:
             raise HTTPException(404, f"Akun tidak dikenal: {unknown[0]}")
         return {"accounts": accs, "from_ms": from_ms, "to_ms": to_ms, "symbol": symbol.strip() or None,
-                "source": source or None, "tag": tag.strip() or None}
+                "source": source or None, "tag": tag.strip() or None,
+                "sl_widened": sl_widened, "sl_to_be": sl_to_be}
 
     def _journal_currency(account_id: str) -> str:
         return (snapshots.get(("account", account_id)) or {}).get("currency", "") or ""
@@ -491,8 +493,9 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     def journal_trades(accounts: str = Query("", max_length=500), from_ms: int | None = Query(None, alias="from", ge=0),
                        to_ms: int | None = Query(None, alias="to", ge=0), symbol: str = Query("", max_length=32),
                        source: str = Query("", max_length=16), tag: str = Query("", max_length=64),
+                       sl_widened: bool = Query(False), sl_to_be: bool = Query(False),
                        cursor: int = Query(0, ge=0)) -> dict:
-        f = _journal_filter(accounts, from_ms, to_ms, symbol, source, tag)
+        f = _journal_filter(accounts, from_ms, to_ms, symbol, source, tag, sl_widened, sl_to_be)
         rows, nxt = st["journal_store"].list_trades(f, cursor)
         for r in rows:
             r["currency"] = _journal_currency(r["account_id"])
@@ -502,8 +505,9 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     def journal_stats(accounts: str = Query("", max_length=500), from_ms: int | None = Query(None, alias="from", ge=0),
                       to_ms: int | None = Query(None, alias="to", ge=0), symbol: str = Query("", max_length=32),
                       source: str = Query("", max_length=16), tag: str = Query("", max_length=64),
+                      sl_widened: bool = Query(False), sl_to_be: bool = Query(False),
                       tz: str = Query("UTC", max_length=64)) -> dict:
-        f = _journal_filter(accounts, from_ms, to_ms, symbol, source, tag)
+        f = _journal_filter(accounts, from_ms, to_ms, symbol, source, tag, sl_widened, sl_to_be)
         try:
             journal_stats_mod.resolve_tz(tz)
         except ValueError as e:
@@ -514,7 +518,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         for t in trades:
             first_open[t["account_id"]] = min(first_open.get(t["account_id"], t["open_ms"]), t["open_ms"])
         balances = {a: js.start_balance(a, ms) for a, ms in first_open.items()}
-        return journal_stats_mod.compute(trades, _journal_currency, balances, tz)
+        out = journal_stats_mod.compute(trades, _journal_currency, balances, tz)
+        out["discipline"] = {"sl_widened": sum(1 for t in trades if t.get("sl_widened")),
+                             "sl_to_be": sum(1 for t in trades if t.get("sl_to_be"))}
+        return out
 
     def _csv_cell(v: Any) -> Any:
         if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
@@ -524,12 +531,14 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     @api.get("/journal/export.csv")
     def journal_export(accounts: str = Query("", max_length=500), from_ms: int | None = Query(None, alias="from", ge=0),
                        to_ms: int | None = Query(None, alias="to", ge=0), symbol: str = Query("", max_length=32),
-                       source: str = Query("", max_length=16), tag: str = Query("", max_length=64)) -> Response:
-        f = _journal_filter(accounts, from_ms, to_ms, symbol, source, tag)
+                       source: str = Query("", max_length=16), tag: str = Query("", max_length=64),
+                       sl_widened: bool = Query(False), sl_to_be: bool = Query(False)) -> Response:
+        f = _journal_filter(accounts, from_ms, to_ms, symbol, source, tag, sl_widened, sl_to_be)
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
         w.writerow(["account", "currency", "position", "seq", "symbol", "side", "open_time_utc", "close_time_utc", "volume",
-                    "open_price", "close_price", "initial_sl", "net", "r", "source", "status", "tags", "note"])
+                    "open_price", "close_price", "initial_sl", "net", "r", "source", "status", "tags", "note",
+                    "sl_widened", "sl_to_be"])
 
         def iso(ms: int | None) -> str:
             return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if ms else ""
@@ -540,7 +549,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                         t["open_price"], "" if t["close_price"] is None else t["close_price"],
                         "" if t["initial_sl"] is None else t["initial_sl"], t["net"],
                         "" if t["r_multiple"] is None else round(t["r_multiple"], 4), _csv_cell(t["source"] or ""), t["status"],
-                        _csv_cell(",".join(t["tags"])), _csv_cell(t["note"])])
+                        _csv_cell(",".join(t["tags"])), _csv_cell(t["note"]),
+                        t.get("sl_widened") or 0, t.get("sl_to_be") or 0])
         return Response(buf.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="jurnal.csv"', "X-Content-Type-Options": "nosniff"})
 
@@ -571,6 +581,14 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             raise HTTPException(404, f"Akun tidak dikenal: {account_id}")
         _journal_trade(account_id, position_id, seq)
         return {"deals": st["journal_store"].trade_deals(account_id, position_id, seq)}
+
+    @api.get("/journal/trades/{account_id}/{position_id}/sltp")
+    def journal_trade_sltp(account_id: str, position_id: int, seq: int = Query(0, ge=0)) -> dict:
+        if account_id not in st["specs"]:
+            raise HTTPException(404, f"Akun tidak dikenal: {account_id}")
+        _journal_trade(account_id, position_id, seq)
+        rows = st["journal_store"].sltp_for_trade(account_id, position_id, seq)
+        return {"changes": rows, "compacted": any(r.get("compacted") for r in rows)}
 
     @api.put("/journal/notes/{account_id}/{position_id}", dependencies=[Depends(require_csrf)])
     def journal_put_note(account_id: str, position_id: int, body: dict = Body(...), seq: int = Query(0, ge=0)) -> dict:

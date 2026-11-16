@@ -104,6 +104,22 @@ def r_multiple(side: str | None, open_price: float | None, close_price: float | 
     return move / risk
 
 
+def sltp_flags(side: str | None, open_price: float | None, rows: list[dict]) -> tuple[int, int]:
+    """D8/F4: (sl_widened, sl_to_be) dari baris journal_sltp urut waktu. null->nilai tidak dihitung melebar."""
+    if not open_price:
+        return 0, 0
+    buy = side == "buy"
+    widened = be = 0
+    for r in rows:
+        sl, prev = r.get("sl"), r.get("prev_sl")
+        if sl and (sl >= open_price if buy else sl <= open_price):
+            be = 1
+        if prev:   # prev null (termasuk baris awal) tidak pernah dihitung melebar
+            if not sl or (sl < prev if buy else sl > prev):
+                widened = 1
+    return widened, be
+
+
 def _money(d: dict) -> float:
     return (d.get("profit") or 0.0) + (d.get("commission") or 0.0) + (d.get("swap") or 0.0) + (d.get("fee") or 0.0)
 
@@ -198,6 +214,46 @@ class JournalStore:
             for stmt in SCHEMA:
                 self.conn.execute(stmt)
             self._migrate_tp()
+            self._migrate_flags()
+
+    def _migrate_flags(self) -> None:
+        """T15A-2: kolom sl_widened/sl_to_be (idempoten); backfill dihitung dari journal_sltp bila kolom baru ditambah."""
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(journal_trades)")}
+        added = False
+        for col in ("sl_widened", "sl_to_be"):
+            if col not in cols:
+                self.conn.execute(f"ALTER TABLE journal_trades ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
+                added = True
+        if not added:
+            return
+        for r in self.conn.execute("SELECT account_id, position_id, seq, side, open_ms, close_ms, open_price FROM journal_trades").fetchall():
+            w, b = self._flags_locked(*r)
+            if w or b:
+                self.conn.execute("UPDATE journal_trades SET sl_widened=?, sl_to_be=? WHERE account_id=? AND position_id=? AND seq=?",
+                                  (w, b, r[0], r[1], r[2]))
+
+    def _sltp_rows_locked(self, acc: str, pid: int, open_ms: int | None, close_ms: int | None) -> list[dict]:
+        cur = self.conn.execute(
+            "SELECT * FROM journal_sltp WHERE account_id=? AND position_id=? AND time_ms>=? AND time_ms<=? ORDER BY time_ms, id",
+            (acc, pid, open_ms or 0, close_ms if close_ms is not None else 2**62))
+        return _rows(cur)
+
+    def _flags_locked(self, acc, pid, seq, side, open_ms, close_ms, open_price) -> tuple[int, int]:
+        return sltp_flags(side, open_price, self._sltp_rows_locked(acc, pid, open_ms, close_ms))
+
+    def sltp_for_trade(self, acc: str, pid: int, seq: int) -> list[dict]:
+        """D7: baris journal_sltp posisi itu dalam rentang open_ms..close_ms trade (close null = sekarang)."""
+        tr = self._q("SELECT open_ms, close_ms FROM journal_trades WHERE account_id=? AND position_id=? AND seq=?", (acc, pid, seq))
+        if not tr:
+            return []
+        with self.lock:
+            return self._sltp_rows_locked(acc, pid, tr[0]["open_ms"], tr[0]["close_ms"])
+
+    def _baseline(self, acc: str, pid: int) -> tuple[float | None, float | None]:
+        """R1: baseline 'awal' dengan exact=1 saja; yang terlambat (exact=0) tidak pernah dipakai."""
+        r = self._q("SELECT sl, tp FROM journal_sltp WHERE account_id=? AND position_id=? AND source='awal' AND exact=1 "
+                    "ORDER BY id LIMIT 1", (acc, pid))
+        return (r[0]["sl"], r[0]["tp"]) if r else (None, None)
 
     def _migrate_tp(self) -> None:
         """D10: kolom initial_tp/tp_source (idempoten), backfill trade lama HANYA dari commands lokal (R4)."""
@@ -316,6 +372,9 @@ class JournalStore:
                     if not sl:
                         o = orders_sl.get(t.get("open_order") or -1)
                         sl, src = (o, "history") if o else (None, None)
+                    base_sl, base_tp = self._baseline(account_id, pid)
+                    if not sl and base_sl:
+                        sl, src = base_sl, "snapshot"
                     if not sl and old.get(0) and old[0]["initial_sl"]:
                         sl, src = old[0]["initial_sl"], old[0]["sl_source"]
                     t["initial_sl"], t["sl_source"] = sl, src
@@ -323,6 +382,8 @@ class JournalStore:
                     if not tp:
                         o = orders_tp.get(t.get("open_order") or -1)
                         tp, tsrc = (o, "history") if o else (None, None)
+                    if not tp and base_tp:
+                        tp, tsrc = base_tp, "snapshot"
                     if not tp and old.get(0) and old[0]["initial_tp"]:
                         tp, tsrc = old[0]["initial_tp"], old[0]["tp_source"]
                     t["initial_tp"], t["tp_source"] = tp, tsrc
@@ -334,13 +395,17 @@ class JournalStore:
             with self.lock:
                 self.conn.execute("BEGIN")
                 try:
+                    for t in trades:
+                        t["sl_widened"], t["sl_to_be"] = self._flags_locked(
+                            account_id, pid, t["seq"], t["side"], t["open_ms"], t["close_ms"], t["open_price"])
                     self.conn.execute("DELETE FROM journal_trades WHERE account_id=? AND position_id=?", (account_id, pid))
                     for t in trades:
                         self.conn.execute(
                             """INSERT INTO journal_trades (account_id, position_id, seq, symbol, side, open_ms, close_ms, volume,
-                               open_price, close_price, initial_sl, sl_source, initial_tp, tp_source, net, r_multiple, source, status)
+                               open_price, close_price, initial_sl, sl_source, initial_tp, tp_source, net, r_multiple, source, status,
+                               sl_widened, sl_to_be)
                                VALUES (:account_id,:position_id,:seq,:symbol,:side,:open_ms,:close_ms,:volume,:open_price,
-                               :close_price,:initial_sl,:sl_source,:initial_tp,:tp_source,:net,:r_multiple,:source,:status)""", t)
+                               :close_price,:initial_sl,:sl_source,:initial_tp,:tp_source,:net,:r_multiple,:source,:status,:sl_widened,:sl_to_be)""", t)
                     self.conn.execute("COMMIT")
                 except Exception:
                     self.conn.execute("ROLLBACK")
@@ -396,6 +461,9 @@ class JournalStore:
         elif src in ("manual", "lain"):
             c.append("t.source = ?")
             p.append(src)
+        for k in ("sl_widened", "sl_to_be"):
+            if f.get(k):
+                c.append(f"t.{k} = 1")
         if f.get("tag"):
             c.append("""EXISTS (SELECT 1 FROM journal_notes n, json_each(n.tags) j WHERE n.account_id=t.account_id
                         AND n.position_id=t.position_id AND n.seq=t.seq AND lower(j.value)=?)""")

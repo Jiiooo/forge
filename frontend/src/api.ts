@@ -251,10 +251,11 @@ const q = encodeURIComponent
 export interface JournalTrade {
   account_id: string; position_id: number; seq: number; symbol: string | null; side: string | null
   open_ms: number | null; close_ms: number | null; volume: number; open_price: number; close_price: number | null
-  initial_sl: number | null; initial_tp?: number | null; tp_source?: string | null; net: number; r_multiple: number | null; source: string | null; status: string
+  initial_sl: number | null; initial_tp?: number | null; tp_source?: string | null; sl_widened?: number; sl_to_be?: number; net: number; r_multiple: number | null; source: string | null; status: string
   note: string; tags: string[]; note_version: number; files: number; currency: string
 }
 export interface JournalFilter { accounts?: string[]; from?: number | null; to?: number | null; symbol?: string; source?: string; tag?: string }
+export interface SltpChange { id: number; time_ms: number; sl: number | null; tp: number | null; prev_sl: number | null; prev_tp: number | null; source: string; client_id: string | null; exact: number; compacted: number }
 export interface JournalGroupRow { key: string | number; count: number; wins: number; win_rate: number; net: number; avg_r: number | null; r_count: number }
 export interface JournalSummary {
   count: number; wins: number; losses: number; win_rate: number | null; profit_factor: number | null
