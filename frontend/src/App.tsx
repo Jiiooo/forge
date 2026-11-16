@@ -55,6 +55,7 @@ import { BotsTab } from './bots/BotsTab'
 import { KillSwitch } from './bots/KillSwitch'
 import { ReplayBar } from './replay/ReplayBar'
 import { ReplayLines } from './replay/ReplayLines'
+import { DraftLines, type DraftKind, type DraftLine } from './trading/DraftLines'
 import { useReplay } from './replay/useReplay'
 import { ChartMenu } from './chart/ChartMenu'
 import { resetChartView } from './chart/chartMenuLogic'
@@ -93,6 +94,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
   // `prefs` di bawah adalah tampilan prefs global yang ditimpa slot aktif, jadi konsumen lama tidak berubah.
   const rawRef = useRef(rawPrefs)
   rawRef.current = rawPrefs
+  const [draft, setDraft] = useState<{ accountId: string; symbol: string; lines: DraftLine[] } | null>(null)   // T14A-3
+  const [draftMove, setDraftMove] = useState<{ nonce: number; kind: DraftKind; price: number } | null>(null)
   const activeRef = useRef(activeSlotId)
   activeRef.current = activeSlotId
   const prefs = useMemo(
@@ -374,6 +377,9 @@ function Main({ onLogout }: { onLogout: () => void }) {
             <ReplayBar replay={replay} />
             <AlertLines chart={chart} alerts={alerts.alerts} symbol={per.symbol} monitored={alerts.monitored}
                         digits={digits(per.symbol)} hidden={replaying} onMove={moveAlert} />
+            <DraftLines chart={chart} lines={draft && draft.accountId === accountId && draft.symbol === per.symbol ? draft.lines : []}
+                        digits={digits(per.symbol)} hidden={replaying} locked={!!drawings.activeTool}
+                        onMove={(kind, price) => setDraftMove((m) => ({ nonce: (m?.nonce ?? 0) + 1, kind, price }))} />
             <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
             {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} <X size={12} aria-hidden /></div>}
             {dprefs.favbar && <FavBar drawings={drawings} favorites={dprefs.favorites} onClose={() => setDrawingPrefs({ favbar: false })} />}
@@ -481,7 +487,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                     onToggleCollapse={splitP.toggle} toggleLabel={splitP.collapsed ? 'Buka panel order' : 'Lipat panel order'} onReset={splitP.reset} />
           <OrderPanel prefill={orderPrefill} accountId={accountId} symbol={per.symbol} label={display(per.symbol)} tradeMode={tradeMode} realKeys={realKeys}
                       ready={ready} commands={trading.commands} settings={tradeSettings} onSettings={changeTradeSettings}
-                      lockedReason={replaying ? 'Chart sedang replay' : undefined}
+                      lockedReason={replaying ? 'Chart sedang replay' : undefined} onDraft={setDraft} draftMove={draftMove}
                       accountName={gridKind !== '1' ? accName(accountId) : undefined} flashKey={flashKey} />
         </div>
       </div>

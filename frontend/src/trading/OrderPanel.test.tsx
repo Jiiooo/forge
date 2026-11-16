@@ -301,3 +301,38 @@ describe('OrderPanel risiko + lot otomatis (T14A-2)', () => {
     expect(lot()).toBe('0.30')
   })
 })
+
+describe('OrderPanel garis draf (T14A-3)', () => {
+  function draftSetup() {
+    vi.spyOn(live, 'subscribeQuotes').mockImplementation(() => () => {})
+    vi.spyOn(api, 'symbolInfo').mockResolvedValue(SPEC)
+    vi.spyOn(api, 'calc').mockResolvedValue({ volume: 0.1, risk_money: 80, risk_pct: 0.8, margin: 209, currency: 'USD', note: '' })
+    const create = vi.spyOn(api, 'createCommand').mockImplementation(async (cid) => ({ command: cmdOf(cid, 'QUEUED'), created: true }))
+    const onDraft = vi.fn()
+    const el = (move: { nonce: number; kind: 'sl' | 'tp' | 'entry'; price: number } | null) => (
+      <OrderPanel accountId="ex1" symbol="XAUUSD" label="XAUUSD" tradeMode="demo" ready commands={[]} settings={SETTINGS}
+                  onSettings={vi.fn()} onDraft={onDraft} draftMove={move} />)
+    const r = render(el(null))
+    return { create, onDraft, rerender: (m: Parameters<typeof el>[0]) => r.rerender(el(m)) }
+  }
+
+  it('geser garis draf hanya mengisi kolom SL/TP; tidak ada perintah terkirim', async () => {
+    const { create, rerender } = draftSetup()
+    await waitFor(() => expect(disabled(screen.getByLabelText('BUY'))).toBe(false))
+    rerender({ nonce: 1, kind: 'sl', price: 4170.126 })
+    rerender({ nonce: 2, kind: 'tp', price: 4200 })
+    await waitFor(() => expect((screen.getByLabelText('SL') as HTMLInputElement).value).toBe('4170.13'))
+    expect((screen.getByLabelText('TP') as HTMLInputElement).value).toBe('4200')
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('"Tarik SL di chart" mengisi SL 0,5% di bawah ask dan melaporkan garis draf', async () => {
+    const { create, onDraft } = draftSetup()
+    await waitFor(() => expect(disabled(screen.getByLabelText('BUY'))).toBe(false))
+    fireEvent.click(screen.getByText('Tarik SL di chart'))
+    const sl = Number((4180.3 * 0.995).toFixed(2))
+    await waitFor(() => expect(onDraft.mock.calls.at(-1)![0].lines.map((l: { kind: string; price: number }) => [l.kind, l.price])).toEqual([['sl', sl]]))
+    expect(onDraft.mock.calls.at(-1)![0].lines[0].label).toMatch(/^DRAF SL/)
+    expect(create).not.toHaveBeenCalled()
+  })
+})

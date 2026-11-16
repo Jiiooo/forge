@@ -7,6 +7,7 @@ import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react'
 import { ConfirmDialog } from './ConfirmDialog'
 import { blockingCommand } from './useTrading'
 import { isRealMode, missingKeys, tradeUnlocked } from './realKeys'
+import type { DraftKind, DraftLine } from './DraftLines'
 import { decimalsOf, fmt, money, parseNum, roundLot, validateDraft, type Draft } from './validate'
 
 const RISK_KEY = 'td.order.risk'
@@ -47,9 +48,11 @@ interface Props {
   accountName?: string                  // T13A-2: judul `Order · SIMBOL · NamaAkun` (slot aktif)
   flashKey?: string                     // berubah (slot aktif ganti) → judul berkedip
   lockedReason?: string                 // mis. "Chart sedang replay": tombol order nonaktif
+  onDraft?: (d: { accountId: string; symbol: string; lines: DraftLine[] }) => void   // T14A-3: isian → garis draf di chart
+  draftMove?: { nonce: number; kind: DraftKind; price: number } | null               // T14A-3: geseran garis draf → hanya mengisi kolom
 }
 
-export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realKeys, ready, commands, settings, onSettings, lockedReason, accountName, flashKey }: Props) {
+export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realKeys, ready, commands, settings, onSettings, lockedReason, accountName, flashKey, onDraft, draftMove }: Props) {
   const [spec, setSpec] = useState<SymbolSpec | null>(null)
   const [quote, setQuote] = useState<{ bid: number; ask: number } | null>(null)
   const [type, setType] = useState<OrderType>('market')
@@ -116,6 +119,17 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
   }, [prefill, accountId, symbol])
 
   const digits = spec?.digits ?? 5
+
+  // garis draf digeser di chart: hanya mengisi kolom (tidak ada pengiriman order)
+  const seenMove = useRef<number | null>(null)
+  useEffect(() => {
+    if (!draftMove || draftMove.nonce === seenMove.current) return
+    seenMove.current = draftMove.nonce
+    const v = String(Number(draftMove.price.toFixed(digits)))
+    if (draftMove.kind === 'sl') setSl(v)
+    else if (draftMove.kind === 'tp') setTp(v)
+    else setPrice(v)
+  }, [draftMove, digits])
   const isDemo = tradeMode === 'demo'
   const isReal = isRealMode(tradeMode)
   const unlocked = tradeUnlocked(tradeMode, realKeys)
@@ -144,6 +158,25 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
     if (auto) setPref({ auto: false })
     setLot(String(roundLot((Number.isFinite(volume) ? volume : spec.volume_min) + dir * spec.volume_step, spec)))
   }
+
+  const pullSl = () => {   // SL awal 0,5% di bawah harga entry acuan; hanya mengisi kolom
+    const ref = type === 'market' ? quote?.ask : priceV
+    if (!ref || !Number.isFinite(ref)) { setError('Isi harga dulu (atau tunggu quote)'); return }
+    setError('')
+    setSl(String(Number((ref * 0.995).toFixed(digits))))
+  }
+
+  // overlay draf: laporkan garis dari isian (hanya harga > 0)
+  const lotTxt = Number.isFinite(volume) ? String(volume).replace('.', ',') : ''
+  const slLabel = `DRAF SL${risk ? ` · -${money(risk.risk_money)} ${risk.currency}` : ''}${lotTxt ? ` · ${lotTxt} lot` : ''}`
+  useEffect(() => {
+    if (!onDraft) return
+    const lines: DraftLine[] = []
+    if (type !== 'market' && priceV && priceV > 0) lines.push({ kind: 'entry', price: priceV, label: 'DRAF entry' })
+    if (slV && slV > 0) lines.push({ kind: 'sl', price: slV, label: slLabel })
+    if (tpV && tpV > 0) lines.push({ kind: 'tp', price: tpV, label: 'DRAF TP' })
+    onDraft({ accountId, symbol, lines })
+  }, [accountId, symbol, type, priceV, slV, tpV, slLabel])  // eslint-disable-line react-hooks/exhaustive-deps
 
   /** D5: market → ask bila SL di bawah harga (BUY), bid bila di atas (SELL); pending → harga isian. Memakai quote terbaru lewat ref. */
   const entryFor = (): { side: Side; price: number } | null => {
@@ -303,7 +336,10 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
       )}
       <div className="fld">
         <label htmlFor="op-sl">SL</label>
-        <input id="op-sl" inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="kosong = tanpa SL" />
+        <div className="row-inline">
+          <input id="op-sl" inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="kosong = tanpa SL" />
+          {onDraft && <button className="btn btn--secondary btn--sm" onClick={pullSl} disabled={!spec}>Tarik SL di chart</button>}
+        </div>
       </div>
       <div className="fld">
         <label htmlFor="op-tp">TP</label>

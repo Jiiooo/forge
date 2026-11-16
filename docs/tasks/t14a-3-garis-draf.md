@@ -29,5 +29,13 @@ Pengguna bisa menarik garis SL (dan TP, harga pending) di chart; menggeser hanya
 - Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
 
 ## Laporan (diisi pelaksana)
+Sonnet, 2026-11-16. `npm test` 762 lulus, `npm run build` lulus.
+- `frontend/src/trading/DraftLines.tsx` (baru): overlay `tdDraftLine`, grup `td-draft`, putus-putus, label "DRAF ...". Geser (onPressedMoveEnd) memanggil `onMove(kind, harga dibulatkan ke digits)`; tidak mengimpor `sendCommand`. `hidden` (replay) menghapus garis, `locked` (alat gambar aktif, F5) mengunci garis.
+- `OrderPanel.tsx`: prop `onDraft` (melaporkan garis entry pending/SL/TP dari isian; label SL memuat risiko dan lot, mis. "DRAF SL · -12,40 USD · 0,23 lot") dan `draftMove` (geseran hanya mengisi kolom SL/TP/harga). Tombol "Tarik SL di chart": SL = 0,5% di bawah ask (market) atau harga pending.
+- `App.tsx`: overlay dipasang hanya di `renderChart` slot aktif; garis hanya tampil bila akun dan simbol draf cocok dengan slot aktif.
+- Tes baru: `DraftLines.test.tsx` (3), `OrderPanel.test.tsx` (+2: geser hanya mengisi kolom dan `createCommand` tidak terpanggil; tarik SL melaporkan garis). Hilang saat replay dan terkunci saat alat gambar diuji di `DraftLines.test.tsx`.
+- Tidak menyentuh `tradeLines.ts`, backend, atau jalur order.
+- **Belum ada screenshot**: instance uji tanpa MT5 tidak punya candle, jadi overlay tidak bisa dirender; saya tidak menyalakan terminal demo. `docs/tasks/t14-shots/` belum dibuat. Perlu uji visual di PC dengan akun demo (QA T14).
+- Catatan: HP memakai pola sentuh yang sama dengan garis alert (overlay KLineChart), belum diuji fisik.
 
 ## Review (diisi perancang)
