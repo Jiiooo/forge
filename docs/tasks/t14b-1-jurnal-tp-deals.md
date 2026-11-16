@@ -35,3 +35,5 @@ Jurnal menyimpan TP awal dan menyediakan daftar deal entry/exit per trade untuk 
 - Catatan: deal INOUT pemecah trade muncul di kedua trade bertetangga (sebagai exit dan entry).
 
 ## Review (diisi perancang)
+
+Review Opus (2026-11-16): **LULUS.** Migrasi idempoten via PRAGMA table_info, backfill hanya dari commands lokal (R4), prioritas TP commands > history (`history_orders` worker sudah mengirim `tp`) > nilai lama; endpoint deals baca-saja, 404 untuk akun/trade tak dikenal; pytest 1063 lulus. Catatan: deal INOUT muncul di dua trade bertetangga (wajar untuk penanda).
