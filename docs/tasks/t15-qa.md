@@ -46,3 +46,7 @@ Tahap 12 teruji (DB uji + akun demo) dan terdokumentasi.
 **Tes otomatis:** `npm test` 789 lulus, `npm run build` lulus, pytest penuh sebelum perbaikan 1092 lulus (3:51); setelah perbaikan 1093 lulus (3:38). Panduan dan `docs/pdf/panduan-pengguna.pdf` diperbarui (6116 kata, 1326 KB); `CLAUDE.md` dan `TODOS.md` diperbarui. Catatan kosmetik: harga buka di detail trade tampil "3866.7720000000004" (TODOS).
 
 ## Review (diisi perancang)
+
+**Review Opus (2026-11-16): LULUS dengan sisa. Tahap 12 selesai di PC.**
+- Perbaikan skew jam broker (`BASELINE_SKEW_MS`, hanya baris `awal`, hanya seq 0) benar dan teruji; tidak menyentuh jalur order.
+- Sisa (TODOS): cek visual langkah tangga SL di replay (skala harga), `sl_to_be` nyata, ubah SL dari MT5 HP, harga buka tampil tanpa pembulatan di detail trade.
