@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import csv
+import io
 import sys
 import json
 import logging
@@ -15,6 +17,7 @@ import re
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -34,7 +37,8 @@ from .backup import BackupState, due as backup_due, run_once as backup_once, INT
 from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
-from .journal import JournalStore, JournalSync
+from . import journal_stats as journal_stats_mod
+from .journal import JournalStore, JournalSync, NoteConflict
 from .layouts import LayoutConflict, LayoutError, LayoutStore, LayoutTooLarge
 from .templates_store import TemplateConflict, TemplateError, TemplateStore
 from .custom_indicators import CustomIndicatorStore, IndicatorConflict, IndicatorError
@@ -49,6 +53,9 @@ from .supervisor import REAL_SERVER_LOCKED, Supervisor
 from .symbols import propose
 
 MAX_CANDLES = 5000
+JOURNAL_NOTE_MAX, JOURNAL_MAX_TAGS, JOURNAL_TAG_LEN = 5000, 10, 24
+JOURNAL_MAX_FILES, JOURNAL_FILE_MAX = 5, 2 * 1024 * 1024
+JOURNAL_MIME_BY_TYPE = {"image/png": ".png", "image/jpeg": ".jpg"}
 CLIENT_QUEUE = 2000
 QUOTE_INTERVAL_S = 0.25          # maksimal 4 quote per detik per simbol per klien
 SESSION_RECHECK_S = 60
@@ -452,6 +459,170 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             raise HTTPException(429, f"Sinkron manual dibatasi 1× per 30 dtk; coba lagi {int(wait) + 1} dtk lagi")
         res = await st["journal"].manual(account_id)
         return {"result": res, "status": st["journal"].status([account_id])[0]}
+
+    # ---------- jurnal (T13B-2): statistik, daftar, CSV, catatan, lampiran. Hanya baca data lokal ----------
+    def _journal_filter(accounts: str, from_ms: int | None, to_ms: int | None, symbol: str, source: str, tag: str) -> dict:
+        if source and source not in ("manual", "bot", "lain"):
+            raise HTTPException(422, "source harus manual, bot, atau lain")
+        accs = [a.strip() for a in accounts.split(",") if a.strip()]
+        unknown = [a for a in accs if a not in st["specs"]]
+        if unknown:
+            raise HTTPException(404, f"Akun tidak dikenal: {unknown[0]}")
+        return {"accounts": accs, "from_ms": from_ms, "to_ms": to_ms, "symbol": symbol.strip() or None,
+                "source": source or None, "tag": tag.strip() or None}
+
+    def _journal_currency(account_id: str) -> str:
+        return (snapshots.get(("account", account_id)) or {}).get("currency", "") or ""
+
+    @api.get("/journal/trades")
+    def journal_trades(accounts: str = Query("", max_length=500), from_ms: int | None = Query(None, alias="from", ge=0),
+                       to_ms: int | None = Query(None, alias="to", ge=0), symbol: str = Query("", max_length=32),
+                       source: str = Query("", max_length=16), tag: str = Query("", max_length=64),
+                       cursor: int = Query(0, ge=0)) -> dict:
+        f = _journal_filter(accounts, from_ms, to_ms, symbol, source, tag)
+        rows, nxt = st["journal_store"].list_trades(f, cursor)
+        for r in rows:
+            r["currency"] = _journal_currency(r["account_id"])
+        return {"trades": rows, "next_cursor": nxt}
+
+    @api.get("/journal/stats")
+    def journal_stats(accounts: str = Query("", max_length=500), from_ms: int | None = Query(None, alias="from", ge=0),
+                      to_ms: int | None = Query(None, alias="to", ge=0), symbol: str = Query("", max_length=32),
+                      source: str = Query("", max_length=16), tag: str = Query("", max_length=64),
+                      tz: str = Query("UTC", max_length=64)) -> dict:
+        f = _journal_filter(accounts, from_ms, to_ms, symbol, source, tag)
+        try:
+            journal_stats_mod.resolve_tz(tz)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        js = st["journal_store"]
+        trades = [t for t in js.all_trades(f) if t["status"] == "closed"]
+        first_open: dict[str, int] = {}
+        for t in trades:
+            first_open[t["account_id"]] = min(first_open.get(t["account_id"], t["open_ms"]), t["open_ms"])
+        balances = {a: js.start_balance(a, ms) for a, ms in first_open.items()}
+        return journal_stats_mod.compute(trades, _journal_currency, balances, tz)
+
+    def _csv_cell(v: Any) -> Any:
+        if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
+            return "'" + v   # cegah eksekusi formula di Excel/Sheets
+        return v
+
+    @api.get("/journal/export.csv")
+    def journal_export(accounts: str = Query("", max_length=500), from_ms: int | None = Query(None, alias="from", ge=0),
+                       to_ms: int | None = Query(None, alias="to", ge=0), symbol: str = Query("", max_length=32),
+                       source: str = Query("", max_length=16), tag: str = Query("", max_length=64)) -> Response:
+        f = _journal_filter(accounts, from_ms, to_ms, symbol, source, tag)
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+        w.writerow(["account", "currency", "position", "seq", "symbol", "side", "open_time_utc", "close_time_utc", "volume",
+                    "open_price", "close_price", "initial_sl", "net", "r", "source", "status", "tags", "note"])
+
+        def iso(ms: int | None) -> str:
+            return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if ms else ""
+
+        for t in st["journal_store"].all_trades(f):
+            w.writerow([_csv_cell(t["account_id"]), _journal_currency(t["account_id"]), t["position_id"], t["seq"],
+                        _csv_cell(t["symbol"] or ""), t["side"], iso(t["open_ms"]), iso(t["close_ms"]), t["volume"],
+                        t["open_price"], "" if t["close_price"] is None else t["close_price"],
+                        "" if t["initial_sl"] is None else t["initial_sl"], t["net"],
+                        "" if t["r_multiple"] is None else round(t["r_multiple"], 4), _csv_cell(t["source"] or ""), t["status"],
+                        _csv_cell(",".join(t["tags"])), _csv_cell(t["note"])])
+        return Response(buf.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="jurnal.csv"', "X-Content-Type-Options": "nosniff"})
+
+    def _journal_trade(account_id: str, position_id: int, seq: int) -> None:
+        if not st["journal_store"].trade_exists(account_id, position_id, seq):
+            raise HTTPException(404, "Trade tidak ditemukan di jurnal")
+
+    def _norm_tags(raw: Any) -> list[str]:
+        if not isinstance(raw, list) or any(not isinstance(x, str) for x in raw):
+            raise HTTPException(422, "tags harus berupa daftar teks")
+        out, seen = [], set()
+        for x in raw:
+            x = x.strip()
+            if not x:
+                continue
+            if len(x) > JOURNAL_TAG_LEN:
+                raise HTTPException(422, f"Tag maks {JOURNAL_TAG_LEN} karakter")
+            if x.lower() not in seen:
+                seen.add(x.lower())
+                out.append(x)
+        if len(out) > JOURNAL_MAX_TAGS:
+            raise HTTPException(422, f"Maks {JOURNAL_MAX_TAGS} tag")
+        return out
+
+    @api.put("/journal/notes/{account_id}/{position_id}", dependencies=[Depends(require_csrf)])
+    def journal_put_note(account_id: str, position_id: int, body: dict = Body(...), seq: int = Query(0, ge=0)) -> dict:
+        _journal_trade(account_id, position_id, seq)
+        note = body.get("note", "")
+        if not isinstance(note, str) or len(note) > JOURNAL_NOTE_MAX:
+            raise HTTPException(422, f"note harus teks maks {JOURNAL_NOTE_MAX} karakter")
+        tags = _norm_tags(body.get("tags", []))
+        version = body.get("version")
+        if version is not None and (not isinstance(version, int) or isinstance(version, bool) or version < 0):
+            raise HTTPException(422, "version harus bilangan bulat >= 0")
+        try:
+            return st["journal_store"].put_note(account_id, position_id, seq, note, tags, version)
+        except NoteConflict as e:
+            raise HTTPException(409, {"message": str(e), "current": e.current})
+
+    def _csrf_upload(request: Request) -> None:
+        # Unggah mentah: Content-Type gambar (memaksa preflight) + header khusus.
+        if request.headers.get("x-tradedesk") != "1" or request.headers.get("content-type", "").split(";")[0].strip() not in JOURNAL_MIME_BY_TYPE:
+            raise HTTPException(403, "Unggah wajib header X-TradeDesk dan Content-Type image/png atau image/jpeg")
+
+    def _sniff(data: bytes) -> str | None:
+        if data.startswith(b"\x89PNG\r\n\x1a\n"):
+            return "image/png"
+        if data.startswith(b"\xff\xd8\xff"):
+            return "image/jpeg"
+        return None
+
+    @api.get("/journal/files/{account_id}/{position_id}")
+    def journal_list_files(account_id: str, position_id: int, seq: int = Query(0, ge=0)) -> dict:
+        _journal_trade(account_id, position_id, seq)
+        return {"files": st["journal_store"].list_files(account_id, position_id, seq)}
+
+    @api.post("/journal/files/{account_id}/{position_id}", status_code=201, dependencies=[Depends(_csrf_upload)])
+    async def journal_upload(request: Request, account_id: str, position_id: int, seq: int = Query(0, ge=0)) -> dict:
+        _journal_trade(account_id, position_id, seq)
+        js = st["journal_store"]
+        if js.count_files(account_id, position_id, seq) >= JOURNAL_MAX_FILES:
+            raise HTTPException(409, f"Maks {JOURNAL_MAX_FILES} lampiran per trade")
+        try:
+            declared = int(request.headers.get("content-length", "0"))
+        except ValueError:
+            declared = 0
+        if declared > JOURNAL_FILE_MAX:
+            raise HTTPException(413, "Lampiran maks 2 MB")
+        chunks, size = [], 0
+        async for c in request.stream():
+            size += len(c)
+            if size > JOURNAL_FILE_MAX:
+                raise HTTPException(413, "Lampiran maks 2 MB")
+            chunks.append(c)
+        data = b"".join(chunks)
+        mime = _sniff(data)
+        if mime is None:
+            raise HTTPException(415, "Isi file bukan PNG/JPEG")
+        return js.add_file(account_id, position_id, seq, mime, data)
+
+    @api.get("/journal/files/{file_id}")
+    def journal_get_file(file_id: str) -> Response:
+        got = st["journal_store"].get_file(file_id) if re.fullmatch(r"[0-9a-f]{32}", file_id) else None
+        if got is None or not got[1].is_file():
+            raise HTTPException(404, "Lampiran tidak ditemukan")
+        row, path = got
+        return Response(path.read_bytes(), media_type=row["mime"],
+                        headers={"X-Content-Type-Options": "nosniff", "Content-Disposition": "inline",
+                                 "Cache-Control": "private, max-age=3600"})
+
+    @api.delete("/journal/files/{file_id}", dependencies=[Depends(require_csrf)])
+    def journal_delete_file(file_id: str) -> dict:
+        if not re.fullmatch(r"[0-9a-f]{32}", file_id) or not st["journal_store"].delete_file(file_id):
+            raise HTTPException(404, "Lampiran tidak ditemukan")
+        return {"ok": True}
 
     @api.get("/backup/status")
     def backup_status() -> dict:

@@ -45,6 +45,30 @@ def list_backups(backup_dir: Path) -> list[Path]:
     return sorted(p for p in backup_dir.glob(f"{PREFIX}*{SUFFIX}") if p.is_file())
 
 
+FILES_DIRNAME = "journal-files"
+
+
+def mirror_files(src: Path, dst: Path, prune_extra: bool) -> int:
+    """Salin lampiran jurnal (nama berisi id acak, isi tak berubah) yang belum ada di tujuan. prune_extra: hapus yang
+    sudah tak ada di sumber (cermin backup mengikuti penghapusan lampiran/akun). Kegagalan satu file hanya di-log."""
+    n = 0
+    if src.is_dir():
+        dst.mkdir(parents=True, exist_ok=True)
+        for f in src.iterdir():
+            if f.is_file() and not (dst / f.name).exists():
+                try:
+                    shutil.copy2(f, dst / f.name)
+                    n += 1
+                except OSError as e:
+                    log.warning("salin lampiran %s gagal: %s", f.name, e)
+    if prune_extra and dst.is_dir():
+        have = {f.name for f in src.iterdir()} if src.is_dir() else set()
+        for f in dst.iterdir():
+            if f.is_file() and f.name not in have:
+                f.unlink(missing_ok=True)
+    return n
+
+
 def make_backup(db_path: Path, backup_dir: Path, now: float) -> Path:
     backup_dir.mkdir(parents=True, exist_ok=True)
     final = backup_dir / f"{PREFIX}{_stamp(now)}{SUFFIX}"
@@ -66,6 +90,10 @@ def make_backup(db_path: Path, backup_dir: Path, now: float) -> Path:
     except Exception:
         tmp.unlink(missing_ok=True)
         raise
+    try:   # lampiran jurnal (T13B-2, Q3): cermin di folder backup yang sama; gagal tidak menggagalkan backup DB
+        mirror_files(Path(db_path).parent / FILES_DIRNAME, backup_dir / FILES_DIRNAME, prune_extra=True)
+    except OSError as e:
+        log.warning("cermin lampiran jurnal gagal: %s", e)
     return final
 
 
@@ -141,6 +169,7 @@ def restore(src: Path, settings: Settings, now: float) -> Path:
     for p in side[1:]:
         p.unlink(missing_ok=True)
     shutil.copy2(src, db)
+    mirror_files(src.parent / FILES_DIRNAME, db.parent / FILES_DIRNAME, prune_extra=False)   # lampiran jurnal
     return safe
 
 

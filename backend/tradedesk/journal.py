@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import secrets
 import sqlite3
 import threading
 import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+log = logging.getLogger("tradedesk.journal")
 DAY_MS = 86_400_000
 CHUNK_MS = 7 * DAY_MS
 CHUNK_PAUSE_S = 0.2
@@ -24,6 +27,17 @@ SYNC_INTERVAL_S = 300
 MANUAL_MIN_GAP_S = 30
 EPS = 1e-9
 TRADEDESK_MAGIC = 26_101_600   # sama dengan orders.TRADEDESK_MAGIC (sengaja salinan: tanpa impor modul order)
+
+PAGE = 200
+FILES_DIRNAME = "journal-files"
+MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg"}
+
+
+class NoteConflict(Exception):
+    def __init__(self, current: dict | None) -> None:
+        super().__init__("Catatan diubah dari perangkat lain")
+        self.current = current
+
 
 ENTRY_CODES = {"in": 0, "out": 1, "inout": 2, "out_by": 3}
 ENTRY_NAMES = {v: k for k, v in ENTRY_CODES.items()}
@@ -49,6 +63,15 @@ SCHEMA = (
     """CREATE TABLE IF NOT EXISTS journal_sync (
          account_id TEXT PRIMARY KEY, last_ms INTEGER, last_run_ms INTEGER, error TEXT,
          start_ms INTEGER, initial_done INTEGER NOT NULL DEFAULT 0)""",
+    """CREATE TABLE IF NOT EXISTS journal_notes (
+         account_id TEXT NOT NULL, position_id INTEGER NOT NULL, seq INTEGER NOT NULL DEFAULT 0,
+         note TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '[]',
+         version INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+         PRIMARY KEY (account_id, position_id, seq))""",
+    """CREATE TABLE IF NOT EXISTS journal_files (
+         id TEXT PRIMARY KEY, account_id TEXT NOT NULL, position_id INTEGER NOT NULL, seq INTEGER NOT NULL DEFAULT 0,
+         mime TEXT NOT NULL, bytes INTEGER NOT NULL, created_at INTEGER NOT NULL)""",
+    "CREATE INDEX IF NOT EXISTS journal_files_trade ON journal_files (account_id, position_id, seq)",
 )
 
 
@@ -161,6 +184,7 @@ class JournalStore:
         self.conn = sqlite3.connect(str(path), timeout=5.0, check_same_thread=False, isolation_level=None)
         self.lock = threading.Lock()
         self.now_ms = now_ms
+        self.files_dir = Path(path).parent / FILES_DIRNAME
         with self.lock:
             self.conn.execute("PRAGMA journal_mode=WAL")
             self.conn.execute("PRAGMA busy_timeout=5000")
@@ -292,9 +316,144 @@ class JournalStore:
     def delete_for_account(self, account_id: str) -> int:
         n = 0
         with self.lock:
-            for tbl in ("journal_deals", "journal_trades", "journal_sync"):
+            ids = [r[0] for r in self.conn.execute("SELECT id FROM journal_files WHERE account_id=?", (account_id,))]
+            for tbl in ("journal_deals", "journal_trades", "journal_sync", "journal_notes", "journal_files"):
                 n += self.conn.execute(f"DELETE FROM {tbl} WHERE account_id=?", (account_id,)).rowcount
+        for fid in ids:   # E10-6: file di disk dihapus SETELAH DB; kegagalan hanya di-log
+            self._unlink_file(fid)
         return n
+
+    # ---- filter / daftar (T13B-2) ----
+    def _where(self, f: dict) -> tuple[str, list]:
+        c, p = ["1=1"], []
+        accs = f.get("accounts")
+        if accs:
+            c.append(f"t.account_id IN ({','.join('?' * len(accs))})")
+            p += list(accs)
+        ts = "COALESCE(t.close_ms, t.open_ms)"
+        if f.get("from_ms") is not None:
+            c.append(f"{ts} >= ?")
+            p.append(f["from_ms"])
+        if f.get("to_ms") is not None:
+            c.append(f"{ts} <= ?")
+            p.append(f["to_ms"])
+        if f.get("symbol"):
+            c.append("t.symbol = ?")
+            p.append(f["symbol"])
+        src = f.get("source")
+        if src == "bot":
+            c.append("t.source LIKE 'bot:%'")
+        elif src in ("manual", "lain"):
+            c.append("t.source = ?")
+            p.append(src)
+        if f.get("tag"):
+            c.append("""EXISTS (SELECT 1 FROM journal_notes n, json_each(n.tags) j WHERE n.account_id=t.account_id
+                        AND n.position_id=t.position_id AND n.seq=t.seq AND lower(j.value)=?)""")
+            p.append(f["tag"].strip().lower())
+        return " AND ".join(c), p
+
+    _ORDER = "ORDER BY COALESCE(t.close_ms, t.open_ms) DESC, t.open_ms DESC, t.account_id, t.position_id, t.seq"
+    _JOIN = ("FROM journal_trades t LEFT JOIN journal_notes n ON n.account_id=t.account_id "
+             "AND n.position_id=t.position_id AND n.seq=t.seq")
+
+    def list_trades(self, f: dict, offset: int = 0, limit: int = PAGE) -> tuple[list[dict], int | None]:
+        where, p = self._where(f)
+        rows = self._q(
+            f"""SELECT t.*, COALESCE(n.note,'') AS note, COALESCE(n.tags,'[]') AS tags, COALESCE(n.version,0) AS note_version,
+                  (SELECT COUNT(*) FROM journal_files x WHERE x.account_id=t.account_id AND x.position_id=t.position_id
+                   AND x.seq=t.seq) AS files
+                {self._JOIN} WHERE {where} {self._ORDER} LIMIT ? OFFSET ?""", (*p, limit + 1, offset))
+        nxt = offset + limit if len(rows) > limit else None
+        rows = rows[:limit]
+        for r in rows:
+            r["tags"] = json.loads(r["tags"])
+        return rows, nxt
+
+    def all_trades(self, f: dict) -> list[dict]:
+        where, p = self._where(f)
+        rows = self._q(f"""SELECT t.*, COALESCE(n.note,'') AS note, COALESCE(n.tags,'[]') AS tags
+                           {self._JOIN} WHERE {where} {self._ORDER}""", tuple(p))
+        for r in rows:
+            r["tags"] = json.loads(r["tags"])
+        return rows
+
+    def start_balance(self, account_id: str, before_ms: int) -> float:
+        """Σ deal BALANCE (type 2) sampai trade pertama yang dihitung."""
+        r = self._q("SELECT COALESCE(SUM(profit),0) s FROM journal_deals WHERE account_id=? AND type=2 AND time_ms<=?",
+                    (account_id, before_ms))
+        return float(r[0]["s"])
+
+    def trade_exists(self, account_id: str, position_id: int, seq: int) -> bool:
+        return bool(self._q("SELECT 1 FROM journal_trades WHERE account_id=? AND position_id=? AND seq=?",
+                            (account_id, position_id, seq)))
+
+    # ---- catatan ----
+    def get_note(self, account_id: str, position_id: int, seq: int) -> dict | None:
+        r = self._q("SELECT * FROM journal_notes WHERE account_id=? AND position_id=? AND seq=?", (account_id, position_id, seq))
+        if not r:
+            return None
+        r[0]["tags"] = json.loads(r[0]["tags"])
+        return r[0]
+
+    def put_note(self, account_id: str, position_id: int, seq: int, note: str, tags: list[str], version: int | None) -> dict:
+        """Versi optimistis: baris belum ada -> version None/0; ada -> harus sama. Beda -> NoteConflict(current)."""
+        with self.lock:
+            cur = self.conn.execute("SELECT version FROM journal_notes WHERE account_id=? AND position_id=? AND seq=?",
+                                    (account_id, position_id, seq)).fetchone()
+            have = cur[0] if cur else 0
+            conflict = (version or 0) != have
+            if not conflict:
+                self.conn.execute(
+                    """INSERT INTO journal_notes (account_id, position_id, seq, note, tags, version, updated_at) VALUES (?,?,?,?,?,?,?)
+                       ON CONFLICT(account_id, position_id, seq) DO UPDATE SET note=excluded.note, tags=excluded.tags,
+                       version=excluded.version, updated_at=excluded.updated_at""",
+                    (account_id, position_id, seq, note, json.dumps(tags, ensure_ascii=False), have + 1, self.now_ms()))
+        if conflict:
+            raise NoteConflict(self.get_note(account_id, position_id, seq))
+        return self.get_note(account_id, position_id, seq)  # type: ignore[return-value]
+
+    # ---- lampiran ----
+    def count_files(self, account_id: str, position_id: int, seq: int) -> int:
+        return self._q("SELECT COUNT(*) n FROM journal_files WHERE account_id=? AND position_id=? AND seq=?",
+                       (account_id, position_id, seq))[0]["n"]
+
+    def list_files(self, account_id: str, position_id: int, seq: int) -> list[dict]:
+        return self._q("SELECT id, mime, bytes, created_at FROM journal_files WHERE account_id=? AND position_id=? AND seq=? "
+                       "ORDER BY created_at, id", (account_id, position_id, seq))
+
+    def add_file(self, account_id: str, position_id: int, seq: int, mime: str, data: bytes) -> dict:
+        fid = secrets.token_hex(16)
+        self.files_dir.mkdir(parents=True, exist_ok=True)
+        path = self.files_dir / f"{fid}{MIME_EXT[mime]}"
+        path.write_bytes(data)
+        try:
+            with self.lock:
+                self.conn.execute("INSERT INTO journal_files (id, account_id, position_id, seq, mime, bytes, created_at) VALUES (?,?,?,?,?,?,?)",
+                                  (fid, account_id, position_id, seq, mime, len(data), self.now_ms()))
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        return {"id": fid, "mime": mime, "bytes": len(data)}
+
+    def get_file(self, fid: str) -> tuple[dict, Path] | None:
+        r = self._q("SELECT * FROM journal_files WHERE id=?", (fid,))
+        if not r:
+            return None
+        return r[0], self.files_dir / f"{fid}{MIME_EXT[r[0]['mime']]}"
+
+    def delete_file(self, fid: str) -> bool:
+        with self.lock:
+            n = self.conn.execute("DELETE FROM journal_files WHERE id=?", (fid,)).rowcount
+        if n:
+            self._unlink_file(fid)
+        return bool(n)
+
+    def _unlink_file(self, fid: str) -> None:
+        for ext in MIME_EXT.values():
+            try:
+                (self.files_dir / f"{fid}{ext}").unlink(missing_ok=True)
+            except OSError as e:
+                log.warning("hapus lampiran %s gagal: %s", fid, e)
 
 
 # ---------- sinkron ----------

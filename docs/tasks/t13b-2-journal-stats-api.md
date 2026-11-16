@@ -42,3 +42,20 @@ Acuan: `docs/designs/tahap-10-plan.md` Fitur B D10-10 (lampiran), D10-11 (statis
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+
+Selesai (Sonnet). `pytest -q`: 1022 lulus (16 tes baru di `tests/test_journal_stats.py`). `npm test`: 75 file lulus.
+
+**Dibuat/diubah**
+- `backend/tradedesk/journal_stats.py` (baru, murni): ringkasan, kurva equity, max DD uang+%, kelompok simbol/jam/hari/sesi, per mata uang.
+- `journal.py`: tabel `journal_notes` & `journal_files` (kunci dengan `seq`), filter SQL bersama, `list_trades` (halaman 200, cursor = offset), `put_note` (versi optimistis, `NoteConflict`), CRUD lampiran, `delete_for_account` kini juga hapus catatan/lampiran + file di disk setelah DB.
+- `api.py`: `GET /api/journal/trades|stats|export.csv`, `PUT /api/journal/notes/{acc}/{pos}?seq=`, `GET|POST /api/journal/files/{acc}/{pos}`, `GET|DELETE /api/journal/files/{id}`.
+- `backup.py`: `make_backup` mencerminkan `journal-files/` ke `<backup>/journal-files/` (ikut hapus yang sudah hilang di sumber); `restore` menyalin balik file yang belum ada.
+- `pyproject.toml`: tambah `tzdata` (win32). Windows tidak punya basis zona IANA; tanpa ini `tz=Asia/Jakarta` gagal. Sudah dipasang di venv. **Di laptop lain jalankan `pip install -e .` ulang.**
+
+**Keputusan kecil**
+- Unggah lampiran = badan mentah (bukan JSON); CSRF khusus: header `X-TradeDesk` + `Content-Type` image/png|jpeg. Isi tetap dicek magic bytes (415), >2 MB → 413 (Content-Length dicek dulu, lalu aliran dipotong), ke-6 → 409.
+- Saldo awal = Σ deal BALANCE (type 2) sampai open trade pertama yang terhitung per akun; tanpa deal itu = 0 (DD% pakai puncak kumulatif).
+- Mata uang dari snapshot akun (`currency`); belum ada snapshot → kunci `""`.
+- Versi catatan di body JSON (`version`, kosong = baris baru), seperti layouts. CSV memakai BOM UTF-8 + CRLF; hanya sel teks yang diberi awalan `'`.
+- Trade open tampil di daftar/CSV, tidak masuk statistik. Filter periode atas `COALESCE(close_ms, open_ms)`.
+- Tidak ada panggilan MT5 baru, jalur order tidak disentuh.
