@@ -59,3 +59,6 @@ Selesai (Sonnet). `pytest -q`: 1022 lulus (16 tes baru di `tests/test_journal_st
 - Versi catatan di body JSON (`version`, kosong = baris baru), seperti layouts. CSV memakai BOM UTF-8 + CRLF; hanya sel teks yang diberi awalan `'`.
 - Trade open tampil di daftar/CSV, tidak masuk statistik. Filter periode atas `COALESCE(close_ms, open_ms)`.
 - Tidak ada panggilan MT5 baru, jalur order tidak disentuh.
+
+## Review (Opus, 2026-11-16)
+LULUS. Commit d3894d5 tidak menyentuh jalur order, worker, atau frontend. Unggahan: batas 2 MB dicek dari Content-Length dan saat streaming, isi dicek magic bytes (415), maks 5 (409), id file divalidasi regex 32 hex, header nosniff. CSV memakai nosniff + attachment. Tes angka tetap, tz, sesi tumpang tindih, mata uang campuran, auth, hapus akun, backup ada. Catatan: dependensi baru `tzdata` (Windows) di `pyproject.toml`; panduan instalasi laptop baru perlu menyebut `pip install -e .` ulang saat update (masuk pembaruan dokumen T13-QA).
