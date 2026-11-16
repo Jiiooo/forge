@@ -70,7 +70,7 @@ import type { JournalTrade } from './api'
 import { Button } from './components/Button'
 import { Modal } from './components/Modal'
 import { ReplayTradeMarks } from './replay/ReplayTradeMarks'
-import { startMs, tfForDuration, type TradeDeal } from './replay/replayTrade'
+import { startMs, tfForDuration, type TradeDeal, type SltpRow } from './replay/replayTrade'
 import './App.css'
 
 export default function App() {
@@ -202,7 +202,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
   // T14B-2: "Replay trade ini". Alur: konfirmasi (bila replay aktif) → set akun/simbol/TF → effect menunggu prefs berlaku → startAt.
   const [rtConfirm, setRtConfirm] = useState<JournalTrade | null>(null)
   const [rtReq, setRtReq] = useState<{ trade: JournalTrade; tf: Tf; start: number } | null>(null)
-  const [rtMarks, setRtMarks] = useState<{ trade: JournalTrade; tf: Tf; deals: TradeDeal[] } | null>(null)
+  const [rtMarks, setRtMarks] = useState<{ trade: JournalTrade; tf: Tf; deals: TradeDeal[]; sltp: SltpRow[] } | null>(null)
   const [rtMsg, setRtMsg] = useState('')
   const launchReplayTrade = (t: JournalTrade) => {
     if (!t.symbol || !t.open_ms) return
@@ -224,8 +224,11 @@ function Main({ onLogout }: { onLogout: () => void }) {
     setRtReq(null)
     replay.pickBar(start)
     setRtMsg(`Replay trade #${trade.position_id}: mulai 100 bar sebelum entry (${tf}). Jika bar sebelum itu tak tersedia, replay mulai dari bar tertua.`)
-    api.journal.deals(trade.account_id, trade.position_id, trade.seq).then(
-      (r) => setRtMarks({ trade, tf, deals: r.deals }), (e: Error) => setRtMsg(`Penanda trade tidak termuat: ${e.message}`))
+    Promise.all([
+      api.journal.deals(trade.account_id, trade.position_id, trade.seq),
+      api.journal.sltp(trade.account_id, trade.position_id, trade.seq).catch(() => ({ changes: [] as SltpRow[] })),
+    ]).then(
+      ([r, h]) => setRtMarks({ trade, tf, deals: r.deals, sltp: h.changes }), (e: Error) => setRtMsg(`Penanda trade tidak termuat: ${e.message}`))
   }, [rtReq, accountId, perNow.symbol, perNow.tf])   // eslint-disable-line react-hooks/exhaustive-deps
   const prevRtMode = useRef(replay.mode)
   useEffect(() => {   // penanda hilang saat replay ditutup
@@ -419,7 +422,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                         onMove={(kind, price) => setDraftMove((m) => ({ nonce: (m?.nonce ?? 0) + 1, kind, price }))} />
             <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
             {rtMarks && replay.mode === 'play' && rtMarks.trade.account_id === accountId && rtMarks.trade.symbol === per.symbol && (
-              <ReplayTradeMarks chart={chart} trade={rtMarks.trade} deals={rtMarks.deals} tf={rtMarks.tf} cursorTime={replay.state.cursorTime} digits={digits(per.symbol)} />
+              <ReplayTradeMarks chart={chart} trade={rtMarks.trade} deals={rtMarks.deals} sltp={rtMarks.sltp} tf={rtMarks.tf} cursorTime={replay.state.cursorTime} digits={digits(per.symbol)} />
             )}
             {rtMsg && replay.mode === 'play' && <div className="chart-error ok" role="status" onClick={() => setRtMsg('')}>{rtMsg} <X size={12} aria-hidden /></div>}
             {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} <X size={12} aria-hidden /></div>}

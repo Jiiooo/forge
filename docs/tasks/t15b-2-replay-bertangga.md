@@ -27,5 +27,9 @@ Replay trade menggambar SL/TP sesuai riwayat perubahan, tanpa membocorkan peruba
 - Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
 
 ## Laporan (diisi pelaksana)
+- `replayTrade.ts`: `sltpSegments(rows, open_ms, end_ms, cursor, initial)` (perubahan > kursor disembunyikan, ujung = min(kursor, end), riwayat kosong = datar dari initial, null = putus, baris baseline prev null/null bukan perubahan).
+- `ReplayTradeMarks.tsx`: gambar tiap segmen, titik kecil di perubahan, `exact=0` (atau tanpa riwayat) putus-putus, label hanya di segmen terakhir. `App.tsx`: ambil `api.journal.sltp` bersama deals (gagal -> fallback datar).
+- 5 tes baru; `npm test` 788 lulus, `npm run build` lulus.
+- Screenshot TIDAK dibuat: replay butuh candle dari terminal MT5 dan instance uji tanpa MT5 tidak punya candle. Perlu cek visual oleh pengguna/perancang.
 
 ## Review (diisi perancang)

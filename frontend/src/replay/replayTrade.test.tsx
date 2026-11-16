@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TradeDetail } from '../journal/TradeDetail'
 import type { JournalTrade } from '../api'
-import { exitDeals, LEAD_BARS, startMs, tfForDuration, visibleExits, type TradeDeal } from './replayTrade'
+import { exitDeals, LEAD_BARS, startMs, tfForDuration, visibleExits, sltpSegments, type TradeDeal } from './replayTrade'
 
 const H = 3_600_000, D = 24 * H
 
@@ -61,5 +61,36 @@ describe('tombol Replay trade ini', () => {
     expect(screen.getByText('Akun tidak aktif')).toBeTruthy()
     fireEvent.click(b)
     expect(fn).not.toHaveBeenCalled()
+  })
+})
+
+describe('sltpSegments (T15B-2, D10)', () => {
+  const init = { sl: 90, tp: 120 }
+  const row = (time_ms: number, sl: number | null, tp: number | null, prev_sl: number | null, prev_tp: number | null, exact = 1) =>
+    ({ time_ms, sl, tp, prev_sl, prev_tp, exact })
+  const of = (s: ReturnType<typeof sltpSegments>, k: 'sl' | 'tp') => s.filter((g) => g.kind === k)
+
+  it('riwayat jadi segmen bertangga', () => {
+    const s = sltpSegments([row(2000, 95, 120, 90, 120)], 1000, 5000, 5000, init)
+    expect(of(s, 'sl').map((g) => [g.from, g.to, g.price])).toEqual([[1000, 2000, 90], [2000, 5000, 95]])
+    expect(of(s, 'tp').map((g) => [g.from, g.to, g.price])).toEqual([[1000, 5000, 120]])
+    expect(of(s, 'sl')[1].changed).toBe(true)
+  })
+  it('perubahan setelah kursor tersembunyi, ujung = kursor', () => {
+    const s = sltpSegments([row(4000, 100, 120, 90, 120)], 1000, 5000, 3000, init)
+    expect(of(s, 'sl').map((g) => [g.from, g.to, g.price])).toEqual([[1000, 3000, 90]])
+  })
+  it('fallback datar bila riwayat kosong, berakhir di min(kursor,end)', () => {
+    const s = sltpSegments([], 1000, 2500, 9000, init)
+    expect(s.map((g) => [g.kind, g.from, g.to, g.price])).toEqual([['sl', 1000, 2500, 90], ['tp', 1000, 2500, 120]])
+  })
+  it('SL null memutus segmen', () => {
+    const s = sltpSegments([row(2000, null, 120, 90, 120), row(3000, 92, 120, null, 120)], 1000, 5000, 5000, init)
+    expect(of(s, 'sl').map((g) => [g.from, g.to, g.price])).toEqual([[1000, 2000, 90], [3000, 5000, 92]])
+  })
+  it('exact=0 ditandai, baseline tidak dihitung perubahan', () => {
+    const s = sltpSegments([row(1000, 90, 120, null, null), row(2000, 95, 120, 90, 120, 0)], 1000, 5000, 5000, init)
+    expect(of(s, 'sl')[0].changed).toBe(false)
+    expect(of(s, 'sl')[1].exact).toBe(false)
   })
 })
