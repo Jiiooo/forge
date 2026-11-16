@@ -40,6 +40,7 @@ from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
 from . import journal_stats as journal_stats_mod
 from .journal import JournalStore, JournalSync, NoteConflict
+from .sltp import SltpTracker, command_lookup_from_db
 from .layouts import LayoutConflict, LayoutError, LayoutStore, LayoutTooLarge
 from .templates_store import TemplateConflict, TemplateError, TemplateStore
 from .custom_indicators import CustomIndicatorStore, IndicatorConflict, IndicatorError
@@ -199,6 +200,11 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                 if prev - {it.get("ticket") for it in evt["items"]}:
                     st["journal"].request(evt["account_id"])
             snapshots[(t, evt["account_id"])] = evt
+            if t == "positions" and st.get("sltp") is not None:   # T15A-1: lacak perubahan SL/TP; gagal tidak memutus event
+                try:
+                    st["sltp"].on_positions(evt["account_id"], evt["items"])
+                except Exception:   # noqa: BLE001
+                    logging.getLogger("tradedesk.sltp").exception("pelacak SL/TP gagal")
         alerts = st.get("alerts")
         if alerts is not None:
             if t == "tick":
@@ -261,6 +267,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             ready=lambda: [i for i, ac in sup.accounts.items() if ac.handle is not None and ac.state == State.HEALTHY],
             emit=on_sup_event)
         st["journal"] = app.state.journal = journal
+        st["sltp"] = app.state.sltp = SltpTracker(journal_store, command_lookup=command_lookup_from_db(journal_store))
         app.state.submit_command = st["submit_command"]
         bot_store = BotStore(settings.db_path)
 

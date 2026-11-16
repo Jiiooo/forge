@@ -72,6 +72,13 @@ SCHEMA = (
          id TEXT PRIMARY KEY, account_id TEXT NOT NULL, position_id INTEGER NOT NULL, seq INTEGER NOT NULL DEFAULT 0,
          mime TEXT NOT NULL, bytes INTEGER NOT NULL, created_at INTEGER NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS journal_files_trade ON journal_files (account_id, position_id, seq)",
+    """CREATE TABLE IF NOT EXISTS journal_sltp (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         account_id TEXT NOT NULL, position_id INTEGER NOT NULL, time_ms INTEGER NOT NULL,
+         sl REAL, tp REAL, prev_sl REAL, prev_tp REAL,
+         source TEXT NOT NULL, client_id TEXT,
+         exact INTEGER NOT NULL DEFAULT 0, compacted INTEGER NOT NULL DEFAULT 0)""",
+    "CREATE INDEX IF NOT EXISTS journal_sltp_pos ON journal_sltp (account_id, position_id, time_ms)",
 )
 
 
@@ -360,8 +367,7 @@ class JournalStore:
         n = 0
         with self.lock:
             ids = [r[0] for r in self.conn.execute("SELECT id FROM journal_files WHERE account_id=?", (account_id,))]
-            for tbl in ("journal_deals", "journal_trades", "journal_sync", "journal_notes", "journal_files"):
-                n += self.conn.execute(f"DELETE FROM {tbl} WHERE account_id=?", (account_id,)).rowcount
+            for tbl in ("journal_deals", "journal_trades", "journal_sync", "journal_notes", "journal_files", "journal_sltp"):                n += self.conn.execute(f"DELETE FROM {tbl} WHERE account_id=?", (account_id,)).rowcount
         for fid in ids:   # E10-6: file di disk dihapus SETELAH DB; kegagalan hanya di-log
             self._unlink_file(fid)
         return n

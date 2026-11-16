@@ -569,7 +569,8 @@ class WorkerCore:
             self.emit(evt)
 
     def _position(self, p) -> dict:
-        return {"ticket": int(p.ticket), "symbol": str(p.symbol), "side": "buy" if int(p.type) == 0 else "sell",
+        return {"ticket": int(p.ticket), "identifier": int(getattr(p, "identifier", 0) or p.ticket),
+                "symbol": str(p.symbol), "side": "buy" if int(p.type) == 0 else "sell",
                 "volume": float(p.volume), "price_open": float(p.price_open), "price_current": float(p.price_current),
                 "sl": float(p.sl), "tp": float(p.tp), "swap": float(getattr(p, "swap", 0)), "profit": float(p.profit),
                 "time_ms": self.to_utc_ms(int(p.time_msc)), "comment": str(getattr(p, "comment", "")),

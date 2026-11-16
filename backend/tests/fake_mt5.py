@@ -234,7 +234,7 @@ class FakeMT5:
             self.positions.append(SimpleNamespace(ticket=order, symbol=req["symbol"], type=side, volume=vol,
                                                   price_open=req["price"], price_current=req["price"], sl=req["sl"],
                                                   tp=req["tp"], swap=0.0, profit=0.0, time_msc=t_ms, comment=comment,
-                                                  magic=magic))
+                                                  magic=magic, identifier=order))
             return order, deal
         if action == 1:                                      # tutup posisi (sebagian/semua)
             order, deal = self._next(), self._next()

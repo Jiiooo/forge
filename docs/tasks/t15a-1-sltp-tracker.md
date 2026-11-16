@@ -33,5 +33,10 @@ Server mencatat setiap perubahan SL/TP posisi terbuka ke tabel `journal_sltp`, d
 - Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
 
 ## Laporan (diisi pelaksana)
+Selesai. `pytest -q` penuh: 1080 lulus (17 tes baru di `tests/test_sltp.py`, tiap butir Langkah 9 punya tes).
+- `sltp.py` baru: `SltpTracker` + `command_lookup_from_db` (baca `commands` kind `modify_sltp` sukses FILLED/PLACED/DONE, `bot_of` dari `JournalStore`). Tabel `journal_sltp` (+ kolom `compacted`) dan indeksnya ada di `SCHEMA` `journal.py` (CREATE IF NOT EXISTS = migrasi idempoten); `delete_for_account` ikut menghapus.
+- `worker._position` + `fake_mt5` membawa `identifier` (fallback ticket). `api.on_sup_event` memanggil tracker untuk `positions` dalam try/except + log.
+- Catatan keputusan kecil: toleransi atribusi memakai relatif 1e-6 (snapshot posisi tidak membawa `point`); baseline dari command open tidak diberi sumber khusus (opsional di langkah 6, tidak dibangun). Baris "terdeteksi saat start" juga muncul bila posisi hilang dari memori lalu muncul dengan nilai berbeda dari baris DB terakhir.
+- Tidak menyentuh `orders.py`, jalur order, kunci real, atau frontend. Tanpa order real.
 
 ## Review (diisi perancang)
