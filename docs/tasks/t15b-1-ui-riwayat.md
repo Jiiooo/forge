@@ -34,3 +34,5 @@ Detail trade menampilkan Riwayat SL/TP; Jurnal punya filter dan angka tanda disi
 - Tes baru 3 di journal.test.tsx. CSS: wrap `overflow-wrap:anywhere` untuk 375 px; tidak diuji di HP fisik/browser.
 
 ## Review (diisi perancang)
+
+**Review Opus (2026-11-16): LULUS.** Riwayat, badge, filter, dan query sesuai kontrak backend; teks hanya fakta. Catatan: baseline awal yang terlambat (exact=0) juga berlabel "waktu tidak pasti (server mati)", dapat diterima karena server memang belum melihat posisi saat dibuka.
