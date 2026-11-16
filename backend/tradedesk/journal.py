@@ -33,6 +33,11 @@ FILES_DIRNAME = "journal-files"
 MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg"}
 
 
+# Jam broker bisa lebih cepat dari jam PC (Exness ±4,7 dtk): baris baseline 'awal' dicatat PC bisa sedikit
+# lebih awal dari open_ms deal, tetap miliknya.
+BASELINE_SKEW_MS = 10_000
+
+
 class NoteConflict(Exception):
     def __init__(self, current: dict | None) -> None:
         super().__init__("Catatan diubah dari perangkat lain")
@@ -232,14 +237,15 @@ class JournalStore:
                 self.conn.execute("UPDATE journal_trades SET sl_widened=?, sl_to_be=? WHERE account_id=? AND position_id=? AND seq=?",
                                   (w, b, r[0], r[1], r[2]))
 
-    def _sltp_rows_locked(self, acc: str, pid: int, open_ms: int | None, close_ms: int | None) -> list[dict]:
+    def _sltp_rows_locked(self, acc: str, pid: int, open_ms: int | None, close_ms: int | None, seq: int = 0) -> list[dict]:
         cur = self.conn.execute(
-            "SELECT * FROM journal_sltp WHERE account_id=? AND position_id=? AND time_ms>=? AND time_ms<=? ORDER BY time_ms, id",
-            (acc, pid, open_ms or 0, close_ms if close_ms is not None else 2**62))
+            "SELECT * FROM journal_sltp WHERE account_id=? AND position_id=? "
+            "AND (time_ms>=? OR (source='awal' AND time_ms>=?)) AND time_ms<=? ORDER BY time_ms, id",
+            (acc, pid, open_ms or 0, max(0, (open_ms or 0) - (BASELINE_SKEW_MS if seq == 0 else 0)), close_ms if close_ms is not None else 2**62))
         return _rows(cur)
 
     def _flags_locked(self, acc, pid, seq, side, open_ms, close_ms, open_price) -> tuple[int, int]:
-        return sltp_flags(side, open_price, self._sltp_rows_locked(acc, pid, open_ms, close_ms))
+        return sltp_flags(side, open_price, self._sltp_rows_locked(acc, pid, open_ms, close_ms, seq))
 
     def sltp_for_trade(self, acc: str, pid: int, seq: int) -> list[dict]:
         """D7: baris journal_sltp posisi itu dalam rentang open_ms..close_ms trade (close null = sekarang)."""
@@ -247,7 +253,7 @@ class JournalStore:
         if not tr:
             return []
         with self.lock:
-            return self._sltp_rows_locked(acc, pid, tr[0]["open_ms"], tr[0]["close_ms"])
+            return self._sltp_rows_locked(acc, pid, tr[0]["open_ms"], tr[0]["close_ms"], seq)
 
     def _baseline(self, acc: str, pid: int) -> tuple[float | None, float | None]:
         """R1: baseline 'awal' dengan exact=1 saja; yang terlambat (exact=0) tidak pernah dipakai."""

@@ -19,6 +19,7 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 - **Tahap 9 selesai di PC dan disetujui pengguna (2026-11-11)**: perombakan tampilan (token + tema gelap/terang/sistem, IBM Plex, ikon lucide, tombol primitif, `DESIGN.md`), topbar 3 zona + menu ⚙, panel bisa di-resize/dilipat/disimpan (`Splitter`, `usePanelSize`), bottom sheet order HP, timer candle (extendTexts KLineChart + skew jam broker). Tertunda: uji HP fisik, timer saat pasar tutup, kontras teks up/down tema terang. Rencana: docs/designs/tahap-9-plan.md, tugas docs/tasks/t9*.
 - **Tahap 10 selesai di PC (2026-11-16)**: multi-chart 1-4 (chart aktif, 4 sakelar sinkron, HP 1 chart + tab), layout tersimpan di server (autosave, konflik 409, simpan sebagai/ganti nama/hapus), Jurnal baca-saja (sinkron deal MT5, statistik, catatan/tag/lampiran, CSV UTC). Uji QA dengan DB uji tanpa MT5 lulus (docs/tasks/t13-qa-docs.md). Tertunda (TODOS): uji live 4 chart dan sinkron jurnal dari deal demo nyata, uji HP fisik. Rencana: docs/designs/tahap-10-plan.md, tugas docs/tasks/t13*.
 - **Tahap 11 dibangun di PC (2026-11-16)**: kalkulator risiko (%/uang, basis balance/equity, lot otomatis, `/api/calc` dari `order_calc_profit`), garis draf entry/SL/TP di chart (tidak mengirim order), jurnal TP awal + "Replay trade ini" (TF otomatis, exit tersembunyi sampai kursor lewat). Tes otomatis lulus; uji nyata akun demo lulus (kalkulator cocok manual di 3 simbol, 1 order demo, 2 replay trade); lihat penanda replay di PC dan uji HP fisik masih tertunda (TODOS). Rencana: docs/designs/tahap-11-plan.md, tugas docs/tasks/t14*.
+- **Tahap 12 selesai di PC (2026-11-16)**: jurnal melacak perubahan SL/TP selama posisi terbuka (`sltp.py`, tabel `journal_sltp`, sumber tradedesk/bot/luar/terdeteksi saat start, SL awal dari baseline hanya bila pasti), Riwayat SL/TP di detail trade, tanda disiplin `sl_widened`/`sl_to_be` (filter, statistik, CSV), garis SL/TP bertangga di Replay trade ini. Uji nyata 1 posisi demo 0,01 lot lulus (1 bug kecil jurnal diperbaiki di T15-QA). Tertunda (TODOS): ubah SL dari MT5 HP, SL ke impas nyata, uji HP fisik. Rencana: docs/designs/tahap-12-plan.md, tugas docs/tasks/t15*.
 - Setiap tahap berikutnya: **wajib `/plan-eng-review` sendiri sebelum dibangun**. Jangan eksekusi tahap berikutnya sebelum pengguna menyetujui.
 - Uji di luar database pengguna: jalankan server dengan `TRADEDESK_DB=<file lain>` dan password uji sendiri. Jangan pernah menimpa password aplikasi pengguna.
 
@@ -38,6 +39,7 @@ Aplikasi trading pribadi (repo `Jiiooo/tradedesk`, folder lokal `trading-app`): 
 | 9 | Perombakan tampilan | Sistem desain + tema, panel resize, timer candle (rencana: docs/designs/tahap-9-plan.md) |
 | 10 | Multi-chart, layout, jurnal | Grid 1-4 chart + sinkron, layout server, Jurnal & statistik (rencana: docs/designs/tahap-10-plan.md) |
 | 11 | Kalkulator risiko, garis draf, replay trade | Lot dari risiko %/uang, garis draf SL/TP, Replay trade ini dari jurnal (rencana: docs/designs/tahap-11-plan.md) |
+| 12 | Lacak SL/TP | Riwayat perubahan SL/TP, tanda disiplin, garis bertangga di replay (rencana: docs/designs/tahap-12-plan.md) |
 
 ## Arsitektur (Tahap 1a)
 ```

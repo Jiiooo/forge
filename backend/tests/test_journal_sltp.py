@@ -189,3 +189,14 @@ def test_endpoint_404_rows_filters_csv_stats(api, tmp_path):
     assert lines[0].endswith(";sl_widened;sl_to_be")
     assert sorted(";".join(x.split(";")[-2:]) for x in lines[1:]) == ["0;0", "1;0"]
     assert len(api.get("/api/journal/export.csv?accounts=ex1&sl_widened=true").content.decode("utf-8-sig").splitlines()) == 2
+
+
+def test_baseline_slightly_before_open_ms_still_listed(store):
+    """Temuan T15-QA: jam broker lebih cepat dari PC, baseline 'awal' (jam PC) bisa < open_ms deal."""
+    store.upsert_deals(ACC, [deal(1, 9, 0, 0, 1.0, 1.10, 100_000)])
+    add(store, 9, 99_776, 1.09, 1.15, source="awal")          # 224 ms sebelum open_ms
+    add(store, 9, 50_000, 1.0, None, source="awal")           # terlalu awal (> 10 dtk): bukan milik trade ini
+    add(store, 9, 105_000, 1.08, 1.15, 1.09, 1.15)
+    store.rebuild_positions(ACC, [9])
+    rows = store.sltp_for_trade(ACC, 9, 0)
+    assert [r["time_ms"] for r in rows] == [99_776, 105_000]

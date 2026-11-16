@@ -221,4 +221,11 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - Lihat sendiri di PC (panel browser QA tersembunyi): penanda Replay trade ini (entry/exit/SL) tergambar di posisi benar, dan chart mengikuti kursor replay (QA melihat viewport di bar 601–699 dari 1108 sampai `scrollToRealTime()`); replay trade dengan partial close (mis. BTCUSD 4889331483).
 - Uji HP fisik: geser garis draf dengan sentuhan dan tombol "Replay trade ini" (di 375 px tanpa overflow, tetapi sentuh belum teruji).
 - UX lot otomatis saat note (risiko < lot min): panel dan label garis draf menampilkan "0,00 USD" padahal lot 0,01 berisiko lebih besar; perbaiki tampilannya.
-- Perubahan SL/TP selama posisi terbuka belum dilacak (di luar lingkup Tahap 11).
+- (Selesai di Tahap 12) pelacakan perubahan SL/TP selama posisi terbuka.
+
+## Tahap 12 (sisa, dari T15-QA 2026-11-16)
+- Tugas pengguna: ubah SL dari aplikasi MT5 di HP lalu cek Riwayat SL/TP (harus "Luar"); QA memakai terminal PC lewat paket MetaTrader5, sumbernya sama ("Luar").
+- Belum teruji nyata: "SL ke impas" (harga saat uji di bawah entry, SL tidak bisa dipasang di atas entry); dicakup tes otomatis. Uji ulang saat posisi demo sedang untung.
+- Replay bertangga: selisih SL puluhan dolar di M1 membuat langkah sulit dibedakan secara visual (skala harga); cek sendiri di PC pada trade dengan perubahan SL kecil. Skala sumbu harga hasil drag di panel QA sulit dikendalikan.
+- Detail trade menampilkan harga buka dengan derau floating point ("3866.7720000000004"); bersihkan format angka (kosmetik).
+- Posisi yang dibuka dan ditutup saat server mati tidak punya riwayat SL/TP (batas desain D4).
