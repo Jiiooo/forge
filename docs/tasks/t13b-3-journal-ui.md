@@ -43,3 +43,17 @@ Acuan: `docs/designs/tahap-10-plan.md` D10-12, G10-5 (keadaan), G10-6 (hierarki)
 - Rencana bertentangan dengan kode
 
 ## Laporan (diisi pelaksana)
+
+Selesai (Sonnet). `npm test`: 751 lulus (16 tes baru di `frontend/src/journal/journal.test.tsx`), `npm run build` lulus, `pytest -q`: 1022 lulus. Tes lama tidak diubah.
+
+**Dibuat/diubah**
+- `frontend/src/journal/`: `JournalPage.tsx` (overlay penuh: filter satu baris, strip ringkasan per mata uang, kurva equity SVG 200/140 px, tab Simbol/Jam/Hari/Sesi, tabel trade PC + daftar 2 tingkat HP, "Muat lagi" via cursor, keadaan kosong/progres sinkron/banner galat+Coba lagi/chip akun mati), `TradeDetail.tsx` (catatan versi optimistis + 409, tag + saran, lampiran thumbnail/modal/unggah berprogres/hapus konfirmasi, "Buka di chart"; panel samping PC, layar penuh HP), `Summary.tsx`, `AttachDialog.tsx`, `filters.ts` (localStorage), `format.ts`, `openChart.ts`, `journal.css`.
+- `api.ts`: `api.journal.*`, `journalQuery`, unggah XHR berprogres, `live.onJournalSynced`. Backend: hanya `journal_synced` ditambahkan ke `TRADE_EVENTS` (`api.py`), sesuai izin.
+- Pintu masuk: tombol "Jurnal" di topbar (`Topbar`), item "Jurnal" di `MobileNav`. Menu Snapshot: item "Lampirkan ke trade…" (`SnapshotMenu` → `AttachDialog`, trade akun+simbol slot aktif, maks 20 terbaru).
+- "Buka di chart": `openInChartPrefs` (akun + simbol slot aktif), lalu `chart.scrollToTimestamp(open_ms)` ~0,8 dtk setelah chart siap (upaya terbaik). Tidak menyentuh order/posisi.
+
+**Bug lama di luar lingkup, diperbaiki (perlu diketahui)**: `App.tsx` di HEAD (sebelum tugas ini) menampilkan layar KOSONG dengan React error #310: dua `useEffect` (sinkron grid/crosshair/simbol) berada setelah `return` awal `if (!accounts || !prefs)`, jadi jumlah hook berubah antar-render. Terbukti dengan build HEAD murni di server uji. Dua efek itu dipindah ke atas return awal (perilaku sama). Tanpa ini halaman tidak bisa diuji. Mohon dicek di T13-QA.
+
+**Keputusan kecil**: tabel memakai "Muat lagi" (bukan virtual scroll). Filter akun = deretan chip (multi). Kelompok (Simbol/Jam/Hari/Sesi) menampilkan mata uang pertama bila campuran (ada catatan di UI); strip dan kurva per mata uang. Saran tag diambil dari tag trade yang sudah dimuat.
+
+**Uji manual** (server uji `TRADEDESK_DB` terpisah di scratchpad, port 8791, password uji sendiri, 60 trade contoh disuntik ke DB uji, tanpa MT5/order): halaman tampil di PC dan 375 px (tanpa scroll horizontal); catatan tersimpan (versi), unggah PNG 1 lampiran tampil sebagai thumbnail, ekspor CSV 200 (61 baris, `attachment; jurnal.csv`), bottom sheet HP, chip "terakhir sinkron" untuk akun mati. Screenshot diambil di sesi (PC: strip+kurva+tabel+detail; HP: daftar dan sheet). Belum diuji: uji HP fisik, dan "Lampirkan ke trade…" dari chart hidup (butuh terminal MT5; hanya diuji lewat tes unit sisi API) → T13-QA.

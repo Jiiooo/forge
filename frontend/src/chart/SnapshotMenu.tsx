@@ -1,12 +1,12 @@
 // Tombol kamera di topbar: Unduh PNG · Salin gambar · Buka di tab baru · Bagikan (bila didukung).
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Download, Copy, ExternalLink, Share2 } from 'lucide-react'
+import { Camera, Download, Copy, ExternalLink, Share2, Paperclip } from 'lucide-react'
 import { IconButton } from '../components/Button'
 import { copyBlob, downloadBlob, openBlobTab, renderSnapshot, shareBlob, snapshotFileName, type SnapshotInfo } from './snapshot'
 
 export type { SnapshotInfo }
 
-export function SnapshotMenu({ info }: { info: () => SnapshotInfo | null }) {
+export function SnapshotMenu({ info, onAttach }: { info: () => SnapshotInfo | null; onAttach?: (blob: Blob) => void }) {
   const [open, setOpen] = useState(false)
   const [toast, setToast] = useState<{ text: string; retry?: () => void } | null>(null)
   const [pos, setPos] = useState({ top: 46, right: 8 })
@@ -30,7 +30,7 @@ export function SnapshotMenu({ info }: { info: () => SnapshotInfo | null }) {
     return () => window.clearTimeout(t)
   }, [toast])
 
-  const run = async (kind: 'download' | 'copy' | 'tab' | 'share') => {
+  const run = async (kind: 'download' | 'copy' | 'tab' | 'share' | 'attach') => {
     setOpen(false)
     const i = info()
     if (!i) { setToast({ text: 'Chart belum siap untuk snapshot' }); return }
@@ -47,6 +47,7 @@ export function SnapshotMenu({ info }: { info: () => SnapshotInfo | null }) {
       }
       const blob = await renderSnapshot(i)
       if (kind === 'download') downloadBlob(blob, name)
+      else if (kind === 'attach') onAttach?.(blob)
       else if (kind === 'tab') { if (!openBlobTab(win, blob)) setToast({ text: 'Popup diblokir browser', retry: () => downloadBlob(blob, name) }) }
       else if (!(await shareBlob(blob, name))) setToast({ text: 'Bagikan tidak didukung di perangkat ini', retry: () => downloadBlob(blob, name) })
     } catch (e) {
@@ -64,6 +65,7 @@ export function SnapshotMenu({ info }: { info: () => SnapshotInfo | null }) {
           <button role="menuitem" className="menu-item" onClick={() => void run('download')}><Download size={14} aria-hidden /><span className="grow">Unduh PNG</span></button>
           <button role="menuitem" className="menu-item" onClick={() => void run('copy')}><Copy size={14} aria-hidden /><span className="grow">Salin gambar</span></button>
           <button role="menuitem" className="menu-item" onClick={() => void run('tab')}><ExternalLink size={14} aria-hidden /><span className="grow">Buka di tab baru</span></button>
+          {onAttach && <button role="menuitem" className="menu-item" onClick={() => void run('attach')}><Paperclip size={14} aria-hidden /><span className="grow">Lampirkan ke trade…</span></button>}
           {canShare && <button role="menuitem" className="menu-item" onClick={() => void run('share')}><Share2 size={14} aria-hidden /><span className="grow">Bagikan…</span></button>}
         </div>
       )}

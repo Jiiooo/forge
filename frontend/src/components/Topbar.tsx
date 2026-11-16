@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { TIMEFRAMES, type Account, type Health, type Tf } from '../api'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react'
+import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Maximize2, Minimize2, SlidersHorizontal, BookOpen } from 'lucide-react'
 import type { ChartType, ThemePref } from '../store'
 import { ChartTypeFavs, ChartTypeMenu } from '../chart/ChartTypeMenu'
 import { SnapshotMenu, type SnapshotInfo } from '../chart/SnapshotMenu'
@@ -101,6 +101,8 @@ interface Props {
   replayOn: boolean
   onReplay: () => void
   onOpenSymbolMap: () => void
+  onOpenJournal?: () => void
+  onAttachSnapshot?: (blob: Blob) => void
   onOpenChartSettings: () => void
   theme: ThemePref
   onTheme: (t: ThemePref) => void
@@ -143,7 +145,8 @@ export function Topbar(p: Props) {
               title="Replay — putar ulang pasar bar demi bar (Shift+→ maju, Spasi play/pause)"><Rewind size={14} aria-hidden /><span className="hide-m"> Replay</span></button>
       {p.gridPicker}
       <div className="grow" />
-      <SnapshotMenu info={p.snapshotInfo} />
+      {p.onOpenJournal && <button className="btn btn--ghost btn--sm" onClick={p.onOpenJournal} title="Jurnal trading" aria-label="Jurnal"><BookOpen size={14} aria-hidden /><span className="hide-m"> Jurnal</span></button>}
+      <SnapshotMenu info={p.snapshotInfo} onAttach={p.onAttachSnapshot} />
       <IconButton aria-label={p.focusOn ? 'Keluar mode fokus' : 'Mode fokus layar penuh'} aria-pressed={p.focusOn} className={p.focusOn ? 'on' : ''}
                   title={p.focusOn ? 'Keluar mode fokus (Esc / Shift+F)' : 'Layar penuh + fokus chart (Shift+F / F11)'} onClick={p.onFocus}
                   icon={p.focusOn ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />} />

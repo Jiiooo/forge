@@ -243,6 +243,77 @@ async function req<T>(method: string, path: string, body?: unknown, trade = fals
 
 const q = encodeURIComponent
 
+// ---- T13B-3: jurnal ----
+export interface JournalTrade {
+  account_id: string; position_id: number; seq: number; symbol: string | null; side: string | null
+  open_ms: number | null; close_ms: number | null; volume: number; open_price: number; close_price: number | null
+  initial_sl: number | null; net: number; r_multiple: number | null; source: string | null; status: string
+  note: string; tags: string[]; note_version: number; files: number; currency: string
+}
+export interface JournalFilter { accounts?: string[]; from?: number | null; to?: number | null; symbol?: string; source?: string; tag?: string }
+export interface JournalGroupRow { key: string | number; count: number; wins: number; win_rate: number; net: number; avg_r: number | null; r_count: number }
+export interface JournalSummary {
+  count: number; wins: number; losses: number; win_rate: number | null; profit_factor: number | null
+  net: number; expectancy: number | null; avg_r: number | null; r_count: number; max_drawdown: number; max_drawdown_pct: number | null
+  equity: number[]
+}
+export interface JournalStats {
+  tz: string
+  currencies: Record<string, { summary: JournalSummary; groups: { symbol: JournalGroupRow[]; hour: JournalGroupRow[]; weekday: JournalGroupRow[]; session: JournalGroupRow[] } }>
+  sessions: Record<string, [number, number]>
+}
+export interface JournalSyncStatus { account_id: string; last_ms: number | null; last_run_ms: number | null; error: string | null; initial_done: boolean; progress_pct: number; deals: number }
+export interface JournalNote { note: string; tags: string[]; version: number }
+export interface JournalFile { id: string; mime: string; bytes: number; created_at: number }
+
+export function journalQuery(f: JournalFilter, extra: Record<string, string | number> = {}): string {
+  const p = new URLSearchParams()
+  if (f.accounts?.length) p.set('accounts', f.accounts.join(','))
+  if (f.from != null) p.set('from', String(f.from))
+  if (f.to != null) p.set('to', String(f.to))
+  if (f.symbol) p.set('symbol', f.symbol)
+  if (f.source) p.set('source', f.source)
+  if (f.tag) p.set('tag', f.tag)
+  for (const [k, v] of Object.entries(extra)) p.set(k, String(v))
+  return p.toString()
+}
+
+/** Unggah mentah (PNG/JPEG) dengan progres; galat dilempar sebagai ApiError (status 409/413/415). */
+function uploadJournalFile(account: string, position: number, seq: number, blob: Blob, onProgress?: (pct: number) => void): Promise<JournalFile> {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest()
+    x.open('POST', `/api/journal/files/${encodeURIComponent(account)}/${position}?seq=${seq}`)
+    x.withCredentials = true
+    x.setRequestHeader('Content-Type', blob.type || 'image/png')
+    x.setRequestHeader('X-TradeDesk', '1')
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(Math.round((e.loaded * 100) / e.total)) }
+    x.onerror = () => reject(new Error(SERVER_DOWN_MSG))
+    x.onload = () => {
+      if (x.status === 401) { onUnauthorized(); reject(new Unauthorized('Sesi habis')); return }
+      let body: any = null
+      try { body = JSON.parse(x.responseText) } catch { /* bukan JSON */ }
+      if (x.status >= 200 && x.status < 300) { resolve(body as JournalFile); return }
+      const d = body?.detail
+      reject(new ApiError(x.status, typeof d === 'string' ? d : String(d?.message ?? x.status)))
+    }
+    x.send(blob)
+  })
+}
+
+const journal = {
+  trades: (f: JournalFilter, cursor = 0) => req<{ trades: JournalTrade[]; next_cursor: number | null }>('GET', `/journal/trades?${journalQuery(f, { cursor })}`),
+  stats: (f: JournalFilter, tz: string) => req<JournalStats>('GET', `/journal/stats?${journalQuery(f, { tz })}`),
+  exportUrl: (f: JournalFilter) => `/api/journal/export.csv?${journalQuery(f)}`,
+  syncStatus: () => req<{ accounts: JournalSyncStatus[] }>('GET', '/journal/sync'),
+  syncNow: (account: string) => req<{ result: unknown }>('POST', `/journal/sync/${q(account)}`, {}, true),
+  putNote: (account: string, position: number, seq: number, body: { note: string; tags: string[]; version: number }) =>
+    req<JournalNote>('PUT', `/journal/notes/${q(account)}/${position}?seq=${seq}`, body, true),
+  files: (account: string, position: number, seq: number) => req<{ files: JournalFile[] }>('GET', `/journal/files/${q(account)}/${position}?seq=${seq}`),
+  fileUrl: (id: string) => `/api/journal/files/${id}`,
+  upload: uploadJournalFile,
+  deleteFile: (id: string) => req<{ ok: boolean }>('DELETE', `/journal/files/${id}`, undefined, true),
+}
+
 export const api = {
   async login(password: string): Promise<void> {
     const r = await netFetch('/api/login', {
@@ -256,6 +327,7 @@ export const api = {
       throw new Error(r.status >= 500 ? `Server error (${r.status}): ${detail || 'tanpa keterangan'}` : (detail || `Gagal masuk (${r.status})`))
     }
   },
+  journal,
   logout: () => req<{ ok: boolean }>('POST', '/logout'),
   me: () => req<{ ok: boolean }>('GET', '/me'),
   accounts: () => req<Account[]>('GET', '/accounts'),
@@ -400,6 +472,7 @@ class Live {
   private resync = new Set<() => void>()
   private accountsChanged = new Set<() => void>()
   private drawingsChanged = new Set<Listener<{ account_id: string; symbol_key: string }>>()
+  private journalSynced = new Set<Listener<{ account_id: string }>>()
   private layoutsChanged = new Set<Listener<{ id: string; version: number }>>()
   private alertFired = new Set<Listener<AlertFired>>()
   private alertsChanged = new Set<Listener<AlertsChanged>>()
@@ -457,6 +530,8 @@ class Live {
       this.trade.forEach((l) => l(evt as TradeEvent))
     } else if (evt.type === 'drawings_changed') {
       this.drawingsChanged.forEach((l) => l(evt as unknown as { account_id: string; symbol_key: string }))
+    } else if (evt.type === 'journal_synced') {
+      this.journalSynced.forEach((l) => l(evt as unknown as { account_id: string }))
     } else if (evt.type === 'layouts_changed') {
       this.layoutsChanged.forEach((l) => l(evt as unknown as { id: string; version: number }))
     } else if (evt.type === 'alert_fired') {
@@ -508,6 +583,12 @@ class Live {
   onAlertsChanged(l: Listener<AlertsChanged>): () => void {
     this.alertsChanged.add(l)
     return () => this.alertsChanged.delete(l)
+  }
+
+  /** T13B-3: sinkron jurnal akun selesai (UI jurnal memuat ulang). */
+  onJournalSynced(l: Listener<{ account_id: string }>): () => void {
+    this.journalSynced.add(l)
+    return () => this.journalSynced.delete(l)
   }
 
   /** T13C-1: layout dibuat/diubah/dihapus (juga oleh tab ini sendiri; klien membandingkan versi). */

@@ -62,6 +62,10 @@ import { ChartSettingsDialog } from './chart/ChartSettingsDialog'
 import type { ChartSettings } from './chart/chartSettings'
 import { useFocusMode } from './layout/useFocusMode'
 import type { OrderPrefill } from './trading/OrderPanel'
+import { JournalPage } from './journal/JournalPage'
+import { AttachDialog } from './journal/AttachDialog'
+import { openInChartPrefs } from './journal/openChart'
+import type { JournalTrade } from './api'
 import './App.css'
 
 export default function App() {
@@ -128,6 +132,15 @@ function Main({ onLogout }: { onLogout: () => void }) {
   const [chartDlg, setChartDlg] = useState(false)                          // T10-2: dialog Pengaturan chart
   const [chartPreview, setChartPreview] = useState<ChartSettings | null>(null)   // pratinjau selama dialog terbuka
   const resolvedTheme = useResolvedTheme()
+  const [journalOpen, setJournalOpen] = useState(false)               // T13B-3: halaman Jurnal (overlay penuh)
+  const [attachBlob, setAttachBlob] = useState<Blob | null>(null)     // T13B-3: snapshot menunggu dipilihkan trade
+  const [scrollTo, setScrollTo] = useState<number | null>(null)       // T13B-3: "Buka di chart" → waktu buka trade
+  useEffect(() => {
+    if (!chart || scrollTo == null) return
+    const ms = scrollTo
+    const tm = window.setTimeout(() => { try { chart.scrollToTimestamp(ms) } catch { /* chart dibongkar */ } setScrollTo(null) }, 800)
+    return () => window.clearTimeout(tm)
+  }, [chart, scrollTo])
   const [quote, setQuote] = useState<{ bid: number; ask: number } | null>(null)
   const reloadAccounts = () => { api.accounts().then(setAccounts, (e: Error) => setError(e.message)) }
 
@@ -255,6 +268,24 @@ function Main({ onLogout }: { onLogout: () => void }) {
     set: (dialog: { w: number; h: number }) => updatePrefs((p) => ({ ...p, layout: { ...(p.layout ?? {}), dialog } })),
   }), [prefs?.layout?.dialog, updatePrefs])
 
+  // Efek sinkron grid: HARUS sebelum return awal di bawah (urutan hook tetap; sebelumnya React error #310 → layar kosong)
+  const syncDoc = layout.doc
+  const syncCfg = syncDoc?.sync
+  const syncGrid: GridKind = syncDoc?.grid ?? '1'
+  useEffect(() => {
+    syncState.crosshair = !!syncCfg?.crosshair && syncGrid !== '1'
+    syncState.time = !!syncCfg?.time && syncGrid !== '1'
+    syncState.replaying = replaying
+  }, [syncCfg?.crosshair, syncCfg?.time, syncGrid, replaying])
+  const syncAccKey = (syncDoc?.slots ?? []).map((s) => s.account ?? '').join('|')
+  useEffect(() => {
+    if (!syncCfg?.symbol || !accounts?.length) return
+    for (const id of new Set((syncDoc?.slots ?? []).map((s) => accounts.find((a) => a.id === s.account)?.id ?? accounts[0].id))) {
+      if (symSets.current[id] || !health[id] || (health[id].state !== 'HEALTHY' && health[id].state !== 'DEGRADED')) continue
+      api.symbols(id).then((r) => { symSets.current[id] = new Set(r.map((x) => x.name)) }, () => {})
+    }
+  }, [syncCfg?.symbol, syncAccKey, health, accounts])   // eslint-disable-line react-hooks/exhaustive-deps
+
   if (error && !accounts) return <div className="splash error">{error}</div>
   if (!accounts || !prefs) return <div className="splash">Memuat akun…</div>
   if (!accounts.length) {
@@ -293,6 +324,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
   )
 
   const doc = layout.doc
+  const sync = doc?.sync
   const gridKind: GridKind = doc?.grid ?? '1'
   const gridSlots: ChartSlot[] = doc?.slots ?? [{ id: 's1', tf: per.tf, chartType: prefs.chartType, indicators: prefs.indicators }]
   const changeGrid = (g: GridKind) => {
@@ -302,20 +334,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
     updateLayout(() => r.doc)
     if (r.activeId !== activeSlotId) selectSlot(r.activeId)
   }
-  const sync = doc?.sync
-  useEffect(() => {
-    syncState.crosshair = !!sync?.crosshair && gridKind !== '1'
-    syncState.time = !!sync?.time && gridKind !== '1'
-    syncState.replaying = replaying
-  }, [sync?.crosshair, sync?.time, gridKind, replaying])
-  const accKey = gridSlots.map((s) => s.account ?? '').join('|')
-  useEffect(() => {
-    if (!sync?.symbol) return
-    for (const id of new Set(gridSlots.map((s) => slotView(s).acc))) {
-      if (symSets.current[id] || !health[id] || (health[id].state !== 'HEALTHY' && health[id].state !== 'DEGRADED')) continue
-      api.symbols(id).then((r) => { symSets.current[id] = new Set(r.map((x) => x.name)) }, () => {})
-    }
-  }, [sync?.symbol, accKey, health])   // eslint-disable-line react-hooks/exhaustive-deps
+  // (efek sinkron grid dipindah ke atas return awal: hook tidak boleh dipanggil setelah return kondisional)
   const changeSync = (k: keyof LayoutSync, v: boolean) => { if (doc && !layoutFailed) updateLayout((d) => ({ ...d, sync: { ...d.sync, [k]: v } })) }
   const slotView = (s: ChartSlot) => {
     const acc = accounts.find((a) => a.id === s.account)?.id ?? accounts[0].id
@@ -401,6 +420,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
         }}
         replayOn={replaying} onReplay={replay.toggle} onAlert={() => { setAlertPrice(undefined); setDialog('alert') }}
         settingsOpen={settingsOpen} onSettingsOpen={setSettingsOpen} focusOn={focusMode.focus} onFocus={focusMode.toggle}
+        onOpenJournal={() => setJournalOpen(true)} onAttachSnapshot={(b) => setAttachBlob(b)}
         onOpenIndicators={() => setDialog('indicators')} onOpenChartSettings={() => setChartDlg(true)} onOpenSymbolMap={() => setDialog('symbolmap')}
         theme={prefs.theme} onTheme={(theme) => updatePrefs((p) => ({ ...p, theme }))}
         candleTimer={prefs.candleTimer} onCandleTimer={(candleTimer) => updatePrefs((p) => ({ ...p, candleTimer }))}
@@ -465,7 +485,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                       accountName={gridKind !== '1' ? accName(accountId) : undefined} flashKey={flashKey} />
         </div>
       </div>
-      <MobileNav view={view} onView={setView} />
+      <MobileNav view={view} onView={setView} onJournal={() => setJournalOpen(true)} />
       {chartMenu && (
         <ChartMenu x={chartMenu.x} y={chartMenu.y} price={chartMenu.price} digits={digits(per.symbol)}
                    bid={quote?.bid ?? null} ask={quote?.ask ?? null}
@@ -478,6 +498,19 @@ function Main({ onLogout }: { onLogout: () => void }) {
                    onRemoveIndicators={() => updatePrefs((p) => ({ ...p, indicators: [] }))}
                    onSettings={() => setChartDlg(true)} />
       )}
+      {journalOpen && (
+        <JournalPage accounts={accounts} health={health} onClose={() => setJournalOpen(false)}
+                     onOpenChart={(t: JournalTrade) => {
+                       // hanya mengubah chart (akun + simbol slot aktif); tidak menyentuh order/posisi
+                       if (t.symbol) {
+                         const sym = t.symbol
+                         updatePrefs((p) => openInChartPrefs(p, t.account_id, sym))
+                       }
+                       if (t.open_ms) setScrollTo(t.open_ms)
+                       setJournalOpen(false); setView('chart')
+                     }} />
+      )}
+      {attachBlob && <AttachDialog accountId={accountId} symbol={per.symbol} blob={attachBlob} onClose={() => setAttachBlob(null)} />}
       {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} <X size={12} aria-hidden /></div>}
       {dialog === 'alert' && (
         <AlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} digits={digits(per.symbol)}
