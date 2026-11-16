@@ -35,3 +35,5 @@ Rencana: docs/designs/tahap-11-plan.md (baca §3 keputusan dan §10 ledger R1-R4
 - `bots.py` masih punya `floor_step` sendiri (di luar Lingkup, tidak disentuh).
 
 ## Review (diisi perancang)
+
+Review Opus (2026-11-16): **LULUS.** Validasi isfinite/tepat-satu/basis benar; pemotongan max_lot di `api.calc` memakai `floor_step` tingkat modul yang sama dengan cockpit; regresi mode lama terjaga (pytest penuh lulus). Perbaikan kecil oleh Opus: pemotongan memakai `symbol_info` ber-cache (60 dtk) alih-alih `fresh_symbol_info`, agar lot otomatis tidak memanggil worker dua kali per hitung.

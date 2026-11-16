@@ -919,7 +919,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         vol, lpl = float(data.get("volume") or 0), data.get("loss_per_lot")
         bv = float(data.get("basis_value") or 0)
         if volume is None and lpl and float(lpl) > 0 and (bv > 0 or risk_money is not None):
-            info = await fresh_symbol_info(acc_id, symbol)
+            info = await symbol_info(acc_id, symbol)   # cache 60 dtk: volume_* statis
             step, vmax, vmin = float(info["volume_step"]), float(info["volume_max"]), float(info["volume_min"])
             max_lot = float(trade_settings(acc_id)["max_lot"])
             target = float(risk_money) if risk_money is not None else bv * float(risk_pct) / 100
