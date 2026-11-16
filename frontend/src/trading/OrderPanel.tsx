@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import {
-  api, live, newClientId, sendCommand, type CalcResult, type Command, type OrderType, type Quote, type Side,
+  api, live, newClientId, sendCommand, type CalcResult, type Command, type OrderType, type Quote, type RiskBasis, type Side,
   type RealKeys, type SymbolSpec, type TradeSettings,
 } from '../api'
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react'
@@ -8,6 +8,22 @@ import { ConfirmDialog } from './ConfirmDialog'
 import { blockingCommand } from './useTrading'
 import { isRealMode, missingKeys, tradeUnlocked } from './realKeys'
 import { decimalsOf, fmt, money, parseNum, roundLot, validateDraft, type Draft } from './validate'
+
+const RISK_KEY = 'td.order.risk'
+interface RiskPrefs { mode: '%' | 'money'; basis: RiskBasis; auto: boolean }
+function loadPrefs(): RiskPrefs {
+  const d: RiskPrefs = { mode: '%', basis: 'balance', auto: false }
+  try {
+    const o = JSON.parse(localStorage.getItem(RISK_KEY) ?? 'null')
+    if (o && typeof o === 'object') return {
+      mode: o.mode === 'money' ? 'money' : '%', basis: o.basis === 'equity' ? 'equity' : 'balance', auto: o.auto === true,
+    }
+  } catch { /* storage diblokir / rusak */ }
+  return d
+}
+const capText = (r: CalcResult, maxLot?: number) =>
+  r.capped_by === 'max_lot' ? `dibatasi Lot maks ${maxLot != null ? maxLot.toFixed(2).replace('.', ',') : ''}`.trim()
+    : r.capped_by === 'volume_max' ? 'dibatasi volume maks simbol' : ''
 
 const STATUS_TEXT: Record<string, string> = {
   QUEUED: 'Dalam antrian', SENDING: 'Mengirim…', FILLED: 'Tereksekusi', PLACED: 'Order terpasang', DONE: 'Selesai',
@@ -42,6 +58,17 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
   const [sl, setSl] = useState('')
   const [tp, setTp] = useState('')
   const [riskPct, setRiskPct] = useState('1')
+  const [riskMoney, setRiskMoney] = useState('100')
+  const [prefs, setPrefs] = useState<RiskPrefs>(loadPrefs)
+  const [calcFail, setCalcFail] = useState(false)
+  const [confirmRisk, setConfirmRisk] = useState<CalcResult | null | 'fail'>(null)
+  const quoteRef = useRef<{ bid: number; ask: number } | null>(null)
+  const { mode: riskMode, basis, auto } = prefs
+  const setPref = (v: Partial<RiskPrefs>) => setPrefs((p) => {
+    const n = { ...p, ...v }
+    try { localStorage.setItem(RISK_KEY, JSON.stringify(n)) } catch { /* diblokir */ }
+    return n
+  })
   const [risk, setRisk] = useState<CalcResult | null>(null)
   const [confirm, setConfirm] = useState<{ draft: Draft; cid: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -96,10 +123,12 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
   const lastCmd = last ? commands.find((c) => c.client_id === last.cid) : undefined
   const volume = parseNum(lot) ?? NaN
   const slV = parseNum(sl), tpV = parseNum(tp), priceV = parseNum(price)
+  quoteRef.current = quote
   const refPrice = type === 'market' ? (quote ? (quote.bid + quote.ask) / 2 : undefined) : priceV
 
   // risiko $ untuk SL yang diisi (order_calc_profit di akun ini), ditunda 400 ms setelah mengetik
   useEffect(() => {
+    if (auto) return   // lot otomatis: risiko datang dari hasil hitung otomatis
     setRisk(null)
     if (!spec || !refPrice || !slV || !Number.isFinite(volume) || volume <= 0 || slV === refPrice) return
     const side: Side = slV < refPrice ? 'buy' : 'sell'
@@ -108,23 +137,60 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
     }, 400)
     return () => window.clearTimeout(t)
     // refPrice market bergerak setiap tick; hitung ulang hanya saat isian berubah
-  }, [accountId, symbol, spec, type, price, sl, lot])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [accountId, symbol, spec, type, price, sl, lot, auto])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const stepLot = (dir: 1 | -1) => {
     if (!spec) return
+    if (auto) setPref({ auto: false })
     setLot(String(roundLot((Number.isFinite(volume) ? volume : spec.volume_min) + dir * spec.volume_step, spec)))
   }
 
+  /** D5: market → ask bila SL di bawah harga (BUY), bid bila di atas (SELL); pending → harga isian. Memakai quote terbaru lewat ref. */
+  const entryFor = (): { side: Side; price: number } | null => {
+    const q = quoteRef.current
+    if (!slV) return null
+    if (type === 'market') {
+      if (!q) return null
+      const mid = (q.bid + q.ask) / 2
+      if (slV === mid) return null
+      const side: Side = slV < mid ? 'buy' : 'sell'
+      return { side, price: side === 'buy' ? q.ask : q.bid }
+    }
+    if (!priceV || slV === priceV) return null
+    return { side: slV < priceV ? 'buy' : 'sell', price: priceV }
+  }
+  const riskArg = (): { risk_pct: number } | { risk_money: number } | null => {
+    const v = parseNum(riskMode === '%' ? riskPct : riskMoney)
+    if (!v || !Number.isFinite(v) || v <= 0) return null
+    return riskMode === '%' ? { risk_pct: v } : { risk_money: v }
+  }
+  const noteText = (r: CalcResult) => [r.note, capText(r, settings?.max_lot)].filter(Boolean).join(' · ')
+
   const lotFromRisk = () => {
-    const pct = parseNum(riskPct)
-    if (!spec || !refPrice || !slV || !pct || pct <= 0) { setError('Isi harga, SL, dan % risiko dulu'); return }
-    const side: Side = slV < refPrice ? 'buy' : 'sell'
-    api.calc({ account_id: accountId, symbol, side, price: refPrice, sl: slV, risk_pct: pct }).then((r) => {
-      setRisk(r)
+    const e = entryFor(), ra = riskArg()
+    if (!spec || !e || !ra) { setError(`Isi harga, SL, dan ${riskMode === '%' ? '% risiko' : 'jumlah risiko'} dulu`); return }
+    api.calc({ account_id: accountId, symbol, side: e.side, price: e.price, sl: slV!, basis, ...ra }).then((r) => {
+      setRisk(r); setCalcFail(false)
       if (r.note) setError(r.note)
       else { setError(''); setLot(String(r.volume)) }
-    }, (e: Error) => setError(e.message))
+    }, (er: Error) => setError(er.message))
   }
+
+  // lot otomatis: hitung ulang (tunda 400 ms) hanya saat SL, risiko, mode, basis, tipe, atau harga pending berubah; quote/tick tidak memicu
+  useEffect(() => {
+    if (!auto || !spec) return
+    const e = entryFor(), ra = riskArg()
+    if (!e || !ra) return
+    let dead = false
+    const t = window.setTimeout(() => {
+      api.calc({ account_id: accountId, symbol, side: e.side, price: e.price, sl: slV!, basis, ...ra }).then((r) => {
+        if (dead) return
+        setRisk(r); setCalcFail(false)
+        if (!r.note) setLot(String(r.volume))
+      }, () => { if (!dead) setCalcFail(true) })
+    }, 400)
+    return () => { dead = true; window.clearTimeout(t) }
+  }, [auto, accountId, symbol, spec, type, price, sl, riskPct, riskMoney, riskMode, basis])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const draftFor = (side: Side): Draft => ({ side, type, volume, price: type === 'market' ? undefined : priceV, sl: slV, tp: tpV })
 
@@ -137,7 +203,16 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
     if (err) { setError(err); return }
     const job = { draft: d, cid: newClientId() }  // client_id dibuat sekali; dipakai ulang bila POST diulang
     if (settings?.one_click && isDemo) send(job)
-    else setConfirm(job)
+    else {
+      setConfirm(job)
+      setConfirmRisk(null)
+      // D7: hitung risiko sekali untuk dialog (mode volume, harga sisi saat ini); lot tidak diubah
+      if (d.sl) {
+        const p = d.type === 'market' ? (side === 'buy' ? quote.ask : quote.bid) : d.price
+        if (p) api.calc({ account_id: accountId, symbol, side, price: p, sl: d.sl, volume: d.volume, basis })
+          .then((r) => setConfirmRisk(r), () => setConfirmRisk('fail'))
+      }
+    }
   }
 
   const send = async ({ draft, cid }: { draft: Draft; cid: string }) => {
@@ -171,9 +246,9 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
       { label: 'Lot', value: d.volume },
       { label: 'Harga', value: d.type === 'market' ? `market (${fmt(d.side === 'buy' ? quote?.ask : quote?.bid, digits)})` : fmt(d.price, digits) },
       { label: 'SL / TP', value: `${d.sl ? fmt(d.sl, digits) : '—'} / ${d.tp ? fmt(d.tp, digits) : '—'}` },
-      { label: 'Risiko', value: risk && d.sl ? `${money(risk.risk_money)} ${risk.currency} (${risk.risk_pct}%)` : d.sl ? '…' : 'tanpa SL' },
+      { label: 'Risiko', value: !d.sl ? 'tanpa SL' : confirmRisk === 'fail' ? 'tidak bisa dihitung' : confirmRisk ? `${money(confirmRisk.risk_money)} ${confirmRisk.currency} (${confirmRisk.risk_pct}%)` : '…' },
     ]
-  }, [confirm, risk, quote, digits, label, accountId, isDemo, isReal, tradeMode])
+  }, [confirm, confirmRisk, quote, digits, label, accountId, isDemo, isReal, tradeMode])
 
   return (
     <section ref={panel} className={`order-panel ${open ? 'open' : ''} ${sheet === 2 ? 'full' : ''}`} aria-label="Panel order">
@@ -210,9 +285,11 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
       </div>
       <div className="fld">
         <label htmlFor="op-lot">Lot</label>
+        {auto && <span className="small muted lot-from-risk">dari risiko</span>}
         <div className="stepper">
           <button className="icon-btn" onClick={() => stepLot(-1)} aria-label="Kurangi lot"><Minus size={14} aria-hidden /></button>
-          <input id="op-lot" inputMode="decimal" value={lot} onChange={(e) => setLot(e.target.value)}
+          <input id="op-lot" inputMode="decimal" value={lot} onChange={(e) => { if (auto) setPref({ auto: false }); setLot(e.target.value) }}
+                 className={auto ? 'lot-auto' : undefined}
                  onBlur={() => spec && Number.isFinite(volume) && setLot(String(roundLot(volume, spec)))} />
           <button className="icon-btn" onClick={() => stepLot(1)} aria-label="Tambah lot"><Plus size={14} aria-hidden /></button>
         </div>
@@ -233,16 +310,34 @@ export function OrderPanel({ prefill, accountId, symbol, label, tradeMode, realK
         <input id="op-tp" inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="kosong = tanpa TP" />
       </div>
       <div className="fld">
-        <label htmlFor="op-risk">Risiko %</label>
-        <div className="row-inline">
-          <input id="op-risk" inputMode="decimal" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} />
-          <button className="btn btn--secondary btn--sm" onClick={lotFromRisk} disabled={!spec}>Lot dari %</button>
+        <div className="seg seg-ctl" role="tablist" aria-label="Mode risiko">
+          <button role="tab" aria-selected={riskMode === '%'} className={riskMode === '%' ? 'on' : ''} onClick={() => setPref({ mode: '%' })}>%</button>
+          <button role="tab" aria-selected={riskMode === 'money'} className={riskMode === 'money' ? 'on' : ''}
+                  onClick={() => setPref({ mode: 'money' })}>{risk?.currency ?? 'Uang'}</button>
+        </div>
+        <div className="seg seg-ctl" role="tablist" aria-label="Basis risiko">
+          <button role="tab" aria-selected={basis === 'balance'} className={basis === 'balance' ? 'on' : ''} onClick={() => setPref({ basis: 'balance' })}>Balance</button>
+          <button role="tab" aria-selected={basis === 'equity'} className={basis === 'equity' ? 'on' : ''} onClick={() => setPref({ basis: 'equity' })}>Equity</button>
         </div>
       </div>
+      <div className="fld">
+        {riskMode === '%' ? <label htmlFor="op-risk">Risiko %</label> : <label htmlFor="op-risk-money">{`Risiko (${risk?.currency ?? 'uang'})`}</label>}
+        <div className="row-inline">
+          {riskMode === '%'
+            ? <input id="op-risk" inputMode="decimal" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} />
+            : <input id="op-risk-money" inputMode="decimal" value={riskMoney} onChange={(e) => setRiskMoney(e.target.value)} />}
+          <button className="btn btn--secondary btn--sm" onClick={lotFromRisk} disabled={!spec}>{riskMode === '%' ? 'Lot dari %' : 'Lot dari uang'}</button>
+        </div>
+      </div>
+      <label className="op-check">
+        <input type="checkbox" checked={auto} onChange={(e) => setPref({ auto: e.target.checked })} />
+        Lot otomatis (dari risiko)
+      </label>
       <div className="op-info">
-        <span>Risiko: {risk ? `${money(risk.risk_money)} ${risk.currency} (${risk.risk_pct}%)` : '—'}</span>
+        <span>Risiko: {calcFail ? 'tidak bisa dihitung' : risk ? `${money(risk.risk_money)} ${risk.currency} (${risk.risk_pct}%)` : '—'}</span>
         <span>Margin: {risk?.margin != null ? money(risk.margin) : '—'}</span>
         {spec && <span>Step {spec.volume_step.toFixed(decimalsOf(spec.volume_step))} · maks {settings?.max_lot ?? '—'}</span>}
+        {risk && noteText(risk) && <span className="warn small" role="status">{noteText(risk)}</span>}
       </div>
       {isDemo && settings && (
         <label className="op-check">

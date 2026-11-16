@@ -1,6 +1,6 @@
 # Tugas: T14A-2 panel order: risiko % / uang + lot otomatis
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 Rencana: docs/designs/tahap-11-plan.md (baca §3 keputusan dan §10 ledger R1-R4)
 
@@ -21,9 +21,9 @@ Panel order menghitung lot dari risiko (% atau uang, basis balance/equity) denga
 7. Tes Vitest butir 2-6, termasuk: quote/tick baru TIDAK memicu calc saat otomatis.
 
 ## Kriteria selesai
-- [ ] `npm test` dan `npm run build` lulus
-- [ ] Tes OrderPanel lama tetap lulus
-- [ ] Commit + push
+- [x] `npm test` dan `npm run build` lulus
+- [x] Tes OrderPanel lama tetap lulus
+- [x] Commit + push
 
 ## Berhenti dan lapor bila
 - Rencana tidak cocok dengan kode yang ada
@@ -31,5 +31,9 @@ Panel order menghitung lot dari risiko (% atau uang, basis balance/equity) denga
 - Jangan pernah mengirim order real atau menyetel TRADEDESK_ALLOW_REAL; uji server memakai TRADEDESK_DB terpisah
 
 ## Laporan (diisi pelaksana)
+- Selesai: `api.calc` + `CalcResult` (field baru opsional agar mock lama tetap valid), `OrderPanel.tsx`: sakelar mode %/uang (label mata uang akun), basis Balance/Equity, sakelar Lot otomatis (default mati, disimpan di localStorage `td.order.risk` dalam try/catch), entry ask/bid per sisi lewat ref quote (tick tidak memicu calc), debounce 400 ms, tampil risiko aktual + `capped_by` + note, gagal -> "tidak bisa dihitung" dan lot tetap, D7 hitung risiko sekali di dialog konfirmasi tanpa ubah lot. CSS kecil di App.css.
+- Tes: 6 tes baru di OrderPanel.test.tsx; `npm test` 757 lulus, `npm run build` lulus.
+- Keputusan: label tombol tetap "Lot dari %" (mode %) dan "Lot dari uang" (mode uang) agar tes lama lulus. Input lot saat otomatis tidak readOnly (diberi gaya + label "dari risiko") supaya mengetik bisa mematikan sakelar.
+- Tidak menyentuh sendCommand/validateDraft/realKeys/backend.
 
 ## Review (diisi perancang)

@@ -210,3 +210,94 @@ describe('OrderPanel prefill dari menu chart (T10-1, D1/R1/R2)', () => {
     expect((screen.getByLabelText('Harga') as HTMLInputElement).value).toBe('4190')
   })
 })
+
+describe('OrderPanel risiko + lot otomatis (T14A-2)', () => {
+  const R = { volume: 0.2, risk_money: 100, risk_pct: 1, margin: 300, currency: 'USD', note: '', loss_per_lot: 500, basis: 'balance' as const, basis_value: 10000, capped_by: null }
+  function mount(settings = SETTINGS) {
+    localStorage.clear()
+    let quoteL: ((q: Quote) => void) | undefined
+    vi.spyOn(live, 'subscribeQuotes').mockImplementation((_a, _s, l) => { quoteL = l; return () => {} })
+    vi.spyOn(api, 'symbolInfo').mockResolvedValue(SPEC)
+    const calc = vi.spyOn(api, 'calc').mockResolvedValue(R)
+    render(<OrderPanel accountId="ex1" symbol="XAUUSD" label="XAUUSD" tradeMode="demo" ready commands={[]} settings={settings} onSettings={vi.fn()} />)
+    return { calc, quote: (bid: number) => act(() => quoteL?.({ account_id: 'ex1', symbol: 'XAUUSD', bid, ask: bid + 0.3, time_ms: 0, detected_ms: 0, held_ms: 0 })) }
+  }
+  const lot = () => (screen.getByLabelText('Lot') as HTMLInputElement).value
+  const ready = () => waitFor(() => expect(disabled(screen.getByLabelText('BUY'))).toBe(false))
+
+  it('mode uang + basis equity: kirim risk_money dan basis; entry BUY = ask', async () => {
+    const { calc } = mount()
+    await ready()
+    fireEvent.click(screen.getByRole('tab', { name: 'Uang' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Equity' }))
+    fireEvent.change(screen.getByLabelText('SL'), { target: { value: '4170' } })
+    fireEvent.change(screen.getByLabelText(/^Risiko \(/), { target: { value: '150' } })
+    fireEvent.click(screen.getByText('Lot dari uang'))
+    await waitFor(() => expect(lot()).toBe('0.2'))
+    expect(calc.mock.calls.at(-1)![0]).toMatchObject({ side: 'buy', price: 4180.3, sl: 4170, risk_money: 150, basis: 'equity' })
+  })
+
+  it('SELL: SL di atas harga memakai bid', async () => {
+    const { calc } = mount()
+    await ready()
+    fireEvent.change(screen.getByLabelText('SL'), { target: { value: '4190' } })
+    fireEvent.click(screen.getByText('Lot dari %'))
+    await waitFor(() => expect(calc).toHaveBeenCalled())
+    expect(calc.mock.calls.at(-1)![0]).toMatchObject({ side: 'sell', price: 4180 })
+  })
+
+  it('sakelar default mati, diingat; lot otomatis menghitung ulang saat SL berubah, bukan saat quote', async () => {
+    const { calc, quote } = mount()
+    await ready()
+    const sw = screen.getByLabelText(/Lot otomatis/) as HTMLInputElement
+    expect(sw.checked).toBe(false)
+    fireEvent.click(sw)
+    expect(JSON.parse(localStorage.getItem('td.order.risk')!).auto).toBe(true)
+    fireEvent.change(screen.getByLabelText('SL'), { target: { value: '4170' } })
+    await waitFor(() => expect(lot()).toBe('0.2'), { timeout: 2000 })
+    expect(screen.getByText('dari risiko')).toBeTruthy()
+    const n = calc.mock.calls.length
+    quote(4181); quote(4182)
+    await new Promise((r) => setTimeout(r, 600))
+    expect(calc.mock.calls.length).toBe(n)
+    fireEvent.change(screen.getByLabelText('SL'), { target: { value: '4160' } })
+    await waitFor(() => expect(calc.mock.calls.length).toBe(n + 1), { timeout: 2000 })
+  })
+
+  it('mengetik lot atau +/- mematikan sakelar', async () => {
+    mount()
+    await ready()
+    const sw = screen.getByLabelText(/Lot otomatis/) as HTMLInputElement
+    fireEvent.click(sw)
+    fireEvent.change(screen.getByLabelText('Lot'), { target: { value: '0.5' } })
+    expect(sw.checked).toBe(false)
+    fireEvent.click(sw)
+    fireEvent.click(screen.getByLabelText('Tambah lot'))
+    expect(sw.checked).toBe(false)
+  })
+
+  it('capped_by ditampilkan; gagal hitung: tidak bisa dihitung dan lot tetap', async () => {
+    const { calc } = mount()
+    await ready()
+    calc.mockResolvedValue({ ...R, volume: 0.5, capped_by: 'max_lot' })
+    fireEvent.click(screen.getByLabelText(/Lot otomatis/))
+    fireEvent.change(screen.getByLabelText('SL'), { target: { value: '4170' } })
+    await waitFor(() => expect(screen.getByText(/dibatasi Lot maks 1,00/)).toBeTruthy(), { timeout: 2000 })
+    calc.mockRejectedValue(new Error('x'))
+    fireEvent.change(screen.getByLabelText('SL'), { target: { value: '4150' } })
+    await waitFor(() => expect(screen.getByText(/tidak bisa dihitung/)).toBeTruthy(), { timeout: 2000 })
+    expect(lot()).toBe('0.5')
+  })
+
+  it('D7: dialog konfirmasi menghitung risiko sekali (mode volume) tanpa mengubah lot', async () => {
+    const { calc } = mount()
+    await ready()
+    fireEvent.change(screen.getByLabelText('Lot'), { target: { value: '0.30' } })
+    fireEvent.change(screen.getByLabelText('SL'), { target: { value: '4170' } })
+    fireEvent.click(screen.getByLabelText('BUY'))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog.textContent).toContain('100,00'.replace(',', ',')) )
+    expect(calc.mock.calls.at(-1)![0]).toMatchObject({ volume: 0.3, side: 'buy', price: 4180.3 })
+    expect(lot()).toBe('0.30')
+  })
+})

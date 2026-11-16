@@ -118,7 +118,11 @@ export interface Deal {
   ticket: number; order: number; position_id: number; symbol: string; side: Side | 'other'; entry: string
   volume: number; price: number; profit: number; swap: number; commission: number; time_ms: number; comment: string
 }
-export interface CalcResult { volume: number; risk_money: number; risk_pct: number; margin: number | null; currency: string; note: string }
+export type RiskBasis = 'balance' | 'equity'
+export interface CalcResult {
+  volume: number; risk_money: number; risk_pct: number; margin: number | null; currency: string; note: string
+  loss_per_lot?: number; basis?: RiskBasis; basis_value?: number; capped_by?: 'volume_max' | 'max_lot' | null   // T14A-1
+}
 // ---- Tahap 5 (T5-8): cockpit multi-akun ----
 export interface CockpitIdea {
   canonical: string; side: Side; entry_type: 'market' | 'limit'; entry?: number; sl: number; tp?: number
@@ -358,7 +362,7 @@ export const api = {
       `/volume-profile?account_id=${q(id)}&symbol=${q(symbol)}&from=${from}&to=${to}&bins=${bins}`),
   // ---- trading ----
   symbolInfo: (id: string, symbol: string) => req<SymbolSpec>('GET', `/symbol-info?account_id=${q(id)}&symbol=${q(symbol)}`),
-  calc: (body: { account_id: string; symbol: string; side: Side; price: number; sl: number; volume?: number; risk_pct?: number }) =>
+  calc: (body: { account_id: string; symbol: string; side: Side; price: number; sl: number; volume?: number; risk_pct?: number; risk_money?: number; basis?: RiskBasis }) =>
     req<CalcResult>('POST', '/calc', body),
   commands: (id: string, limit = 100) => req<Command[]>('GET', `/commands?account_id=${q(id)}&limit=${limit}`),
   createCommand: (client_id: string, account_id: string, kind: CommandKind, request: Record<string, unknown>) =>
