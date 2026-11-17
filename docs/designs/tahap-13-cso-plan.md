@@ -171,9 +171,14 @@ Checklist pengguna §5, tambahan:
 10. Matikan saklar akun real tiap kali selesai trading, dan jangan biarkan `TRADEDESK_ALLOW_REAL=1` aktif saat tidak dipakai (kompensasi F-A01).
 
 Gerbang "siap order real" yang tersisa:
-1. t16b selesai.
-2. `/review` oleh Opus.
-3. Verifikasi Fase 4.
+1. ~~t16b selesai~~: selesai, commit `1f844a0`.
+2. ~~`/review` oleh Opus~~: LULUS 2026-11-17, lihat file tugas t16b.
+3. Verifikasi Fase 4:
+   - [x] pytest 1111 lulus, npm test 789 lulus, build lulus.
+   - [x] Perubahan t16b kecil dan tidak menyentuh logika kunci, jadi `/cso --diff` tidak diperlukan.
+   - [ ] Uji nyata demo `backend/scripts/tahap2_check.py` dengan terminal demo, untuk memastikan order demo masih jalan setelah CSRF di `/calc`. Bisa dijalankan sesi AI (akun demo) atau oleh pengguna.
+
+Setelah butir terakhir lulus, gerbang AI dianggap tertutup, dan yang tersisa hanya checklist pengguna §5 (langkah 1–10).
 
 ## GSTACK REVIEW REPORT
 

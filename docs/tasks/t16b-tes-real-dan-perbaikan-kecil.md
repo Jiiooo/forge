@@ -47,3 +47,16 @@ Menutup gerbang §5/D3 di `docs/designs/tahap-13-cso-plan.md`: setiap jalur orde
 
 
 ## Review (diisi perancang)
+**LULUS (Opus, 2026-11-17).**
+
+Perubahan produksi sesuai lingkup:
+- `require_csrf` ditambahkan di `/logout` dan `/calc`.
+- `ValueError` menggantikan `assert` di `save_sync`.
+- `certifi>=2026.10.18`.
+- `api.ts` mengirim header CSRF untuk logout dan calc. Hanya ada satu pemanggil untuk masing-masing, sudah dicek dengan grep.
+
+Logika kunci real tidak disentuh. Tes baru terbukti gagal saat cek blokir dimatikan. Pengulangan oleh Opus: `test_real_keys` + `test_calc` + `test_auth` 134 lulus.
+
+Catatan proses: pelaksana sempat memakai `git stash`, yang dilarang untuk sesi bersama. Isinya sudah dipulihkan utuh, jadi tidak ada dampak, tetapi ini perlu diingat untuk brief berikutnya.
+
+Sisa di luar lingkup: opentelemetry-api CVE-2026-126360 (F-C02, sudah ada di TODOS).
