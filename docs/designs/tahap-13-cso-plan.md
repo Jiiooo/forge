@@ -154,6 +154,27 @@ Fase 1: Lane A (Opus) A1+A2; Lane B (Sonnet, baca-saja) A3+A5+A6; Lane C (Sonnet
 
 Completion summary: Scope accepted as-is · premise table 6, unverified 0 · Arsitektur 0 · Kualitas kode 0 · Tes: diagram dibuat, 3 celah · Performa 0 · NOT in scope dan What already exists ditulis · TODOS 0 · Critical gap 0 · Unresolved 6 · Outside voice: Codex dimatikan · Paralelisasi 3 jalur.
 
+## 9. Triase Fase 2 (2026-11-17)
+Hasil audit per lane, tanpa satu pun jalur yang melewati kunci tiga lapis:
+
+| Lane | File | KRITIS | TINGGI | SEDANG | RENDAH | INFO |
+|---|---|---|---|---|---|---|
+| A | `tahap-13-cso-findings-a.md` | 0 | 0 | 1 | 2 | 5 |
+| B | `-b.md` | 0 | 0 | 0 | 4 | 5 |
+| C | `-c.md` | 0 | 0 | 0 | 3 | 4 |
+
+Keputusan pengguna:
+- **F-A01 (SEDANG):** sesi curian bisa order real selama kunci menyala, karena tidak ada password per-order. Pengguna **menerima risiko ini secara tertulis** (2026-11-17), jadi tidak ada perubahan kode. Sebagai kompensasi, checklist §5 mendapat langkah 10.
+- **RENDAH/INFO:** tes jalur real dan perbaikan murah dikerjakan di `docs/tasks/t16b-tes-real-dan-perbaikan-kecil.md` (F-A03, F-A05, F-C01, F-C04, F-C05). Sisanya masuk TODOS (F-B01..F-B09, F-C02, F-C03, F-C06, F-C07).
+
+Checklist pengguna §5, tambahan:
+10. Matikan saklar akun real tiap kali selesai trading, dan jangan biarkan `TRADEDESK_ALLOW_REAL=1` aktif saat tidak dipakai (kompensasi F-A01).
+
+Gerbang "siap order real" yang tersisa:
+1. t16b selesai.
+2. `/review` oleh Opus.
+3. Verifikasi Fase 4.
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

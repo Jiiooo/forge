@@ -1,5 +1,21 @@
 # TODOS
 
+### Tahap 13: temuan audit RENDAH/INFO yang ditunda (P3)
+
+**What:** Temuan dari `docs/designs/tahap-13-cso-findings-{b,c}.md` yang belum dikerjakan:
+- F-B01: URL endpoint push diterima sembarang.
+- F-B02: cermin lampiran bisa terhapus.
+- F-B03: restore menghidupkan kembali state auth/real lama.
+- F-B04: ACL folder data longgar.
+- F-B05/F-B06: cache SW dan header keamanan.
+- F-C02: opentelemetry.
+- F-C03: kuota lampiran dan race.
+- F-C06/F-C07.
+
+**Why:** Pengguna memilih menunda (Tahap 13, Q2). Tidak ada yang memblokir order real.
+
+**Effort:** S–M · **Priority:** P3 · **Depends on:** —
+
 ## Review
 
 ### Bawa catatan reviewer office-hours ke review Tahap 2 dan 3
