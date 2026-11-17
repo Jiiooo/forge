@@ -473,3 +473,116 @@ def test_worker_tanpa_tabel_accounts_terkunci(tmp_path, monkeypatch):
 def test_worker_demo_tidak_berubah(tmp_path, monkeypatch):
     sent, row = worker_case(tmp_path, monkeypatch, mode=0, env=None, key=None)
     assert sent == 1
+
+
+# ---------- T16B (F-A03): semua jalur order/aksi memeriksa kunci real ----------
+ORDER_KINDS = {
+    "modify_sltp": {"symbol": "XAUUSD", "ticket": 1, "side": "buy", "sl": 4100.0, "tp": 4300.0},
+    "close": {"symbol": "XAUUSD", "ticket": 1, "side": "buy", "volume": 0.01},
+    "close_by": {"symbol": "XAUUSD", "ticket": 1, "ticket_by": 2},
+    "modify_pending": {"symbol": "XAUUSD", "ticket": 1, "price": 4150.0},
+    "cancel_pending": {"symbol": "XAUUSD", "ticket": 1},
+}
+
+
+@pytest.mark.parametrize("kind", list(ORDER_KINDS))
+@pytest.mark.parametrize("allow_env", [False, True])
+def test_matriks_http_kind_lain(tmp_path, kind, allow_env):
+    client, handles, settings = open_app(tmp_path, allow_env)
+    try:
+        n = 0
+
+        def attempt(acc):
+            nonlocal n
+            n += 1
+            return post_cmd(client, cid=f"m{n:07d}", acc=acc, kind=kind, req=ORDER_KINDS[kind])
+
+        for acc in ("cont1", "real1"):
+            r = attempt(acc)                                             # kunci akun mati
+            assert r.status_code == 403
+            assert enable_key(client, acc).status_code == 200
+            if not allow_env:                                            # env mati: tetap terkunci
+                r = attempt(acc)
+                assert r.status_code == 403 and REAL_SERVER_LOCKED in r.json()["detail"]
+            break_identity(settings, acc)                                # nyala tapi identitas beda
+            r = attempt(acc)
+            assert r.status_code == 403
+            if allow_env:
+                assert "Identitas akun berubah" in r.json()["detail"]
+            assert client.post(f"/api/accounts/{acc}/real-trading", json={"enable": False}, headers=H).status_code == 200
+            assert attempt(acc).status_code == 403
+            assert getattr(handles[acc].fake, "sent", []) == []
+            assert client.get("/api/commands", params={"account_id": acc}).json() == []
+    finally:
+        client.__exit__(None, None, None)
+
+
+def bulk_body(acc, bid):
+    return {"account_id": acc, "bulk_id": bid, "action": "close_all", "tickets": [1]}
+
+
+@pytest.mark.parametrize("acc", ["cont1", "real1"])
+@pytest.mark.parametrize("allow_env", [False, True])
+def test_bulk_real_dikunci(tmp_path, acc, allow_env):
+    client, handles, settings = open_app(tmp_path, allow_env)
+    try:
+        sent = lambda: len(getattr(handles[acc].fake, "sent", []))  # noqa: E731
+        r = client.post("/api/bulk", json=bulk_body(acc, "bk000001"), headers=H)     # kunci akun mati
+        assert r.status_code == 403 and sent() == 0
+        assert enable_key(client, acc).status_code == 200
+        break_identity(settings, acc)                                                # nyala, identitas beda
+        r = client.post("/api/bulk", json=bulk_body(acc, "bk000002"), headers=H)
+        assert r.status_code == 403 and sent() == 0
+        assert client.get("/api/commands", params={"account_id": acc}).json() == []
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_calc_real_tidak_pernah_order_send(tmp_path):
+    client, handles, settings = open_app(tmp_path, True)
+    try:
+        fake = handles["real1"].fake
+        fake.send_mode = "raise"                       # order_send apa pun akan meledak
+        r = client.post("/api/calc", json={"account_id": "real1", "symbol": "XAUUSD", "side": "buy", "price": 4180.0,
+                                           "sl": 4170.0, "volume": 0.1}, headers=H)
+        assert r.status_code == 200
+        assert getattr(fake, "sent", []) == []
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_replay_session_real_tidak_membuat_perintah(tmp_path):
+    client, handles, settings = open_app(tmp_path, True)
+    try:
+        trade = {"id": "t1", "side": "buy", "lot": 0.1, "open": 100.0, "close": 101.0, "pl": 10.0, "reason": "manual"}
+        body = {"id": "sess0001", "account_id": "real1", "symbol": "XAUUSD", "tf": "M15", "start_ms": 1_000, "end_ms": 5_000,
+                "trades": [trade], "result": 10.0, "win_rate": 100.0, "summary": {"n": 1, "pf": None, "dd": 0}}
+        assert client.post("/api/replay-sessions", json=body, headers=H).status_code == 200
+        assert db(settings).execute("SELECT COUNT(*) FROM commands").fetchone()[0] == 0
+        assert getattr(handles["real1"].fake, "sent", []) == []
+    finally:
+        client.__exit__(None, None, None)
+
+
+# ---------- T16B (F-A05, F-C05): CSRF ----------
+def test_logout_dan_calc_butuh_csrf(tmp_path):
+    client, handles, settings = open_app(tmp_path, False)
+    try:
+        calc = {"account_id": "demo1", "symbol": "XAUUSD", "side": "buy", "price": 4180.0, "sl": 4170.0, "volume": 0.1}
+        assert client.post("/api/calc", json=calc).status_code == 403
+        assert client.post("/api/calc", json=calc, headers=H).status_code == 200
+        assert client.post("/api/logout", json={}).status_code == 403
+        assert client.get("/api/me").status_code == 200                  # sesi masih hidup
+        assert client.post("/api/logout", json={}, headers=H).status_code == 200
+        assert client.get("/api/me").status_code == 401
+    finally:
+        client.__exit__(None, None, None)
+
+
+# ---------- T16B (F-C04): save_sync menolak kolom tak dikenal ----------
+def test_journal_save_sync_kolom_tak_dikenal(tmp_path):
+    from tradedesk.journal import JournalStore
+    store = JournalStore(tmp_path / "j.db")
+    store.save_sync("demo1", last_ms=1)
+    with pytest.raises(ValueError):
+        store.save_sync("demo1", bogus=1)

@@ -427,7 +427,8 @@ class JournalStore:
 
     def save_sync(self, account_id: str, **kw: Any) -> None:
         cols = {"last_ms", "last_run_ms", "error", "start_ms", "initial_done"}
-        assert set(kw) <= cols
+        if not set(kw) <= cols:
+            raise ValueError(f"kolom journal_sync tidak dikenal: {sorted(set(kw) - cols)}")
         with self.lock:
             self.conn.execute("INSERT OR IGNORE INTO journal_sync (account_id) VALUES (?)", (account_id,))
             if kw:

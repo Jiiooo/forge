@@ -666,7 +666,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     def backup_status() -> dict:
         return st["backup"].as_dict(settings.backup_path, now())
 
-    @api.post("/logout")
+    @api.post("/logout", dependencies=[Depends(require_csrf)])
     def logout(request: Request, response: Response, token: str = Depends(require_session)) -> dict:
         st["auth"].logout(token)
         response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict", secure=is_https(request))
@@ -919,7 +919,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             return hit[1]
         return await fresh_symbol_info(account_id, symbol)
 
-    @api.post("/calc")
+    @api.post("/calc", dependencies=[Depends(require_csrf)])
     async def calc(body: dict = Body(...)) -> dict:
         acc_id = str(body.get("account_id", ""))
         account(acc_id)

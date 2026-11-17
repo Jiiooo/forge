@@ -9,6 +9,7 @@ dependencies = [
   "psutil>=6.0",
   "argon2-cffi>=23.1",
   "pywebpush>=2.0",
+  "certifi>=2026.10.18",   # F-C01 (audit Tahap 13)
   "tzdata>=2024.1; sys_platform == 'win32'",   # zona waktu IANA di Windows (statistik jurnal)
   # Paket resmi MetaQuotes hanya punya wheel win_amd64; diimpor lazy di mt5gw.py
   "MetaTrader5>=5.0.6231; sys_platform == 'win32'",

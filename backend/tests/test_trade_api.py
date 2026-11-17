@@ -211,13 +211,13 @@ def test_resolve_only_unknown(env, tmp_path):
 def test_calc_risk_and_lot_from_percent(env):
     client, _ = env
     r = client.post("/api/calc", json={"account_id": "demo1", "symbol": "XAUUSD", "side": "buy", "price": 4180.0,
-                                       "sl": 4170.0, "volume": 0.1})
+                                       "sl": 4170.0, "volume": 0.1}, headers=H)
     assert r.status_code == 200 and r.json()["risk_money"] == 100.0 and r.json()["risk_pct"] == 1.0
     r = client.post("/api/calc", json={"account_id": "demo1", "symbol": "XAUUSD", "side": "buy", "price": 4180.0,
-                                       "sl": 4170.0, "risk_pct": 2})
+                                       "sl": 4170.0, "risk_pct": 2}, headers=H)
     assert r.json()["volume"] == 0.2
     assert client.post("/api/calc", json={"account_id": "demo1", "symbol": "XAUUSD", "side": "buy", "price": 4180.0,
-                                          "sl": 4170.0}).status_code == 422
+                                          "sl": 4170.0}, headers=H).status_code == 422
 
 
 def test_history_range_limits(env):

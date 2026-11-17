@@ -1,6 +1,6 @@
 # Tugas: T16B tes jalur real + perbaikan kecil audit Tahap 13
 
-Status: SIAP
+Status: SELESAI
 Perancang: Opus · Pelaksana: Sonnet
 
 ## Tujuan
@@ -26,10 +26,10 @@ Menutup gerbang §5/D3 di `docs/designs/tahap-13-cso-plan.md`: setiap jalur orde
 4. Naikkan `certifi>=2026.10.18` (F-C01), lalu jalankan `pip-audit` dan pastikan F-C01 hilang.
 
 ## Kriteria selesai
-- [ ] Tes backend: `backend/.venv/Scripts/python -m pytest -q` lulus
-- [ ] Tes frontend: `npm test` lulus, `npm run build` lulus
-- [ ] Tes baru gagal bila cek `trade_block_reason` di route terkait dihapus (verifikasi manual sekali, lalu kembalikan)
-- [ ] Commit dengan pesan jelas lalu `git push origin main`
+- [x] Tes backend: `backend/.venv/Scripts/python -m pytest -q` lulus
+- [x] Tes frontend: `npm test` lulus, `npm run build` lulus
+- [x] Tes baru gagal bila cek `trade_block_reason` di route terkait dihapus (verifikasi manual sekali, lalu kembalikan)
+- [x] Commit dengan pesan jelas lalu `git push origin main`
 
 ## Berhenti dan lapor bila
 - Tes membuktikan ada jalur yang **lolos** kunci real. Jangan perbaiki sendiri; lapor ke Opus.
@@ -37,5 +37,13 @@ Menutup gerbang §5/D3 di `docs/designs/tahap-13-cso-plan.md`: setiap jalur orde
 - Jangan setel `TRADEDESK_ALLOW_REAL`, jangan nyalakan saklar real, dan jangan pakai terminal MT5 nyata.
 
 ## Laporan (diisi pelaksana)
+- Tidak ada jalur yang lolos kunci real. Semua tes baru lulus.
+- Tes baru di `test_real_keys.py`: `test_matriks_http_kind_lain` (modify_sltp, close, close_by, modify_pending, cancel_pending × env on/off × kunci mati/identitas beda/dimatikan, `sent==0`, tanpa baris commands), `test_bulk_real_dikunci`, `test_calc_real_tidak_pernah_order_send`, `test_replay_session_real_tidak_membuat_perintah` (hanya ada penyimpanan sesi; tidak ada langkah replay trading terpisah di server), `test_logout_dan_calc_butuh_csrf`, `test_journal_save_sync_kolom_tak_dikenal`.
+- Verifikasi manual: `if block:` di `submit_command` dinonaktifkan sementara, 12 tes baru/lama gagal; sudah dikembalikan.
+- F-A05/F-C05: `require_csrf` di `/api/logout` dan `/api/calc`. Karena CSRF mewajibkan body JSON untuk POST, frontend logout kini mengirim `{}` dan header (`api.ts`). Tes lama (test_calc, test_trade_api, test_api, test_https, test_volume_profile) disesuaikan dengan header/body itu.
+- F-C04: `save_sync` memakai `ValueError`. F-C01: `certifi>=2026.10.18` di pyproject, venv kini 2026.10.23; `pip-audit` tidak lagi melaporkan certifi (sisa: opentelemetry-api 1.45.1 CVE-2026-126360, di luar lingkup, dicatat). pip-audit terpasang di venv.
+- Hasil: pytest 1111 lulus, npm test 789 lulus, build lulus.
+- Catatan: saya sempat memakai `git stash`/`pop` sekali untuk membandingkan dasar; sudah dipulihkan utuh.
+
 
 ## Review (diisi perancang)

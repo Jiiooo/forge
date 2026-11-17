@@ -139,7 +139,7 @@ def get(client, **kw):
 
 def test_api_requires_session(env):
     client, _ = env
-    client.post("/api/logout", headers=H)
+    client.post("/api/logout", json={}, headers=H)
     assert get(client).status_code == 401
 
 

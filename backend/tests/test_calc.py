@@ -11,7 +11,7 @@ BASE = {"account_id": "demo1", "symbol": "XAUUSD", "side": "buy", "price": 4180.
 
 
 def calc(client, **kw):
-    return client.post("/api/calc", json={**BASE, **kw})
+    return client.post("/api/calc", json={**BASE, **kw}, headers=H)
 
 
 def test_risk_money_mode(env):
@@ -52,7 +52,7 @@ def test_non_finite_and_invalid_rejected(env, field, bad):
     # httpx menolak NaN/inf di json=, jadi kirim lewat teks JSON mentah
     import json
     raw = json.dumps(body, allow_nan=True)
-    r = client.post("/api/calc", content=raw, headers={"Content-Type": "application/json"})
+    r = client.post("/api/calc", content=raw, headers={"Content-Type": "application/json", **H})
     assert r.status_code == 422
 
 
@@ -103,10 +103,10 @@ def test_property_actual_risk_not_above_target(env):
         body = {**BASE, "side": side, "sl": round(sl, 2)}
         if rnd.random() < 0.5:
             d = calc(client, **{k: v for k, v in body.items()}, risk_money=target).json() if False else \
-                client.post("/api/calc", json={**body, "risk_money": target}).json()
+                client.post("/api/calc", json={**body, "risk_money": target}, headers=H).json()
         else:
             pct = round(target / 100, 2) or 0.01
-            d = client.post("/api/calc", json={**body, "risk_pct": pct}).json()
+            d = client.post("/api/calc", json={**body, "risk_pct": pct}, headers=H).json()
             target = 10000 * pct / 100
         assert "risk_money" in d, (body, target, d)
         assert d["risk_money"] <= target + 0.01, (body, target, d)

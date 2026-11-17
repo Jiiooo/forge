@@ -340,7 +340,7 @@ export const api = {
     }
   },
   journal,
-  logout: () => req<{ ok: boolean }>('POST', '/logout'),
+  logout: () => req<{ ok: boolean }>('POST', '/logout', {}, true),
   me: () => req<{ ok: boolean }>('GET', '/me'),
   accounts: () => req<Account[]>('GET', '/accounts'),
   retry: (id: string) => req<{ ok: boolean }>('POST', `/accounts/${q(id)}/retry`, {}, true),
@@ -371,7 +371,7 @@ export const api = {
   // ---- trading ----
   symbolInfo: (id: string, symbol: string) => req<SymbolSpec>('GET', `/symbol-info?account_id=${q(id)}&symbol=${q(symbol)}`),
   calc: (body: { account_id: string; symbol: string; side: Side; price: number; sl: number; volume?: number; risk_pct?: number; risk_money?: number; basis?: RiskBasis }) =>
-    req<CalcResult>('POST', '/calc', body),
+    req<CalcResult>('POST', '/calc', body, true),
   commands: (id: string, limit = 100) => req<Command[]>('GET', `/commands?account_id=${q(id)}&limit=${limit}`),
   createCommand: (client_id: string, account_id: string, kind: CommandKind, request: Record<string, unknown>) =>
     req<{ command: Command; created: boolean }>('POST', '/commands', { client_id, account_id, kind, request }, true),

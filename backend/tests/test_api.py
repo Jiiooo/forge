@@ -94,7 +94,7 @@ def test_login_sets_httponly_strict_cookie(env):
 def test_logout_ends_session(env):
     client, _ = env
     login(client)
-    assert client.post("/api/logout").status_code == 200
+    assert client.post("/api/logout", json={}, headers={"X-TradeDesk": "1"}).status_code == 200
     assert client.get("/api/me").status_code == 401
 
 

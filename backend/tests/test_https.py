@@ -60,7 +60,7 @@ def test_forwarded_proto_ignored(client):
 
 def test_logout_deletes_cookie_with_same_attributes(client):
     token = _login(client, PUBLIC).cookies.get("td_session") or client.cookies.get("td_session")
-    r = client.post("/api/logout", headers={"Origin": PUBLIC, "Cookie": f"td_session={token}"})
+    r = client.post("/api/logout", json={}, headers={"Origin": PUBLIC, "Cookie": f"td_session={token}", "X-TradeDesk": "1"})
     assert r.status_code == 200
     c = r.headers["set-cookie"].lower()
     assert "td_session=" in c and "secure" in c and "httponly" in c and "samesite=strict" in c and "max-age=0" in c
