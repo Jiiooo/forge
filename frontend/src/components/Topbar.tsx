@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { TIMEFRAMES, type Account, type Health, type Tf } from '../api'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Maximize2, Minimize2, SlidersHorizontal, BookOpen } from 'lucide-react'
+import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Fullscreen, Shrink, SlidersHorizontal, BookOpen } from 'lucide-react'
 import type { ChartType, ThemePref } from '../store'
 import { ChartTypeFavs, ChartTypeMenu } from '../chart/ChartTypeMenu'
 import { SnapshotMenu, type SnapshotInfo } from '../chart/SnapshotMenu'
@@ -147,9 +147,11 @@ export function Topbar(p: Props) {
       <div className="grow" />
       {p.onOpenJournal && <button className="btn btn--ghost btn--sm" onClick={p.onOpenJournal} title="Jurnal trading" aria-label="Jurnal"><BookOpen size={14} aria-hidden /><span className="hide-m"> Jurnal</span></button>}
       <SnapshotMenu info={p.snapshotInfo} onAttach={p.onAttachSnapshot} />
-      <IconButton aria-label={p.focusOn ? 'Keluar mode fokus' : 'Mode fokus layar penuh'} aria-pressed={p.focusOn} className={p.focusOn ? 'on' : ''}
-                  title={p.focusOn ? 'Keluar mode fokus (Esc / Shift+F)' : 'Layar penuh + fokus chart (Shift+F / F11)'} onClick={p.onFocus}
-                  icon={p.focusOn ? <Minimize2 size={16} aria-hidden /> : <Maximize2 size={16} aria-hidden />} />
+      <button className={`btn btn--ghost btn--sm ${p.focusOn ? 'on' : ''}`} aria-label={p.focusOn ? 'Keluar mode fokus' : 'Mode fokus layar penuh'} aria-pressed={p.focusOn}
+              title={p.focusOn ? 'Keluar layar penuh (Esc / Shift+F)' : 'Layar penuh + fokus chart (Shift+F / F11)'} onClick={p.onFocus}>
+        {p.focusOn ? <Shrink size={14} aria-hidden /> : <Fullscreen size={14} aria-hidden />}
+        <span className="hide-m"> {p.focusOn ? 'Keluar' : 'Layar penuh'}</span>
+      </button>
       <SettingsMenu open={p.settingsOpen} onOpen={p.onSettingsOpen} theme={p.theme} onTheme={p.onTheme} candleTimer={p.candleTimer} onCandleTimer={p.onCandleTimer} onOpenChartSettings={p.onOpenChartSettings} onOpenSymbolMap={p.onOpenSymbolMap} onLogout={p.onLogout} />
     </header>
   )
