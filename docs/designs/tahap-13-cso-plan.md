@@ -176,9 +176,29 @@ Gerbang "siap order real" yang tersisa:
 3. Verifikasi Fase 4:
    - [x] pytest 1111 lulus, npm test 789 lulus, build lulus.
    - [x] Perubahan t16b kecil dan tidak menyentuh logika kunci, jadi `/cso --diff` tidak diperlukan.
-   - [ ] Uji nyata demo `backend/scripts/tahap2_check.py` dengan terminal demo, untuk memastikan order demo masih jalan setelah CSRF di `/calc`. Bisa dijalankan sesi AI (akun demo) atau oleh pengguna.
+   - [x] Uji nyata demo `tahap2_check.py` **15/15 lulus** (2026-11-17, Opus). Detail:
+     - Server uji di port 8790 dengan `TRADEDESK_DB` di scratchpad dan password uji. `TRADEDESK_ALLOW_REAL` tidak disetel.
+     - Kedua akun terbaca `trade_mode=demo`. Uji dijalankan di `exness-demo-1` BTCUSD dengan volume minimum. Skrip hanya menutup tiket yang ia buka sendiri, dan posisi akhir hilang.
+     - `/api/calc` dengan header → 200, tanpa header → 403.
+     - Server uji dimatikan. Server pengguna di port 8000 tidak sedang berjalan dan tidak disentuh.
 
-Setelah butir terakhir lulus, gerbang AI dianggap tertutup, dan yang tersisa hanya checklist pengguna §5 (langkah 1–10).
+## 10. Ringkasan akhir Tahap 13 (2026-11-17)
+**Gerbang AI tertutup.** Status:
+- 0 temuan KRITIS atau TINGGI. Kunci tiga lapis tidak bisa dilewati dari jalur mana pun, dan ini dibuktikan oleh tes `test_real_keys.py` serta uji demo.
+- F-A01 (SEDANG) diterima tertulis oleh pengguna. F-A02 (RENDAH) diterima (D1).
+- Perbaikan murah selesai di t16b. Temuan RENDAH/INFO lainnya ada di TODOS (P3).
+
+Langkah berikutnya **hanya dilakukan oleh pengguna sendiri**, memakai checklist §5 (langkah 1–10). Ringkasnya:
+1. Siapkan dulu:
+   - Password aplikasi kuat dan unik.
+   - Tailnet hanya berisi perangkat sendiri.
+   - Peluncuran tanpa `-AllowHttp`.
+   - Backup manual.
+2. Login sendiri di terminal MT5 akun real, setel `TRADEDESK_ALLOW_REAL=1` hanya untuk sesi itu, lalu restart server.
+3. Nyalakan saklar akun (reauth). Pastikan badge menampilkan REAL dan login/server benar.
+4. Order pertama dengan lot minimum dan SL. Ubah SL sekali, tutup posisi, lalu cek jurnal.
+5. Matikan saklar akun dan pastikan order berikutnya ditolak. Biarkan bot real tetap mati.
+6. Hapus `TRADEDESK_ALLOW_REAL` setelah selesai, dan **matikan saklar real setiap kali tidak sedang trading** (kompensasi F-A01).
 
 ## GSTACK REVIEW REPORT
 

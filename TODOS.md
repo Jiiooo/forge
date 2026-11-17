@@ -178,7 +178,7 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 
 **Effort:** S (human: ~30 menit) · **Priority:** P1 sebelum memakai Pine di HP · **Depends on:** Tailscale tersambung
 
-### Tahap 7: sebelum order real pertama
+### Tahap 7: sebelum order real pertama (SELESAI di Tahap 13, 2026-11-17; sisa: checklist pengguna di tahap-13-cso-plan.md §10)
 
 **What:** Jalankan `/cso --code` penuh (bukan `--paths` sebagian seperti di T7A-5) dan `/review` atas jalur kunci tiga lapis. Setelah itu baru pengguna sendiri menyetel `TRADEDESK_ALLOW_REAL=1` dan menyalakan saklar akun.
 
