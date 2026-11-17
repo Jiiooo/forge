@@ -49,3 +49,8 @@ spikes/t14-0-tauri/src-tauri/target/
 spikes/t14-0-tauri/node_modules/
 spikes/t14-0-tauri/src-tauri/gen/
 spikes/t14-0-tauri/build.log
+
+# Tahap 14 desktop (T14-1)
+desktop/src-tauri/target/
+desktop/node_modules/
+desktop/src-tauri/gen/

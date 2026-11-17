@@ -4,11 +4,16 @@
 #           minimized "TradeDesk server", tunggu /api/health (maks 60 dtk);
 #       (3) buka Edge/Chrome --app dengan profil tersendiri dan tunggu jendelanya ditutup;
 #       (4) matikan pohon proses server yang DIA nyalakan, lalu terminal64.exe yang path-nya terdaftar di registry.
-# Pemakaian:  powershell -ExecutionPolicy Bypass -File .\launch-desktop.ps1 [-Port 8000] [-DryRun] [-KeepTerminals]
+# Pemakaian:  powershell -ExecutionPolicy Bypass -File .\launch-desktop.ps1 [-Port 8000] [-DryRun] [-KeepTerminals] [-Headless]
 #   -DryRun         cetak keputusan dan target tanpa menjalankan/mematikan apa pun
 #   -Port           port server (selain 8000 selalu mode PC; untuk uji bersama TRADEDESK_DB uji)
-#   -KeepTerminals  jangan mematikan terminal MT5 (untuk uji dengan DB yang memuat terminal pengguna)
-param([int]$Port = 8000, [switch]$DryRun, [switch]$KeepTerminals)
+#   -KeepTerminals  jangan mematikan terminal MT5 (untuk uji dengan DB yang memuat terminal pengguna; diabaikan di -Headless)
+#   -Headless       mode untuk aplikasi desktop Tauri (T14-1): tanpa browser/splash/MessageBox. Status ke stdout, satu baris per
+#                   kejadian: STATUS starting <mode> | ready <url> | borrowed | error <pesan> | stopping | stopped.
+#                   Sinyal stop: file data\desktop-stop-<port> muncul, atau stdin ditutup.
+# Urutan stop server milik launcher (D2=A): (1) matikan proses python/shell server TANPA terminal64.exe (agar worker tidak menyalakan
+#   ulang MT5), (2) tutup terminal terdaftar dengan rapi (CloseMainWindow, Kill setelah 5 dtk), (3) sapu sisa pohon.
+param([int]$Port = 8000, [switch]$DryRun, [switch]$KeepTerminals, [switch]$Headless)
 $ErrorActionPreference = 'Stop'
 $backend = $PSScriptRoot
 $py = Join-Path $backend '.venv\Scripts\python.exe'
@@ -19,7 +24,9 @@ $url = "http://127.0.0.1:$Port"
 $ts = 'C:\Program Files\Tailscale\tailscale.exe'
 
 function Say([string]$m) { Write-Host $m }
+function Status([string]$m) { if ($Headless) { Write-Host "STATUS $m" } }
 function Show-Error([string]$title, [string]$msg) {
+    if ($Headless) { Write-Host ('STATUS error ' + (($msg -replace '\s+', ' ').Trim())); return }
     Write-Host "ERROR: $msg"
     if ($DryRun) { return }
     try {
@@ -80,8 +87,8 @@ function Test-TailscaleUp {
     try { return [bool]("$(& $ts ip -4 2>$null | Select-Object -First 1)".Trim()) } catch { return $false } finally { $ErrorActionPreference = $prev }
 }
 
-$browser = Find-Browser
-if (-not $browser) { Show-Error 'TradeDesk' 'Edge atau Chrome tidak ditemukan. Pasang salah satunya, lalu buka TradeDesk lagi.'; exit 1 }
+$browser = if ($Headless) { $null } else { Find-Browser }
+if (-not $Headless -and -not $browser) { Show-Error 'TradeDesk' 'Edge atau Chrome tidak ditemukan. Pasang salah satunya, lalu buka TradeDesk lagi.'; exit 1 }
 $appArgs = @("--app=$url", "--user-data-dir=$profileDir", '--window-size=1600,900', '--no-first-run')
 
 $running = Test-Listening
@@ -96,12 +103,13 @@ if ($DryRun) {
         'tailscale'   { Say '[DryRun] Keputusan: server mati, Tailscale tersambung -> jalankan run-tailscale.ps1 di jendela minimized "TradeDesk server".' }
         'pc'          { Say '[DryRun] Keputusan: server mati -> mode PC: .venv\Scripts\python -m tradedesk.api di jendela minimized "TradeDesk server".' }
     }
-    Say "[DryRun] Browser: $browser $($appArgs -join ' ')"
+    if ($Headless) { Say "[DryRun] -Headless: tanpa browser/splash; status STATUS ... ke stdout; sinyal stop = file data\desktop-stop-$Port atau stdin ditutup." }
+    else { Say "[DryRun] Browser: $browser $($appArgs -join ' ')" }
     if ($mode -eq 'sudah-jalan') {
         Say '[DryRun] Saat ditutup: tidak ada yang dimatikan.'
     } else {
-        Say '[DryRun] Saat ditutup: taskkill /T /F pada jendela PowerShell server yang dinyalakan launcher (python + worker ikut mati).'
-        if ($KeepTerminals) { Say '[DryRun] -KeepTerminals: terminal MT5 tidak disentuh.' }
+        Say '[DryRun] Saat ditutup: (1) matikan proses server + worker TANPA terminal64.exe, (2) tutup rapi terminal terdaftar, (3) sapu sisa pohon.'
+        if ($KeepTerminals -and -not $Headless) { Say '[DryRun] -KeepTerminals: terminal MT5 tidak disentuh.' }
         else {
             Say "[DryRun] Path terminal terdaftar: $(if ($paths) { $paths -join '; ' } else { '(tidak ada)' })"
             $t = Get-Terminals $paths
@@ -113,14 +121,87 @@ if ($DryRun) {
 }
 
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+$stopFile = Join-Path $dataDir "desktop-stop-$Port"
 
 # Cegah dua instance: launcher kedua cukup membuka jendela app (profil sama -> fokus ke jendela yang ada).
 $created = $false
 $mutex = New-Object System.Threading.Mutex($true, "Local\TradeDeskLauncher-$Port", [ref]$created)
 if (-not $created) {
+    if ($Headless) { Status 'error launcher lain sudah berjalan'; exit 1 }
     Say 'Launcher lain sudah berjalan; membuka jendela aplikasi saja.'
     Start-Process -FilePath $browser -ArgumentList $appArgs | Out-Null
     exit 0
+}
+
+if ($Headless) {
+    Remove-Item $stopFile -ErrorAction SilentlyContinue
+    # Stdin ditutup oleh aplikasi induk = sinyal stop (tugas selesai saat EOF).
+    # (Console.In.ReadToEndAsync di .NET Framework sebenarnya sinkron dan memblokir, jadi pakai ReadAsync pada stream mentah.)
+    try {
+        $script:stdinStream = [Console]::OpenStandardInput(); $script:stdinBuf = New-Object byte[] 256
+        $script:stdinTask = $script:stdinStream.ReadAsync($script:stdinBuf, 0, 256)
+    } catch { $script:stdinTask = $null }
+}
+function Test-StopSignal {
+    if (-not $Headless) { return $false }
+    if (Test-Path $stopFile) { Say 'Sinyal stop: file stop.'; return $true }
+    if ($script:stdinTask -and $script:stdinTask.IsCompleted) {
+        if ($script:stdinTask.IsFaulted) { $script:stdinTask = $null }    # stdin tidak valid: bukan sinyal stop
+        elseif ($script:stdinTask.Result -le 0) { Say 'Sinyal stop: stdin ditutup.'; return $true }
+        else { $script:stdinTask = $script:stdinStream.ReadAsync($script:stdinBuf, 0, 256) }    # ada data: buang, baca lagi
+    }
+    return $false
+}
+function Get-Descendants([int]$rootPid) {
+    # Turunan proses (urutan akar -> daun), tanpa terminal64.exe dan tanpa turunannya.
+    $all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name)
+    $out = New-Object System.Collections.ArrayList
+    $q = New-Object System.Collections.Queue; $q.Enqueue($rootPid)
+    while ($q.Count) {
+        $cur = $q.Dequeue()
+        foreach ($c in ($all | Where-Object { $_.ParentProcessId -eq $cur })) {
+            if ($c.Name -ieq 'terminal64.exe') { continue }
+            [void]$out.Add([int]$c.ProcessId); $q.Enqueue([int]$c.ProcessId)
+        }
+    }
+    return $out.ToArray()
+}
+function Stop-OwnedServer($proc, [bool]$closeTerminals) {
+    $ids = @([int]$proc.Id) + @(Get-Descendants $proc.Id)
+    Say "Mematikan server (PID $($proc.Id), $($ids.Count) proses, tanpa terminal MT5)..."
+    foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    if ($closeTerminals) {
+        foreach ($t in (Get-Terminals (Get-TerminalPaths))) {
+            Say "Menutup terminal MT5 PID $($t.ProcessId)"
+            $p = Get-Process -Id $t.ProcessId -ErrorAction SilentlyContinue
+            if ($p) {
+                try {
+                    [void]$p.CloseMainWindow()
+                    if (-not $p.WaitForExit(5000)) { Say "Terminal MT5 PID $($t.ProcessId) tidak menutup dalam 5 dtk -> Kill"; $p.Kill() }
+                    else { Say "Terminal MT5 PID $($t.ProcessId) tertutup rapi." }
+                } catch { }
+            }
+        }
+    }
+    foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+}
+function Invoke-Watchdog {
+    # Dipanggil tiap 5 menit selama jendela terbuka. 3x health gagal berturut-turut -> nyalakan ulang server milik launcher.
+    # Server dari luar (autostart): serahkan ke watchdog.ps1.
+    if ($script:serverProc) {
+        if (Test-Health) { $script:fails = 0; return }
+        $script:fails++
+        if ($script:fails -lt 3) { return }
+        $script:fails = 0
+        $wdLog = Join-Path $dataDir 'logs\watchdog.log'
+        New-Item -ItemType Directory -Force -Path (Split-Path $wdLog) | Out-Null
+        Add-Content -Path $wdLog -Value ("{0} launcher: health gagal 3x, server dinyalakan ulang" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
+        & taskkill.exe /PID $script:serverProc.Id /T /F 2>&1 | Out-Null
+        Start-Sleep -Seconds 3
+        $script:serverProc = Start-Server
+    } else {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $backend 'watchdog.ps1') -Port $Port | Out-Null
+    }
 }
 
 function Start-Server {
@@ -129,7 +210,8 @@ function Start-Server {
     $cmd = "`$Host.UI.RawUI.WindowTitle='TradeDesk server'; Set-Location '$backend'; $inner 2>&1 | ForEach-Object { `"`$_`" } | Tee-Object -FilePath '$logFile'"
     $env:TRADEDESK_PORT = "$Port"
     Say "Menyalakan server (mode $mode)..."
-    $p = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle Minimized `
+    $ws = if ($Headless) { 'Hidden' } else { 'Minimized' }
+    $p = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle $ws `
         -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd)
     $null = $p.Handle
     return $p
@@ -137,17 +219,21 @@ function Start-Server {
 
 $serverProc = $null
 $splash = $null
+$fails = 0
 try {
-    # Splash kecil selama menunggu server.
-    try {
-        Add-Type -AssemblyName System.Windows.Forms
-        $splash = New-Object System.Windows.Forms.Form
-        $splash.Text = 'TradeDesk'; $splash.Size = New-Object System.Drawing.Size(360, 90)
-        $splash.StartPosition = 'CenterScreen'; $splash.FormBorderStyle = 'FixedToolWindow'; $splash.TopMost = $true
-        $lbl = New-Object System.Windows.Forms.Label
-        $lbl.Text = 'TradeDesk sedang dinyalakan…'; $lbl.AutoSize = $false; $lbl.Dock = 'Fill'; $lbl.TextAlign = 'MiddleCenter'
-        $splash.Controls.Add($lbl); $splash.Show(); [System.Windows.Forms.Application]::DoEvents()
-    } catch { $splash = $null }
+    Status "starting $mode"
+    # Splash kecil selama menunggu server (tidak di -Headless).
+    if (-not $Headless) {
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            $splash = New-Object System.Windows.Forms.Form
+            $splash.Text = 'TradeDesk'; $splash.Size = New-Object System.Drawing.Size(360, 90)
+            $splash.StartPosition = 'CenterScreen'; $splash.FormBorderStyle = 'FixedToolWindow'; $splash.TopMost = $true
+            $lbl = New-Object System.Windows.Forms.Label
+            $lbl.Text = 'TradeDesk sedang dinyalakan…'; $lbl.AutoSize = $false; $lbl.Dock = 'Fill'; $lbl.TextAlign = 'MiddleCenter'
+            $splash.Controls.Add($lbl); $splash.Show(); [System.Windows.Forms.Application]::DoEvents()
+        } catch { $splash = $null }
+    }
     function Pump { if ($splash) { [System.Windows.Forms.Application]::DoEvents() } }
 
     if ($mode -eq 'sudah-jalan') {
@@ -166,54 +252,46 @@ try {
     while ((Get-Date) -lt $deadline) {
         if (Test-Health) { $ready = $true; break }
         if ($serverProc -and $serverProc.HasExited) { break }
+        if (Test-StopSignal) { break }
         Start-Sleep -Milliseconds 500; Pump
     }
-    if (-not $ready) {
+    if (Test-StopSignal) {
+        Say 'Sinyal stop diterima saat menunggu server.'
+    } elseif (-not $ready) {
         $tail = if (Test-Path $logFile) { (Get-Content $logFile -Tail 20) -join "`n" } else { '(log kosong)' }
         $why = if ($serverProc -and $serverProc.HasExited) { 'Server berhenti sendiri saat dinyalakan.' } else { 'Server belum siap setelah 60 dtk.' }
         Show-Error 'TradeDesk' "$why`nPeriksa: password aplikasi sudah diset? port $Port dipakai aplikasi lain? Tailscale/Python bermasalah?`n`n20 baris terakhir log server:`n$tail"
         exit 1
-    }
-    if ($splash) { $splash.Close(); $splash = $null }
-
-    Say "Membuka jendela aplikasi: $url"
-    $app = Start-Process -FilePath $browser -ArgumentList $appArgs -PassThru
-    $null = $app.Handle
-    # Watchdog hanya selama jendela terbuka: cek /api/health tiap 5 menit; 3x gagal berturut-turut -> nyalakan ulang.
-    # Server milik launcher: matikan pohonnya lalu nyalakan lagi. Server dari luar (autostart): serahkan ke watchdog.ps1.
-    $fails = 0
-    $wdLog = Join-Path $dataDir 'logs\watchdog.log'
-    while (-not $app.WaitForExit(300000)) {
-        if ($serverProc) {
-            if (Test-Health) { $fails = 0; continue }
-            $fails++
-            if ($fails -lt 3) { continue }
-            $fails = 0
-            New-Item -ItemType Directory -Force -Path (Split-Path $wdLog) | Out-Null
-            Add-Content -Path $wdLog -Value ("{0} launcher: health gagal 3x, server dinyalakan ulang" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
-            & taskkill.exe /PID $serverProc.Id /T /F 2>&1 | Out-Null
-            Start-Sleep -Seconds 3
-            $serverProc = Start-Server
+    } else {
+        if ($splash) { $splash.Close(); $splash = $null }
+        $wdLog = Join-Path $dataDir 'logs\watchdog.log'
+        if ($Headless) {
+            Status "ready $url"
+            if ($mode -eq 'sudah-jalan') { Status 'borrowed' }
+            # Tunggu sinyal stop; cek /api/health tiap 5 menit (Invoke-Watchdog).
+            $nextCheck = (Get-Date).AddMinutes(5)
+            while (-not (Test-StopSignal)) {
+                Start-Sleep -Milliseconds 500
+                if ((Get-Date) -ge $nextCheck) { $nextCheck = (Get-Date).AddMinutes(5); Invoke-Watchdog }
+            }
+            Say 'Sinyal stop diterima.'
         } else {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $backend 'watchdog.ps1') -Port $Port | Out-Null
+            Say "Membuka jendela aplikasi: $url"
+            $app = Start-Process -FilePath $browser -ArgumentList $appArgs -PassThru
+            $null = $app.Handle
+            # Watchdog hanya selama jendela terbuka.
+            while (-not $app.WaitForExit(300000)) { Invoke-Watchdog }
+            Say 'Jendela aplikasi ditutup.'
         }
     }
-    Say 'Jendela aplikasi ditutup.'
 } finally {
     if ($splash) { try { $splash.Close() } catch { } }
+    Status 'stopping'
     if ($serverProc) {
-        # Hanya yang dinyalakan launcher ini: pohon proses jendela server (python + worker + konsol).
-        Say "Mematikan server (PID $($serverProc.Id))..."
-        & taskkill.exe /PID $serverProc.Id /T /F 2>&1 | Out-Null
-        if (-not $KeepTerminals) {
-            foreach ($t in (Get-Terminals (Get-TerminalPaths))) {
-                Say "Menutup terminal MT5 PID $($t.ProcessId)"
-                $p = Get-Process -Id $t.ProcessId -ErrorAction SilentlyContinue
-                if ($p) {
-                    try { [void]$p.CloseMainWindow(); if (-not $p.WaitForExit(5000)) { $p.Kill() } } catch { }
-                }
-            }
-        }
+        # Hanya yang dinyalakan launcher ini. -Headless mengabaikan -KeepTerminals (D2).
+        Stop-OwnedServer $serverProc ($Headless -or -not $KeepTerminals)
     }
+    if ($Headless) { Remove-Item $stopFile -ErrorAction SilentlyContinue }
     try { $mutex.ReleaseMutex() } catch { }
+    Status 'stopped'
 }
