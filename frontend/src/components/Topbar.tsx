@@ -123,6 +123,7 @@ export function Topbar(p: Props) {
   return (
     <header className="topbar">
       <div className="brand"><span className="logo" aria-hidden>◆</span><span className="hide-m">TradeDesk</span></div>
+      <div className="tb-mid">
       {p.layoutMenu}
       <label className="acct" title="Akun aktif">
         <span className="dot" style={{ background: DOT[h?.state ?? 'STARTING'] }} />
@@ -144,14 +145,14 @@ export function Topbar(p: Props) {
       <button className={`btn btn--ghost btn--sm ${p.replayOn ? 'on' : ''}`} aria-pressed={p.replayOn} onClick={p.onReplay}
               title="Replay — putar ulang pasar bar demi bar (Shift+→ maju, Spasi play/pause)"><Rewind size={14} aria-hidden /><span className="hide-m"> Replay</span></button>
       {p.gridPicker}
-      <div className="grow" />
+      </div>
       <div className="tb-right">
       {p.onOpenJournal && <button className="btn btn--ghost btn--sm" onClick={p.onOpenJournal} title="Jurnal trading" aria-label="Jurnal"><BookOpen size={14} aria-hidden /><span className="hide-m"> Jurnal</span></button>}
       <SnapshotMenu info={p.snapshotInfo} onAttach={p.onAttachSnapshot} />
       <button className={`btn btn--ghost btn--sm ${p.focusOn ? 'on' : ''}`} aria-label={p.focusOn ? 'Keluar mode fokus' : 'Mode fokus layar penuh'} aria-pressed={p.focusOn}
               title={p.focusOn ? 'Keluar layar penuh (Esc / Shift+F)' : 'Layar penuh + fokus chart (Shift+F / F11)'} onClick={p.onFocus}>
         {p.focusOn ? <Shrink size={14} aria-hidden /> : <Fullscreen size={14} aria-hidden />}
-        <span className="hide-m"> {p.focusOn ? 'Keluar' : 'Layar penuh'}</span>
+        <span className="hide-m keep-d"> {p.focusOn ? 'Keluar' : 'Layar penuh'}</span>
       </button>
       <SettingsMenu open={p.settingsOpen} onOpen={p.onSettingsOpen} theme={p.theme} onTheme={p.onTheme} candleTimer={p.candleTimer} onCandleTimer={p.onCandleTimer} onOpenChartSettings={p.onOpenChartSettings} onOpenSymbolMap={p.onOpenSymbolMap} onLogout={p.onLogout} />
       </div>
