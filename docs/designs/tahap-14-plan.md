@@ -85,6 +85,19 @@ Spike memakai DB uji (`TRADEDESK_DB=<file lain>`, password uji sendiri) dan akun
 
 Urutan: T14-0 → (persetujuan) → T14-1 → T14-2 → T14-3 → T14-QA. T14-1 dan T14-2 menyentuh file yang sama di `src-tauri/`, jadi dikerjakan berurutan oleh satu sesi Sonnet, bukan paralel.
 
+## 5a. Hasil spike T14-0 (2026-11-17, docs/tasks/t14-0-spike.md)
+
+| Risiko | Hasil |
+|---|---|
+| R1, R4, R6, R8 | Lulus |
+| R2 | Lulus tanpa fallback |
+| R3 | Lulus, tetapi unduhan kedua memunculkan prompt |
+| R5 | Toast di dalam aplikasi jalan, tetapi `Notification` ditolak default wry |
+| R7 | Lulus lewat CDP; pemilih native diuji manual |
+| IPC remote | Terbukti ditolak |
+
+Tambahan untuk T14-2: handler `PermissionRequested` WebView2 di Rust yang mengizinkan `Notifications` dan `MultipleAutomaticDownloads` hanya untuk origin `http://127.0.0.1:<port>` dan menolak izin lain. Ini tanpa plugin notification, sehingga D3 tetap berlaku.
+
 ## 6. Keamanan (wajib dicek di review)
 
 - Origin web tidak punya IPC (D3). Tes: Tauri v2 tetap menyuntikkan `__TAURI_INTERNALS__` ke semua halaman, jadi yang diuji bukan keberadaannya, melainkan bahwa `__TAURI_INTERNALS__.invoke(...)` dari origin `127.0.0.1` **ditolak** (tidak ada capability `remote`).

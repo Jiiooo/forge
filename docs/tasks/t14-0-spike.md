@@ -80,3 +80,12 @@ Catatan lain:
 Rekomendasi: **lanjut T14-1 dengan perubahan kecil**: (1) tambah penanganan izin unduhan dan notifikasi di Rust (`DownloadStarting` atau auto-izin untuk origin 127.0.0.1:port, serta notifikasi native karena Web Push `denied` di WebView2/wry); (2) tetap tanpa capability `remote` (IPC terbukti ditolak); (3) layar penuh tidak perlu fallback Rust; (4) uji manual pemilih file native dan garis Pine oleh pengguna di T14-1.
 
 ## Review (diisi perancang)
+
+**LULUS (Opus, 2026-11-17).** Lingkup bersih: commit 903b33a hanya mengubah `spikes/t14-0-tauri/`, `.gitignore`, dan file tugas ini. Bukti R1–R8 + IPC dari WebView2 asli (CDP) meyakinkan.
+
+Keputusan yang dibawa ke T14-1:
+- **Notifikasi (R5):** jangan pakai plugin notification. Plugin itu butuh IPC dari halaman, padahal D3 menolak semua IPC remote. Sebagai gantinya, Rust menangani event WebView2 `PermissionRequested`: izinkan `Notifications` hanya untuk origin `http://127.0.0.1:<port>`, tolak izin lain. Dengan begitu `new Notification()` dari UI jalan tanpa IPC. Web Push ke desktop tidak dikejar; HP tetap menjadi kanal push.
+- **Unduhan (R3):** di handler yang sama, izinkan `MultipleAutomaticDownloads` hanya untuk origin itu. File tetap disimpan ke Downloads seperti di browser.
+- **Fullscreen (R2):** tidak perlu fallback Rust.
+- **Pengguna (uji manual di T14-QA):** pemilih file native untuk lampiran, dan garis Pine terlihat di chart.
+- Terminal demo `exness-demo-1` yang dinyalakan server uji dibiarkan menyala (sesuai aturan). Pengguna boleh menutupnya sendiri.
