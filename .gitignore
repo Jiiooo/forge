@@ -44,3 +44,8 @@ tradedesk-*.db
 # autostart (T6-1), lokal per mesin
 backend/autostart-power-backup.json
 backend/install-log.txt
+
+spikes/t14-0-tauri/src-tauri/target/
+spikes/t14-0-tauri/node_modules/
+spikes/t14-0-tauri/src-tauri/gen/
+spikes/t14-0-tauri/build.log

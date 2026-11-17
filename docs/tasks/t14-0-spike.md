@@ -1,6 +1,6 @@
 # Tugas: T14-0 Spike Tauri + WebView2
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 Rencana induk: [docs/designs/tahap-14-plan.md](../designs/tahap-14-plan.md) (§4 R1–R8, D1–D12, keputusan review D1=B, D2=A)
 
@@ -58,18 +58,25 @@ Ini **spike**: kode di `spikes/t14-0-tauri/`, bukan aplikasi akhir.
 
 ## Laporan (diisi pelaksana)
 
+Dijalankan 2026-11-17. Toolchain: rustc 1.100.0, cargo 1.100.0, tauri-cli 2.12.5 (npm `@tauri-apps/cli@^2` di folder spike), crate `tauri` 2.x, WebView2 Edg/157.0.4341.46. Rust dipasang lewat rustup per-pengguna (tanpa UAC). Server uji: port 8782, DB/password/backup/log/metrik di scratch, 1 akun demo (`exness-demo-1`). Aplikasi dikendalikan lewat CDP (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`), jadi semua bukti berasal dari WebView2 Tauri yang sebenarnya, bukan browser lain.
+
 | # | Hasil | Bukti / catatan |
 |---|---|---|
-| R1 | | |
-| R2 | | |
-| R3 | | |
-| R4 | | |
-| R5 | | |
-| R6 | | |
-| R7 | | |
-| R8 | | |
-| IPC | | |
+| R1 | LULUS | Login password uji lewat UI → `/api/login` OK, chart muat (10 canvas, XAUUSD M15), cookie sesi httpOnly (`document.cookie` kosong, sesi tetap jalan). WS `/api/ws` "accepted" di log server; harga bergerak (3859.328 → 3859.855 dalam 8 dtk). `location.origin` = `http://127.0.0.1:8782`, jadi `Origin` yang dilihat server sama dengan browser biasa. |
+| R2 | LULUS tanpa handler Rust | Klik "Layar penuh": `document.fullscreenElement` ada, `innerWidth/Height` 1536x864 = `screen`, rect jendela Win32 (0,0)-(1536,864) penuh layar; `exitFullscreen()` mengembalikan jendela. WebView2 menerjemahkan `requestFullscreen` ke jendela native sendiri. Fallback `ContainsFullScreenElementChanged` tidak perlu. |
+| R3 | LULUS dengan catatan | CSV jurnal (`<a download>`) langsung tersimpan senyap ke `~/Downloads/jurnal.csv` tanpa dialog. Unduhan kedua dalam sesi memunculkan prompt WebView2 native "http://127.0.0.1:8782 wants to Download multiple files" (Block/Allow); PNG baru tersimpan setelah Allow (`TradeDesk_XAUUSD_M15_..png` di Downloads). Perlu keputusan T14-1: tangani `DownloadStarting`/izin "automatic downloads" di Rust, atau terima prompt sekali. |
+| R4 | LULUS | "Salin gambar" di dialog Snapshot: `[Clipboard]::ContainsImage()` = True di Windows (STA). `isSecureContext` true, izin `clipboard-write` granted. |
+| R5 | SEBAGIAN | `PushManager` dan `serviceWorker` ada (SW terdaftar), tetapi `Notification.requestPermission()` langsung `denied` tanpa prompt (default wry menolak), `pushManager.permissionState` = prompt, belum ada langganan. Alert harga uji (`cross`) menembak di server (status `fired`) dan toast di dalam aplikasi muncul ("⏰ XAUUSD spike T14b @ 3861.447", ditangkap MutationObserver). Notifikasi sistem Windows TIDAK dapat dicoba karena izin ditolak. Web Push lewat WebView2 belum terbukti. Rekomendasi: T14-1 menambah notifikasi native lewat plugin Tauri notification (IPC hanya untuk jendela lokal) atau andalkan HP sebagai kanal push. |
+| R6 | LULUS | Skrip Pine `ta.sma(close,20)` disimpan dan dipasang dari dialog Indikator. Ada 1 iframe `sandbox="allow-scripts"` (srcdoc). Dari dalam iframe: `location.origin` = `null`, `document.cookie` → SecurityError (tanpa allow-same-origin), `window.parent.document` → SecurityError, `fetch('http://127.0.0.1:8782/api/accounts')` → Failed to fetch, `localStorage` → SecurityError. Isolasi sama seperti di Chrome. Catatan: garis SMA tidak diverifikasi secara visual (chart canvas), hanya pemasangan dan iframe aktif. |
+| R7 | LULUS (picker native tidak diuji) | Ada trade jurnal (sinkron deal demo, 43 baris). Detail trade → `<input type=file accept=image/png,image/jpeg>`; file di-set lewat CDP `DOM.setFileInputFiles` (dialog pemilih file native tidak dibuka). Log server: `POST /api/journal/files/exness-demo-1/5063272044` lalu `GET .../files/<id>` 200; UI "Lampiran (1/5)", `<img>` naturalWidth 512. Perlu uji manual pemilih native oleh pengguna. |
+| R8 | LULUS | `cargo build` (profil dev) selesai 1 mnt 59 dtk; `target/debug/t14-0-tauri.exe` berjalan. Layout: `spikes/t14-0-tauri/` (package.json, dist/index.html placeholder, src-tauri/{Cargo.toml,build.rs,src/main.rs,tauri.conf.json,icons}). Tanpa capability `remote`. |
+| IPC | DITOLAK (sesuai harapan) | Halaman 127.0.0.1: `typeof window.__TAURI_INTERNALS__` = `object` (objek ada, tetapi semua perintah ditolak). `invoke('plugin:app|version')` → `app.version not allowed. Permissions associated with this command: core:app:allow-version, core:app:default`; `plugin:app|name`, `plugin:window|set_title`, `plugin:event|listen` ditolak dengan pola pesan sama; `nonexistent_cmd` → `not allowed. Plugin not found`. Di iframe sandbox (origin null) `__TAURI_INTERNALS__.invoke` ada tetapi panggilan menggantung 8 dtk tanpa hasil (tidak ada jalur IPC). |
 
-Rekomendasi:
+Catatan lain:
+- Server uji menyalakan terminal demo `exness-demo-1` (PID 7284) lewat worker; terminal itu tidak ada sebelum spike dan sengaja tidak saya matikan (aturan: jangan matikan proses MT5). Server 8782 sudah dimatikan; port 8782 kosong, port 8000 tidak disentuh.
+- Berkas tes di `~/Downloads` (`jurnal.csv`, 2 PNG) sudah saya hapus. DB uji berisi alert/skrip Pine/lampiran uji (di scratch, bukan DB pengguna).
+- `.gitignore`: ditambah `spikes/t14-0-tauri/src-tauri/target/` dan `node_modules/`. Juga `src-tauri/gen/` dan `build.log` tidak di-commit.
+
+Rekomendasi: **lanjut T14-1 dengan perubahan kecil**: (1) tambah penanganan izin unduhan dan notifikasi di Rust (`DownloadStarting` atau auto-izin untuk origin 127.0.0.1:port, serta notifikasi native karena Web Push `denied` di WebView2/wry); (2) tetap tanpa capability `remote` (IPC terbukti ditolak); (3) layar penuh tidak perlu fallback Rust; (4) uji manual pemilih file native dan garis Pine oleh pengguna di T14-1.
 
 ## Review (diisi perancang)
