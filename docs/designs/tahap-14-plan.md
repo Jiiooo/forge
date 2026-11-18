@@ -122,6 +122,31 @@ Temuan:
 Uji yang wajib: lihat T14-1..T14-QA. Regresi yang dijaga: launcher lama tanpa `-Headless` berperilaku sama (DryRun membandingkan keluaran sebelum/sesudah).
 Performa: tidak ada jalur panas baru; aplikasi hanya membungkus UI yang sama.
 
+## 9. /review Opus atas kode Tahap 14 (2026-11-18)
+
+Cakupan:
+- `backend/launch-desktop.ps1` (`-Headless`, `Stop-OwnedServer`, `Stop-IfSame`);
+- `desktop/src-tauri/src/{main,origin,config,status,job}.rs`;
+- capability;
+- `frontend/src/{desktop.ts,alerts/notify.ts,alerts/useAlerts.ts,chart/SnapshotMenu.tsx}`.
+
+Tidak ada kode order/akun yang tersentuh. Kunci tiga lapis tidak terpengaruh: aplikasi tidak menyetel env `TRADEDESK_*` apa pun selain lewat launcher (`TRADEDESK_PORT`).
+
+Temuan:
+1. [INFORMATIONAL] (7/10) `desktop/src-tauri/src/main.rs:21` `STOP_WAIT` = 30 dtk, sedangkan `launch-desktop.ps1:202-212` menutup terminal **berurutan**, maksimal 5 dtk per terminal, setelah server dimatikan. Dengan 5 atau lebih terminal yang lambat menutup, batas 30 dtk terlewati dan job membunuh sisa terminal secara paksa (D2 hanya mengizinkan itu saat crash). Pengguna sekarang punya 2–3 akun, jadi belum terjadi. Perbaikan murah: kirim `CloseMainWindow` ke semua terminal dulu, lalu tunggu bersama dengan batas 10 dtk total. Masuk TODOS.
+2. [INFORMATIONAL] (5/10) `main.rs` spawn lalu assign ke job (bukan suspended). Ada jendela milidetik sebelum assign, tetapi PowerShell belum menyalakan anak. Risiko diterima dan alasannya tertulis di kode.
+3. [INFORMATIONAL] (6/10) `launch-desktop.ps1` `Get-Terminals` menutup **semua** terminal terdaftar yang sedang jalan, termasuk yang dibuka manual oleh pengguna sebelum aplikasi dibuka. Ini perilaku lama yang dipertahankan dan sudah dijelaskan di panduan.
+
+Positif:
+- `origin.rs` murni dan dites (termasuk `127.0.0.1:8000.evil.com`);
+- izin WebView2 default menolak;
+- capability kosong untuk remote, perintah kustom hanya untuk halaman lokal (terbukti ditolak dari 127.0.0.1);
+- `eval` memakai string yang di-escape `serde_json`;
+- `Stop-IfSame` mencegah PID reuse;
+- generation counter mencegah pembaca stdout lama mengubah UI setelah "Coba lagi".
+
+VERDICT /review: LULUS, tanpa temuan KRITIS atau TINGGI.
+
 ## GSTACK REVIEW REPORT
 
 | Review | Trigger | Why | Runs | Status | Findings |

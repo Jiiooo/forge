@@ -251,3 +251,7 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - Belum teruji: Tailscale/HTTPS port 8000 lewat aplikasi desktop (navigasi ke `https://<magicdns>`), pemilih file native untuk lampiran jurnal, dan garis Pine terlihat di jendela desktop.
 - Installer belum ditandatangani (SmartScreen "unknown publisher"); bahasa installer Inggris karena Tauri belum punya terjemahan Indonesia.
 - T14-QA (uji penuh dengan DB uji + akun demo, tutup/buka 5x tanpa proses yatim, `/review` Opus) belum dikerjakan.
+
+## T14 /review: tutup terminal MT5 paralel (RENDAH)
+**What:** `backend/launch-desktop.ps1` `Stop-OwnedServer` menutup terminal berurutan (5 dtk masing-masing), sedangkan aplikasi desktop hanya menunggu 30 dtk (`desktop/src-tauri/src/main.rs` `STOP_WAIT`) sebelum Job Object mematikan paksa. Dengan 5 atau lebih akun, terminal bisa terbunuh paksa.
+**Fix:** kirim `CloseMainWindow` ke semua terminal dulu, lalu tunggu bersama (batas 10 dtk total).
