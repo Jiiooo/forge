@@ -13,7 +13,7 @@
 #                   Sinyal stop: file data\desktop-stop-<port> muncul, atau stdin ditutup.
 # Urutan stop server milik launcher (D2=A): (1) matikan proses python/shell server TANPA terminal64.exe (agar worker tidak menyalakan
 #   ulang MT5), (2) tutup terminal terdaftar dengan rapi (CloseMainWindow, Kill setelah 5 dtk), (3) sapu sisa pohon.
-param([int]$Port = 8000, [switch]$DryRun, [switch]$KeepTerminals, [switch]$Headless)
+param([int]$Port = 8000, [switch]$DryRun, [switch]$KeepTerminals, [switch]$Headless, [switch]$SelfTestPidReuse)
 $ErrorActionPreference = 'Stop'
 $backend = $PSScriptRoot
 $py = Join-Path $backend '.venv\Scripts\python.exe'
@@ -154,22 +154,50 @@ function Test-StopSignal {
 }
 function Get-Descendants([int]$rootPid) {
     # Turunan proses (urutan akar -> daun), tanpa terminal64.exe dan tanpa turunannya.
-    $all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name)
+    $all = @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CreationDate)
     $out = New-Object System.Collections.ArrayList
     $q = New-Object System.Collections.Queue; $q.Enqueue($rootPid)
     while ($q.Count) {
         $cur = $q.Dequeue()
         foreach ($c in ($all | Where-Object { $_.ParentProcessId -eq $cur })) {
             if ($c.Name -ieq 'terminal64.exe') { continue }
-            [void]$out.Add([int]$c.ProcessId); $q.Enqueue([int]$c.ProcessId)
+            [void]$out.Add([pscustomobject]@{ Pid = [int]$c.ProcessId; Created = $c.CreationDate }); $q.Enqueue([int]$c.ProcessId)
         }
     }
     return $out.ToArray()
 }
+function Stop-IfSame($entry) {
+    # Matikan PID hanya bila CreationDate masih sama dengan saat snapshot (PID bisa dipakai ulang Windows). Hasil: $true bila dimatikan.
+    $cur = Get-CimInstance Win32_Process -Filter "ProcessId=$($entry.Pid)" -ErrorAction SilentlyContinue
+    if (-not $cur) { return $false }
+    if ($cur.CreationDate -ne $entry.Created) { Say "PID $($entry.Pid) sudah proses lain (CreationDate beda), dilewati."; return $false }
+    Stop-Process -Id $entry.Pid -Force -ErrorAction SilentlyContinue
+    return $true
+}
+if ($SelfTestPidReuse) {
+    # Bukti T14-2 langkah 1: PID dengan CreationDate berbeda dilewati, yang sama dimatikan.
+    $a = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile', '-Command', 'Start-Sleep 60')
+    $b = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile', '-Command', 'Start-Sleep 60')
+    Start-Sleep -Milliseconds 800
+    $ca = (Get-CimInstance Win32_Process -Filter "ProcessId=$($a.Id)").CreationDate
+    $cb = (Get-CimInstance Win32_Process -Filter "ProcessId=$($b.Id)").CreationDate
+    $r1 = Stop-IfSame ([pscustomobject]@{ Pid = $a.Id; Created = $ca.AddMinutes(-5) })   # CreationDate palsu: harus dilewati
+    $aliveA = [bool](Get-Process -Id $a.Id -ErrorAction SilentlyContinue)
+    $r2 = Stop-IfSame ([pscustomobject]@{ Pid = $b.Id; Created = $cb })                  # cocok: harus dimatikan
+    Start-Sleep -Milliseconds 500
+    $aliveB = [bool](Get-Process -Id $b.Id -ErrorAction SilentlyContinue)
+    Stop-Process -Id $a.Id -Force -ErrorAction SilentlyContinue
+    $ok = (-not $r1) -and $aliveA -and $r2 -and (-not $aliveB)
+    Say "SELFTEST pid-reuse: beda-dilewati=$(-not $r1) beda-masih-hidup=$aliveA cocok-dimatikan=$r2 cocok-mati=$(-not $aliveB) => $(if ($ok) { 'LULUS' } else { 'GAGAL' })"
+    exit $(if ($ok) { 0 } else { 1 })
+}
 function Stop-OwnedServer($proc, [bool]$closeTerminals) {
-    $ids = @([int]$proc.Id) + @(Get-Descendants $proc.Id)
+    $root = Get-CimInstance Win32_Process -Filter "ProcessId=$($proc.Id)" -ErrorAction SilentlyContinue
+    $ids = @()
+    if ($root) { $ids += [pscustomobject]@{ Pid = [int]$proc.Id; Created = $root.CreationDate } }
+    $ids += @(Get-Descendants $proc.Id)
     Say "Mematikan server (PID $($proc.Id), $($ids.Count) proses, tanpa terminal MT5)..."
-    foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    foreach ($e in $ids) { [void](Stop-IfSame $e) }
     if ($closeTerminals) {
         foreach ($t in (Get-Terminals (Get-TerminalPaths))) {
             Say "Menutup terminal MT5 PID $($t.ProcessId)"
@@ -183,7 +211,7 @@ function Stop-OwnedServer($proc, [bool]$closeTerminals) {
             }
         }
     }
-    foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    foreach ($e in $ids) { [void](Stop-IfSame $e) }
 }
 function Invoke-Watchdog {
     # Dipanggil tiap 5 menit selama jendela terbuka. 3x health gagal berturut-turut -> nyalakan ulang server milik launcher.
@@ -260,7 +288,9 @@ try {
     } elseif (-not $ready) {
         $tail = if (Test-Path $logFile) { (Get-Content $logFile -Tail 20) -join "`n" } else { '(log kosong)' }
         $why = if ($serverProc -and $serverProc.HasExited) { 'Server berhenti sendiri saat dinyalakan.' } else { 'Server belum siap setelah 60 dtk.' }
-        Show-Error 'TradeDesk' "$why`nPeriksa: password aplikasi sudah diset? port $Port dipakai aplikasi lain? Tailscale/Python bermasalah?`n`n20 baris terakhir log server:`n$tail"
+        $hint = "$why`nPenyebab umum: port $Port dipakai aplikasi lain; database (DB) rusak atau terkunci; venv/Python hilang; Tailscale bermasalah."
+        # -Headless: log ditampilkan sendiri oleh aplikasi desktop (20 baris), jadi tidak diulang di dalam pesan STATUS.
+        if ($Headless) { Show-Error 'TradeDesk' $hint } else { Show-Error 'TradeDesk' "$hint`n`n20 baris terakhir log server:`n$tail" }
         exit 1
     } else {
         if ($splash) { $splash.Close(); $splash = $null }

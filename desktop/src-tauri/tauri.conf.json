@@ -4,7 +4,7 @@
   "identifier": "id.tradedesk.desktop",
   "build": { "frontendDist": "../ui" },
   "app": {
-    "windows": [ { "label": "main", "title": "TradeDesk", "url": "index.html", "width": 1600, "height": 900 } ],
+    "windows": [],
     "security": { "csp": null }
   },
   "bundle": { "active": false, "icon": ["icons/icon.ico"] }

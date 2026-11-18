@@ -60,7 +60,31 @@ pub fn resolve_backend_dir(cfg: &DesktopConfig, exe_dir: Option<&Path>) -> Resul
             }
         }
     }
-    Err(format!("folder backend TradeDesk tidak ditemukan. Buat desktop.json dengan \"backend_dir\" yang berisi {LAUNCHER}."))
+    Err(format!("folder backend TradeDesk tidak ditemukan. Klik \"Pilih folder backend…\" (atau isi \"backend_dir\" di desktop.json) dan pilih folder yang berisi {LAUNCHER}."))
+}
+
+/// Folder backend sah = berisi `launch-desktop.ps1`.
+pub fn validate_backend_dir(dir: &Path) -> Result<(), String> {
+    if has_launcher(dir) {
+        Ok(())
+    } else {
+        Err(format!("folder ini tidak berisi {LAUNCHER}: {}", dir.display()))
+    }
+}
+
+/// Simpan `backend_dir` ke desktop.json; field lain (mis. `port`) dipertahankan.
+pub fn save_backend_dir(path: &Path, dir: &Path) -> Result<(), String> {
+    let mut v: serde_json::Value = match std::fs::read_to_string(path) {
+        Ok(t) => serde_json::from_str(t.trim_start_matches('\u{feff}')).map_err(|e| format!("desktop.json tidak valid: {e}"))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => serde_json::json!({}),
+        Err(e) => return Err(format!("tidak bisa membaca {}: {e}", path.display())),
+    };
+    let obj = v.as_object_mut().ok_or("desktop.json bukan objek JSON")?;
+    obj.insert("backend_dir".into(), serde_json::Value::String(dir.to_string_lossy().into_owned()));
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("tidak bisa membuat {}: {e}", parent.display()))?;
+    }
+    std::fs::write(path, serde_json::to_string_pretty(&v).unwrap()).map_err(|e| format!("tidak bisa menulis {}: {e}", path.display()))
 }
 
 #[cfg(test)]
@@ -121,5 +145,24 @@ mod tests {
         assert_eq!(got, root.join("backend"));
         let other = tmp("exe-none");
         assert!(resolve_backend_dir(&DesktopConfig::default(), Some(&other)).is_err());
+    }
+
+    #[test]
+    fn validate_and_save_backend_dir() {
+        let d = tmp("save");
+        assert!(validate_backend_dir(&d).is_err());
+        fs::write(d.join(LAUNCHER), "").unwrap();
+        assert!(validate_backend_dir(&d).is_ok());
+        let cfgf = d.join("sub").join("desktop.json");
+        save_backend_dir(&cfgf, &d).unwrap();
+        let c = load(Some(&cfgf)).unwrap();
+        assert_eq!(c.backend_dir.as_deref(), Some(d.to_string_lossy().as_ref()));
+        fs::write(&cfgf, r#"{"port":8782}"#).unwrap();
+        save_backend_dir(&cfgf, &d).unwrap();
+        let c = load(Some(&cfgf)).unwrap();
+        assert_eq!(c.port(), 8782);
+        assert!(c.backend_dir.is_some());
+        fs::write(&cfgf, "[1]").unwrap();
+        assert!(save_backend_dir(&cfgf, &d).is_err());
     }
 }
