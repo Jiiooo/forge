@@ -45,3 +45,6 @@ foreach ($p in $targets) {
     $lnk.Save()
     Write-Host "Shortcut dibuat: $p"
 }
+
+Write-Host ""
+Write-Host "Catatan: aplikasi desktop (installer TradeDesk_*_x64-setup.exe) kini menjadi cara utama membuka TradeDesk; shortcut launcher ini tetap tersedia sebagai cadangan (docs/panduan-pengguna.md, bagian Aplikasi desktop)."

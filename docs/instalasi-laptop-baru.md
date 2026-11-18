@@ -22,6 +22,7 @@ Semua perintah diketik di **PowerShell** (Start → ketik "PowerShell"). Baris y
 10. [Memindahkan data dari laptop lama](#10-memindahkan-data-dari-laptop-lama)
 11. [Memperbarui aplikasi](#11-memperbarui-aplikasi)
 12. [Daftar periksa "berhasil terpasang"](#12-daftar-periksa-berhasil-terpasang)
+13. [Opsional: aplikasi desktop (installer)](#13-opsional-aplikasi-desktop-installer)
 
 ---
 
@@ -293,3 +294,19 @@ Perintah `pip install -e ".[dev]"` wajib dijalankan setiap update karena Tahap 1
 - [ ] Menutup jendela aplikasi mematikan server dan terminal MT5 (bila tanpa autostart).
 
 Bila ada yang gagal, lihat [panduan-pengguna.md bagian 14](panduan-pengguna.md#14-pemecahan-masalah) dan log `backend\data\logs\`.
+
+---
+
+## 13. Opsional: aplikasi desktop (installer)
+
+Aplikasi desktop hanya membungkus UI; **backend Python, venv, dan terminal MT5 tetap wajib** (langkah 1-7). Dua cara mendapatkan installer:
+- **Salin dari PC lama:** `desktop\src-tauri\target\release\bundle\nsis\TradeDesk_0.14.0_x64-setup.exe` (tidak masuk git). Jalankan di laptop baru.
+- **Build di laptop baru:** pasang Rust (`rustup`, toolchain MSVC; butuh workload C++ Visual Studio 2022 Build Tools) dan Node, lalu:
+```
+cd "D:\Project Program\trading-app\desktop"
+npm ci
+npm run tauri build
+```
+Hasilnya di `desktop\src-tauri\target\release\bundle\nsis`. (`cargo tauri build` dari `desktop\src-tauri` juga bisa bila `cargo install tauri-cli --version "^2"` sudah dijalankan.)
+
+Saat pertama dibuka, pilih folder `backend` lewat tombol **Pilih folder backend…**. Cara pakai dan pemecahan masalah: [panduan-pengguna.md bagian 17](panduan-pengguna.md#17-aplikasi-desktop). Frontend di-update cukup dengan `npm run build` (aplikasi memuat UI dari server); installer hanya perlu dibuild ulang bila kode di `desktop\` berubah.

@@ -1,6 +1,7 @@
 // Tombol kamera di topbar: Unduh PNG · Salin gambar · Buka di tab baru · Bagikan (bila didukung).
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Download, Copy, ExternalLink, Share2, Paperclip } from 'lucide-react'
+import { isDesktopApp } from '../desktop'
 import { IconButton } from '../components/Button'
 import { copyBlob, downloadBlob, openBlobTab, renderSnapshot, shareBlob, snapshotFileName, type SnapshotInfo } from './snapshot'
 
@@ -64,7 +65,7 @@ export function SnapshotMenu({ info, onAttach }: { info: () => SnapshotInfo | nu
         <div className="menu snap-menu" role="menu" aria-label="Snapshot" style={pos}>
           <button role="menuitem" className="menu-item" onClick={() => void run('download')}><Download size={14} aria-hidden /><span className="grow">Unduh PNG</span></button>
           <button role="menuitem" className="menu-item" onClick={() => void run('copy')}><Copy size={14} aria-hidden /><span className="grow">Salin gambar</span></button>
-          <button role="menuitem" className="menu-item" onClick={() => void run('tab')}><ExternalLink size={14} aria-hidden /><span className="grow">Buka di tab baru</span></button>
+          {!isDesktopApp() && <button role="menuitem" className="menu-item" onClick={() => void run('tab')}><ExternalLink size={14} aria-hidden /><span className="grow">Buka di tab baru</span></button>}
           {onAttach && <button role="menuitem" className="menu-item" onClick={() => void run('attach')}><Paperclip size={14} aria-hidden /><span className="grow">Lampirkan ke trade…</span></button>}
           {canShare && <button role="menuitem" className="menu-item" onClick={() => void run('share')}><Share2 size={14} aria-hidden /><span className="grow">Bagikan…</span></button>}
         </div>

@@ -31,6 +31,7 @@ Panduan ini menjelaskan cara memakai TradeDesk sehari-hari, dari membuka aplikas
 14. [Multi-chart dan layout](#14-multi-chart-dan-layout)
 15. [Jurnal dan statistik](#15-jurnal-dan-statistik)
 16. [Pemecahan masalah](#16-pemecahan-masalah)
+17. [Aplikasi desktop](#17-aplikasi-desktop)
 
 ---
 
@@ -554,3 +555,32 @@ Server gagal start dengan pesan alamat sudah dipakai. Biasanya server TradeDesk 
 - **Chart kedua kosong setelah mengganti grid:** pastikan akunnya terhubung (badge hijau); slot baru memakai simbol dan timeframe chart aktif.
 - **Jurnal kosong atau "Sinkron pertama":** tunggu bar progres selesai; akun harus berstatus Terhubung. Periksa juga filter periode.
 - **Jam di CSV beda dengan di layar:** CSV memakai UTC, layar memakai zona waktu perangkat (selisih UTC+7 untuk WIB).
+
+---
+
+## 17. Aplikasi desktop
+
+Aplikasi desktop (Tauri/WebView2) membuka TradeDesk di jendela sendiri dengan ikon di taskbar, tanpa jendela PowerShell. Isinya UI yang sama dengan browser.
+
+**Pasang.** Jalankan `TradeDesk_0.14.0_x64-setup.exe` (±2 MB, dari `desktop\src-tauri\target\release\bundle\nsis\` setelah build, atau salinan dari PC lama). Pemasangan per-user, **tanpa admin**, ke `%LOCALAPPDATA%\TradeDesk`, dan membuat shortcut **TradeDesk** di Desktop dan Start Menu. Karena belum ditandatangani, Windows SmartScreen bisa menampilkan "Windows protected your PC / unknown publisher": pilih **More info → Run anyway** (wajar untuk pemakaian pribadi).
+> Shortcut baru memakai nama yang sama dengan shortcut launcher lama, jadi **menimpanya** di lokasi yang sama (dan ikut terhapus saat uninstall). Launcher lama bisa dipasang ulang kapan saja (lihat "Cadangan launcher lama").
+
+**Pertama kali dibuka.** Aplikasi perlu tahu letak folder `backend` (repo + venv tidak ikut installer). Bila belum ada pengaturan, halaman galat muncul dengan tombol **Pilih folder backend…**: pilih folder `backend` milik repo (yang berisi `launch-desktop.ps1`). Pilihan disimpan di `%APPDATA%\TradeDesk\desktop.json` (hanya `backend_dir` dan `port`, tanpa password).
+
+**Pemakaian.**
+- Dibuka: server dan terminal MT5 dinyalakan bila belum jalan, lalu chart tampil. Bila server sudah jalan (mis. dari autostart), aplikasi hanya meminjamnya dan **tidak mematikannya** saat ditutup.
+- Ditutup (×): terminal MT5 ditutup rapi, server dimatikan, tidak ada proses tersisa (±3 dtk). Membuka aplikasi kedua hanya memfokuskan jendela yang sudah ada.
+- Layar penuh/mode fokus (F11, Shift+F) jalan seperti di browser. Ukuran dan posisi jendela diingat.
+- **Notifikasi alert:** WebView2 tidak mendukung Web Push, jadi di aplikasi desktop alert muncul sebagai **notifikasi Windows selama aplikasi terbuka** (tab Alert menampilkan "Notifikasi Windows aktif selama aplikasi terbuka"; bila belum diizinkan tekan **Izinkan notifikasi**). Alert saat aplikasi tertutup tetap sampai ke HP lewat Web Push. Di browser biasa tidak ada perubahan.
+- Menu snapshot (kamera): **Buka di tab baru** tidak tersedia di desktop; pakai **Unduh PNG** atau **Salin gambar**.
+- Link ke situs luar dibuka di browser bawaan; jendela aplikasi hanya menampilkan TradeDesk.
+
+**Cadangan launcher lama.** Bila aplikasi desktop bermasalah, pasang ikon lama: `powershell -ExecutionPolicy Bypass -File backend\install-desktop-shortcut.ps1` (membuka Edge/Chrome `--app`, lihat [autostart.md](autostart.md#7-launcher-desktop-t7)). Installer tidak menjalankannya otomatis.
+
+**Copot.** Settings → Apps → TradeDesk → Uninstall (atau `%LOCALAPPDATA%\TradeDesk\uninstall.exe`). Database, akun, dan password tidak tersentuh.
+
+**Pemecahan masalah desktop.**
+- *Halaman galat dengan teks merah:* baca pesannya. Penyebab umum: port dipakai aplikasi lain, DB terkunci, venv/Python hilang, atau folder backend belum dipilih. Perbaiki lalu tekan **Coba lagi**.
+- *"Folder backend tidak ditemukan":* tekan **Pilih folder backend…** dan pilih folder `backend`.
+- *Buka folder log:* membuka folder log server untuk dilampirkan saat mencari penyebab.
+- *Tidak ada notifikasi alert:* periksa izin di tab Alert, dan pastikan Windows (Focus Assist/Jangan Ganggu) tidak membisukan TradeDesk.

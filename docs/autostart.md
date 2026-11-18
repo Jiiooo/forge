@@ -66,3 +66,11 @@ Shortcut menjalankan `backend\launch-desktop.ps1` (tersembunyi). Alurnya:
 - Launcher kedua saat yang pertama hidup hanya membuka/fokus jendela aplikasi.
 - Opsi: `-DryRun` (cetak keputusan tanpa menjalankan), `-Port` (selain 8000 selalu mode PC; untuk uji bersama `TRADEDESK_DB`/`TRADEDESK_ACCOUNTS` uji), `-KeepTerminals`.
 - Jangan dipakai bersamaan dengan server autostart bila ingin menutup server lewat jendela: dalam kasus itu server dianggap "sudah jalan" dan dibiarkan.
+
+---
+
+## 8. Aplikasi desktop dan autostart (Tahap 14)
+Aplikasi desktop (installer NSIS, lihat [panduan-pengguna.md bagian 17](panduan-pengguna.md#17-aplikasi-desktop)) memakai `launch-desktop.ps1 -Headless`, jadi logika di bagian 7 berlaku sama, tanpa jendela Edge/Chrome:
+- **Server sudah jalan** (autostart atau dinyalakan sendiri, dan `/api/health` sehat): mode "sudah-jalan". Aplikasi meminjam server itu dan **tidak mematikannya** saat ditutup; terminal MT5 juga tidak disentuh.
+- **Server mati:** aplikasi menyalakan server dan MT5 dalam satu Job Object; saat ditutup, MT5 ditutup rapi, server dimatikan, dan job menjadi pengaman bila aplikasi crash. `-KeepTerminals` tidak ada di aplikasi desktop (tetap ada di launcher lama).
+- Autostart dan aplikasi desktop boleh dipakai bersama: autostart menyalakan server saat logon, aplikasi tinggal membukanya. Port dan folder backend dibaca dari `%APPDATA%\TradeDesk\desktop.json`.

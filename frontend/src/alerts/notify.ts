@@ -1,5 +1,6 @@
 // Notifikasi alert (Tahap 4 T5): beep WebAudio untuk toast dan pendaftaran Web Push (D2 = A).
-import type { PushSubscriptionBody } from '../api'
+import type { AlertFired, PushSubscriptionBody } from '../api'
+import { isDesktopApp } from '../desktop'
 
 export type PushSupport = 'ok' | 'insecure' | 'unsupported'
 
@@ -126,4 +127,18 @@ export function beep() {
     o.start()
     o.stop(audio.currentTime + 0.35)
   } catch { /* audio tidak tersedia */ }
+}
+
+export const DESKTOP_NOTIFY_TEXT = 'Notifikasi Windows aktif selama aplikasi terbuka.'
+
+/** Aplikasi desktop: Web Push gagal di WebView2, jadi alert_fired ditampilkan lewat service worker (tag = id alert, tidak dobel).
+ *  Di browser biasa tidak melakukan apa-apa (Web Push tetap jalan). */
+export function showDesktopAlert(e: AlertFired, display: (s: string) => string = (s) => s): void {
+  try {
+    if (!isDesktopApp() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+    if (!('serviceWorker' in navigator)) return
+    void navigator.serviceWorker.ready.then((r) => r.showNotification(`⏰ ${display(e.symbol)} ${e.price.toFixed(2)}`, {
+      body: e.message || 'Alert harga terpicu', tag: `alert-${e.id}`, icon: '/icon-192.png',
+    })).catch(() => {})
+  } catch { /* notifikasi tidak tersedia */ }
 }

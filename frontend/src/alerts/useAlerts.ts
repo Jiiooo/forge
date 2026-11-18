@@ -2,7 +2,7 @@
 // alert_fired → toast + beep di semua tab, dideduplikasi per id.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, live, type AlertFired, type AlertRow } from '../api'
-import { beep } from './notify'
+import { beep, showDesktopAlert } from './notify'
 
 export interface AlertsState {
   alerts: AlertRow[]
@@ -47,6 +47,7 @@ export function useAlerts(accountId: string, display: (s: string) => string = (s
       seen.current.add(k)
       setToast(toastText(e, fmt.current.display, fmt.current.digits))
       fmt.current.sound()
+      showDesktopAlert(e, fmt.current.display)
       if (e.account_id === accountId) reload()
     })
     return () => { offChanged(); offResync(); offFired() }

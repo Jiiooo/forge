@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, type AlertRow } from '../api'
 import { COND_LABEL, describeAlert, isLegacyIndicator } from './alertLines'
-import { browserEnv, disablePush, enablePush, INSECURE_TEXT, isSubscribed, PENDING_TEXT, PERMISSION_HELP, PERMISSION_TIMEOUT_MS, pushSupport, UNSUPPORTED_TEXT, type PushEnv } from './notify'
+import { isDesktopApp } from '../desktop'
+import { browserEnv, DESKTOP_NOTIFY_TEXT, disablePush, enablePush, INSECURE_TEXT, isSubscribed, PENDING_TEXT, PERMISSION_HELP, PERMISSION_TIMEOUT_MS, pushSupport, UNSUPPORTED_TEXT, type PushEnv } from './notify'
 import { Button } from '../components/Button'
 import { RotateCw, X } from 'lucide-react'
 import { IconButton } from '../components/Button'
@@ -11,12 +12,24 @@ const when = (ms: number) => new Date(ms).toLocaleString('id-ID', { day: '2-digi
 
 export function NotifyPanel({ env = browserEnv() }: { env?: PushEnv }) {
   const support = pushSupport(env)
+  const desktop = isDesktopApp()
+  const [perm, setPerm] = useState(() => (typeof Notification === 'undefined' ? 'denied' : Notification.permission))
   const [on, setOn] = useState(false)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [help, setHelp] = useState(false)
   useEffect(() => { void isSubscribed(env).then(setOn) }, [env])
 
+  if (desktop) {
+    return (
+      <div className="notify">
+        <span className={perm === 'granted' ? 'up' : 'muted small'}>{perm === 'granted' ? DESKTOP_NOTIFY_TEXT : 'Notifikasi Windows belum diizinkan.'}</span>
+        {perm !== 'granted' && (
+          <Button variant="secondary" size="sm" onClick={() => void Notification.requestPermission().then(setPerm)}>Izinkan notifikasi</Button>
+        )}
+      </div>
+    )
+  }
   if (support === 'insecure') return <p className="muted small notify" role="note">{INSECURE_TEXT}</p>
   if (support === 'unsupported') return <p className="muted small notify" role="note">{UNSUPPORTED_TEXT}</p>
   const run = async (fn: () => Promise<{ ok: boolean; message: string }>, after: (ok: boolean) => void) => {

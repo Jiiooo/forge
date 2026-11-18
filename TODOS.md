@@ -245,3 +245,9 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - Replay bertangga: selisih SL puluhan dolar di M1 membuat langkah sulit dibedakan secara visual (skala harga); cek sendiri di PC pada trade dengan perubahan SL kecil. Skala sumbu harga hasil drag di panel QA sulit dikendalikan.
 - Detail trade menampilkan harga buka dengan derau floating point ("3866.7720000000004"); bersihkan format angka (kosmetik).
 - Posisi yang dibuka dan ditutup saat server mati tidak punya riwayat SL/TP (batas desain D4).
+
+## Tahap 14 (sisa, dari T14-3 2026-11-18)
+- Tugas pengguna: pasang installer di PC sendiri (shortcut Desktop/Start Menu lama tertimpa; launcher lama bisa dipasang ulang), pilih folder backend saat pertama dibuka, lalu pastikan notifikasi alert Windows muncul.
+- Belum teruji: Tailscale/HTTPS port 8000 lewat aplikasi desktop (navigasi ke `https://<magicdns>`), pemilih file native untuk lampiran jurnal, dan garis Pine terlihat di jendela desktop.
+- Installer belum ditandatangani (SmartScreen "unknown publisher"); bahasa installer Inggris karena Tauri belum punya terjemahan Indonesia.
+- T14-QA (uji penuh dengan DB uji + akun demo, tutup/buka 5x tanpa proses yatim, `/review` Opus) belum dikerjakan.
