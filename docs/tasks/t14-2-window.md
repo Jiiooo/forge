@@ -110,3 +110,11 @@ Semua uji manual di port 8782, DB/password/`desktop.json`/log/backup di scratch 
 **Catatan tambahan.** Log di galat mode "sudah-jalan" bisa basi (log server lama). `ready` https hanya dicek skema+host (belum dibatasi `.ts.net`); tidak teruji (Tailscale tidak dijalankan, port ≠ 8000).
 
 ## Review (diisi perancang)
+
+**LULUS (Opus, 2026-11-18).** Commit 82eaebd. Lingkup bersih: tidak ada perubahan di `backend/tradedesk/` atau `frontend/src/`; `cargo test` 14 dan pytest 1111 lulus. Izin WebView2 diputuskan oleh fungsi murni `origin::permission_allowed` (sudah dites), dengan default menolak. Perintah kustom terbukti ditolak dari 127.0.0.1. Hook uji `TRADEDESK_TEST_NAV_EXTRA` hanya ada di build debug.
+
+Dibawa ke T14-3 / tindak lanjut:
+1. **Web Push tidak jalan di WebView2** (`pushManager.subscribe` AbortError). Di aplikasi desktop, alert server hanya muncul sebagai toast di dalam aplikasi. Perbaikan kecil di `frontend/src/` (lingkup T14-3): bila `navigator.userAgent` atau penanda desktop menunjukkan aplikasi desktop dan izin `granted`, panggil `registration.showNotification` saat event alert WS diterima. Hindari dobel di browser yang sudah punya Web Push.
+2. **Snapshot "buka di tab baru"** (`SnapshotMenu.tsx`, `window.open('', '_blank')`) diblokir di desktop. Sembunyikan menu itu di desktop, atau ganti dengan simpan file.
+3. Origin `https` dari `STATUS ready` belum dibatasi ke `.ts.net`. Sumbernya stdout launcher (terpercaya), jadi diterima. Uji mode Tailscale di port 8000 menjadi uji pengguna di T14-QA.
+4. Insiden: server uji sempat listen di port 8000 selama ±1 menit, saat server pengguna mati, dan sudah dibereskan. Pengingat untuk sesi berikutnya: selalu set `TRADEDESK_PORT=8782` saat menyalakan server uji.
