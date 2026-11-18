@@ -104,3 +104,14 @@ Semua uji di port 8782 (`TRADEDESK_PORT=8782`), DB/password/`desktop.json`/log d
 **Catatan untuk perancang.** Lokasi instalasi per-user Tauri v2 adalah `%LOCALAPPDATA%\TradeDesk` (instruksi tugas menyebut `Programs\TradeDesk`). Peringatan Windows "Chrome PWA TradeDesk" di daftar Uninstall adalah milik pengguna dan tidak disentuh.
 
 ## Review (diisi perancang)
+
+**LULUS (Opus, 2026-11-18).** Commit a9e9077. Lingkup bersih: tidak ada perubahan di `backend/tradedesk/` atau kode order/akun.
+- `npm test` 794, `cargo test` 14, dan pytest 1111 lulus.
+- Notifikasi desktop dideduplikasi per `tag` id, dan browser biasa tidak berubah (tes 3 kondisi).
+- Uninstall bersih. Shortcut launcher lama pengguna dicadangkan lalu dipulihkan (hash sama).
+
+Catatan:
+- Lokasi instalasi yang benar adalah `%LOCALAPPDATA%\TradeDesk`; rencana menyebut `Programs`, tetapi itu salah.
+- Shortcut installer menimpa shortcut launcher lama yang bernama sama. Ini sudah dijelaskan di panduan.
+
+Sisa Tahap 14: T14-QA (uji penuh + `/review` Opus) dan uji pengguna di TODOS.
