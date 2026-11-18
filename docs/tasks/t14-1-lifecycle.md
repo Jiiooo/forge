@@ -137,3 +137,10 @@ Daftar proses = `ProcessId ppid Nama` (python/powershell/terminal64 terkait uji)
 - Tailscale tidak diuji (port ≠ 8000 selalu mode PC); Job Object tidak menyentuh `tailscale serve` karena itu hanya terjadi di port 8000 dan ia berjalan di luar pohon server.
 - Terminal sisa spike (PID 7284) ditutup rapi atas izin pengguna di awal; semua terminal lain yang muncul saat uji dinyalakan oleh server uji ini dan sudah tertutup. Server port 8000, DB, dan password pengguna tidak disentuh. Tidak ada order; `TRADEDESK_ALLOW_REAL` tidak disetel.
 - Di luar lingkup (T14-2): splash cantik, PermissionRequested, single-instance, window-state, ikon final, devtools mati di rilis.
+
+### Review Opus (2026-11-18): LULUS
+- Lingkup bersih: tidak ada perubahan di `backend/tradedesk/` atau `frontend/src/`; pytest 1111 dan `cargo test` 8 lulus menurut laporan; uji a–e meyakinkan.
+- Temuan penting dari langkah 1 dicatat: launcher lama **selama ini** mematikan MT5 secara paksa (`taskkill /T`), dan T14-1 memperbaikinya untuk semua mode.
+- D3 utuh: capability `permissions: []`, status dikirim lewat `eval` dengan string yang di-escape `serde_json`.
+- **[INFORMATIONAL] (6/10) `backend/launch-desktop.ps1` `Stop-OwnedServer` langkah (3):** menyapu ulang PID dari snapshot lebih dari 5 dtk setelah diambil. Bila PID sudah dipakai ulang Windows untuk proses lain, proses tak terkait bisa ikut mati. Perbaikan di T14-2: simpan `(PID, CreationDate)` saat snapshot, dan matikan hanya bila keduanya masih cocok.
+- Dibawa ke T14-2: pesan galat launcher masih menyebut "password sudah diset?" (bukan penyebab galat, lihat e). Rapikan petunjuknya.
