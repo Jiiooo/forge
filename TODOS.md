@@ -255,3 +255,8 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 ## T14 /review: tutup terminal MT5 paralel (RENDAH)
 **What:** `backend/launch-desktop.ps1` `Stop-OwnedServer` menutup terminal berurutan (5 dtk masing-masing), sedangkan aplikasi desktop hanya menunggu 30 dtk (`desktop/src-tauri/src/main.rs` `STOP_WAIT`) sebelum Job Object mematikan paksa. Dengan 5 atau lebih akun, terminal bisa terbunuh paksa.
 **Fix:** kirim `CloseMainWindow` ke semua terminal dulu, lalu tunggu bersama (batas 10 dtk total).
+
+## T14-QA temuan (2026-11-19)
+- **B1 (SEDANG/RENDAH)**: port 8782/8000 diduduki proses non-TradeDesk → launcher masuk mode pinjam dan menunggu 60 dtk sebelum halaman galat; ekor log di halaman galat berasal dari run lama. Saran: cek identitas `/api/health` atau batas ±10 dtk di mode pinjam; tandai/kosongkan log lama. Lihat docs/tasks/t14-qa.md.
+- **B2 (RENDAH)**: jendela aplikasi sesekali ditemukan terminimalkan (mungkin terminal MT5 mengambil fokus). Amati saat pemakaian nyata.
+- **B3 (RENDAH, kosmetik)**: legenda/OHLC overlay di grid 4 chart menimpa candle pada panel kecil.

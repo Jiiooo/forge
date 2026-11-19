@@ -81,3 +81,5 @@ Tidak ada KRITIS/TINGGI. Tidak ada yang diperbaiki (tugas uji).
 Tidak diuji: splash visual (terlalu singkat), SmartScreen/instal interaktif (di luar T14-QA; exe rilis dipakai langsung), mode Tailscale/HTTPS, uji HP.
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-19: **LULUS.** Commit ae5a5d0 hanya menyentuh file tugas + 8 PNG di `t14-qa-assets/` (tidak ada kode). Ke-17 butir terisi dengan bukti; aturan keamanan dipatuhi (port 8782, scratch, tanpa order, state pengguna dipulihkan). Temuan: B1 (mode pinjam menunggu 60 dtk bila port diduduki proses lain + ekor log basi) dan B2 (jendela terminimalkan, penyebab belum pasti) masuk TODOS; B3 (legenda grid 4 menimpa candle) masuk TODOS sebagai kosmetik UI umum; B4 tidak berdampak. Tahap 14 selesai di PC.
