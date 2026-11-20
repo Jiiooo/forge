@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import csv
+import dataclasses
 import io
 import sys
 import json
@@ -39,6 +40,7 @@ from .auth import COOKIE, SESSION_S, Auth, LoginError
 from .config import Settings
 from .drawings import DrawingConflict, DrawingError, DrawingStore, symbol_key
 from . import journal_stats as journal_stats_mod
+from . import terminals
 from .journal import JournalStore, JournalSync, NoteConflict
 from .sltp import SltpTracker, command_lookup_from_db
 from .layouts import LayoutConflict, LayoutError, LayoutStore, LayoutTooLarge
@@ -231,7 +233,10 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        nonlocal settings
         registry = Registry(settings.db_path)
+        if settings.terminals_dir is None:     # T15-5: folder terminal aman bila drive D: tidak ada
+            settings = dataclasses.replace(settings, terminals_dir=terminals.resolve_dir(registry, settings.db_path))
         file_specs = load_accounts_file(settings.accounts_file)
         specs = registry.sync_accounts_file(file_specs)
         metrics = MetricsLogger(settings.metrics_dir, {s.id: s.terminal_path for s in specs},
@@ -435,6 +440,37 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         # Secure bila halaman dibuka lewat HTTPS (D5): Origin https DAN terdaftar. Header X-Forwarded-* tidak dipercaya.
         response.set_cookie(COOKIE, token, max_age=SESSION_S, httponly=True, samesite="strict", path="/",
                             secure=is_https(request))
+        return {"ok": True}
+
+    def direct_local(request: Request) -> bool:
+        """Klien loopback langsung: bukan lewat proxy (tailscale serve menambah header) dan Origin (bila ada) lokal."""
+        host = request.client.host if request.client else ""
+        if host not in ("127.0.0.1", "::1") or any(h in request.headers for h in PROXY_HEADERS):
+            return False
+        origin = request.headers.get("origin")
+        return origin is None or (origin in settings.allowed_origins and not is_https(request))
+
+    @public.get("/auth/state")
+    def auth_state(request: Request) -> dict:
+        has = st["auth"].has_password()
+        return {"has_password": has, "can_setup": (not has) and direct_local(request)}
+
+    def csrf_early(request: Request) -> None:      # require_csrf didefinisikan di bawah; dependensi ini jalan sebelum body diparse
+        require_csrf(request)
+
+    @public.post("/auth/setup", dependencies=[Depends(csrf_early)])
+    def auth_setup(request: Request, response: Response, body: dict = Body(...)) -> dict:
+        """Password pertama dari layar aplikasi: hanya bila belum ada password dan permintaan langsung dari PC ini."""
+        if not direct_local(request):
+            raise HTTPException(403, "Password pertama hanya bisa dibuat langsung di PC ini.")
+        password = body.get("password")
+        if not isinstance(password, str) or not password:
+            raise HTTPException(422, "Password wajib diisi")
+        try:
+            token = st["auth"].first_setup(password)
+        except LoginError as e:
+            raise HTTPException(e.status, e.message)
+        response.set_cookie(COOKIE, token, max_age=SESSION_S, httponly=True, samesite="strict", path="/", secure=False)
         return {"ok": True}
 
     # Health lokal untuk watchdog (T6-1): tanpa sesi, hanya klien loopback langsung. Lewat `tailscale serve` klien juga
@@ -732,6 +768,30 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     def admin_call(exc: AdminError) -> HTTPException:
         detail: Any = {"message": exc.message, **exc.extra} if exc.extra else exc.message
         return HTTPException(exc.status, detail)
+
+    @api.get("/terminals/setup")
+    def terminals_setup_state() -> dict:
+        root = settings.terminals_dir
+        ready = terminals.template_ready(root)
+        return {"template_ok": ready, "installed": [] if ready else terminals.find_installed()}
+
+    @api.post("/terminals/setup", dependencies=[Depends(require_csrf)])
+    async def terminals_setup(request: Request, body: dict = Body(...)) -> dict:
+        """Siapkan template terminal dari MetaTrader 5 terpasang. Sumber hanya boleh salah satu hasil pencarian (dibaca saja)."""
+        if not direct_local(request):
+            raise HTTPException(403, "Persiapan hanya bisa dilakukan langsung di PC ini.")
+        source = body.get("source")
+        if not isinstance(source, str) or not source:
+            raise HTTPException(422, "Pilih MetaTrader 5 yang akan dipakai.")
+        allowed = {terminals.norm_path(i["path"]): i["path"] for i in terminals.find_installed()}
+        chosen = allowed.get(terminals.norm_path(source))
+        if chosen is None:
+            raise HTTPException(422, "MetaTrader 5 itu tidak ditemukan. Tekan 'Periksa lagi'.")
+        try:
+            await asyncio.to_thread(terminals.make_template, chosen, settings.terminals_dir)
+        except (terminals.TerminalError, OSError) as e:
+            raise HTTPException(409, str(e))
+        return {"template_ok": terminals.template_ready(settings.terminals_dir), "installed": []}
 
     @api.get("/accounts/pending")
     def pending_status() -> dict | None:

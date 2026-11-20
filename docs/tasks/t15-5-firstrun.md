@@ -50,5 +50,17 @@ pytest: auth setup (5 kasus), find_installed (folder palsu), make_template (bers
 - Keputusan pengguna yang dibutuhkan: tidak ada selain persetujuan rencana.
 
 ## Laporan (diisi pelaksana)
+**Dikerjakan (A, B, C, keamanan, tes):**
+- A: `GET /api/auth/state`, `POST /api/auth/setup` (CSRF dependensi jalan lebih dulu, `Auth.first_setup` atomik dengan kunci + 409). `direct_local`: client loopback, tanpa header proxy `PROXY_HEADERS`, Origin (bila ada) lokal dan bukan https. Pesan 503 login diganti ramah. `Login.tsx`: layar "Buat password aplikasi" (dua kolom, cek cocok dan minimal 8), dari HP "Buka TradeDesk di PC terlebih dahulu...", 409 pindah ke layar masuk.
+- B: `terminals.find_installed`, `make_template` (port Python: tanpa `Bases`/`logs`/`Tester`/`MQL5\Logs`/`Profiles\Charts`/`accounts.dat`, `Login=`/`Server=` dikosongkan UTF-16 BOM, lewat `.partial`, `template_problems` setelahnya, cek disk, sumber hanya dibaca). `GET/POST /api/terminals/setup` (login + CSRF + loopback; `source` harus salah satu hasil `find_installed`, bukan path bebas). `TerminalSetup.tsx` dipakai `EmptyAccounts` (langkah 1/2, tombol Periksa lagi, tautan unduh, Tambah akun nonaktif sampai siap) dan `AddAccountDialog` (galat template → teks ramah + langkah Siapkan). Skrip PS `make-terminal-template.ps1` tidak diubah (untuk repo).
+- C: `Settings.terminals_dir` kini `None` bila env tidak ada; server memilih saat start lewat `terminals.resolve_dir` (tersimpan > `D:\MT5` bila ada > `<folder data>\terminals`) dan menyimpannya di DB (key `terminals.dir`).
+- Versi 0.15.1 (`tauri.conf.json`, `Cargo.toml`), panduan §17 dan instalasi §13 diperbarui.
+
+**Bukti:**
+- pytest penuh: 1139 lulus (`tests/test_firstrun.py` 19 tes: setup normal, 409, 6 header proxy, non-loopback, Origin asing, CSRF/validasi, find_installed, make_template bersih + sumber tidak berubah + gagal tanpa setengah folder + penolakan, resolve_dir, env menang, API setup terminal). Vitest 803 lulus, `tsc -b` bersih.
+- Uji nyata port 8782 (DB, accounts, metrik, terminals di scratch; MT5 terpasang `C:\Program Files\MetaTrader 5 EXNESS` hanya dibaca): layar buat password di UI → langsung masuk (sesi bertahan setelah muat ulang) → layar kosong menemukan MT5 → **Siapkan** → template 255 MB bersih (`template_problems` = [], tanpa `accounts.dat`) → Tambah akun "uji-baru" sampai terminal salinan terbuka dan dialog menunggu login → Batal: terminal ditutup, folder dihapus, tersisa `_template` saja, tak ada `terminal64.exe` berjalan. Login akun demo di dialog tidak dilakukan (butuh kredensial; tidak ada order). Server 8782 dimatikan; port 8000, DB asli, `%APPDATA%`, `D:\MT5` tidak disentuh.
+- Perbaikan tampilan saat uji: kolom `.splash-col` agar langkah tersusun ke bawah.
+
+**Catatan untuk review:** `Settings.terminals_dir` jadi `Path | None` (tes/skrip yang mengakses langsung sudah disesuaikan: `t7a2_check.py`). `lifespan` memakai `nonlocal settings` untuk mengganti salinan Settings yang sudah terisi folder terminal.
 
 ## Review (diisi perancang)

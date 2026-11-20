@@ -26,7 +26,8 @@ class Settings:
     port: int = field(default_factory=lambda: int(os.environ.get("TRADEDESK_PORT", "8000")))
     db_path: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_DB", BACKEND_DIR / "data" / "tradedesk.db")))
     accounts_file: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_ACCOUNTS", BACKEND_DIR / "accounts.json")))
-    terminals_dir: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_TERMINALS_DIR", r"D:\MT5")))
+    # None = dipilih otomatis saat server start (terminals.resolve_dir); env TRADEDESK_TERMINALS_DIR selalu menang.
+    terminals_dir: Path | None = field(default_factory=lambda: Path(v) if (v := os.environ.get("TRADEDESK_TERMINALS_DIR")) else None)
     metrics_dir: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_METRICS", BACKEND_DIR / "metrics")))
     frontend_dist: Path = field(default_factory=lambda: Path(os.environ.get("TRADEDESK_FRONTEND", FRONTEND_DIST)))
     public_origins: tuple[str, ...] = field(default_factory=lambda: _list("TRADEDESK_PUBLIC_ORIGINS"))

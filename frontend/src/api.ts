@@ -201,6 +201,10 @@ export class ApiError extends Error {
   constructor(status: number, message: string, extra: Record<string, unknown> = {}) { super(message); this.status = status; this.extra = extra }
 }
 
+export class SetupExists extends Error {}
+export interface InstalledTerminal { name: string; path: string; broker: string }
+export interface TerminalsSetup { template_ok: boolean; installed: InstalledTerminal[] }
+
 let onUnauthorized: () => void = () => {}
 /** Dipanggil saat sesi habis (401 atau WS ditutup 1008): App kembali ke halaman login. */
 export function setUnauthorizedHandler(f: () => void) { onUnauthorized = f }
@@ -339,6 +343,26 @@ export const api = {
       throw new Error(r.status >= 500 ? `Server error (${r.status}): ${detail || 'tanpa keterangan'}` : (detail || `Gagal masuk (${r.status})`))
     }
   },
+  async authState(): Promise<{ has_password: boolean; can_setup: boolean }> {
+    const r = await netFetch('/api/auth/state', { credentials: 'same-origin' })
+    if (!r.ok) throw new Error(`Gagal memeriksa status (${r.status})`)
+    return r.json()
+  },
+  /** Password pertama (hanya dari PC ini, hanya bila belum ada password). Sukses = langsung masuk. */
+  async setupPassword(password: string): Promise<void> {
+    const r = await netFetch('/api/auth/setup', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-TradeDesk': '1' },
+      body: JSON.stringify({ password }),
+    })
+    if (!r.ok) {
+      let detail = ''
+      try { const d = (await r.json()).detail; if (typeof d === 'string') detail = d } catch { /* abaikan */ }
+      if (r.status === 409) throw new SetupExists(detail || 'Password sudah dibuat. Silakan masuk.')
+      throw new Error(detail || `Gagal membuat password (${r.status})`)
+    }
+  },
+  terminalsSetup: () => req<TerminalsSetup>('GET', '/terminals/setup'),
+  setupTerminals: (source: string) => req<TerminalsSetup>('POST', '/terminals/setup', { source }, true),
   journal,
   logout: () => req<{ ok: boolean }>('POST', '/logout', {}, true),
   me: () => req<{ ok: boolean }>('GET', '/me'),

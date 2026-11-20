@@ -95,6 +95,112 @@ def copy_template(root: str | os.PathLike, account_id: str, min_free_bytes: int 
     return (dest / EXE_NAME).resolve()
 
 
+LEGACY_DIR = r"D:\MT5"
+DIR_SETTING = "terminals.dir"
+# Dikecualikan saat membuat template: identitas/riwayat akun lama dan data berat yang dibuat ulang terminal.
+_SKIP_DIRS = {"bases", "logs", "tester", "mql5\\logs", "profiles\\charts"}
+_SKIP_FILES = {"config\\accounts.dat"}
+
+
+def resolve_dir(registry, db_path: str | os.PathLike, legacy: str | None = None) -> Path:
+    """Folder terminal: tersimpan > D:\\MT5 lama (hanya bila sudah ada) > <folder data>\\terminals. Dipilih sekali lalu disimpan."""
+    saved = registry.get_setting(DIR_SETTING)
+    if isinstance(saved, str) and saved:
+        return Path(saved)
+    legacy = legacy or LEGACY_DIR
+    chosen = Path(legacy) if Path(legacy).is_dir() else Path(db_path).parent / "terminals"
+    registry.set_setting(DIR_SETTING, str(chosen))
+    return chosen
+
+
+def template_ready(root: str | os.PathLike) -> bool:
+    return not template_problems(Path(root) / TEMPLATE_NAME)
+
+
+def find_installed(env: dict | None = None) -> list[dict]:
+    """MetaTrader 5 yang terpasang di lokasi standar (hanya dibaca). Tiap item: name, path (folder), broker."""
+    env = os.environ if env is None else env
+    bases = []
+    for key in ("ProgramFiles", "ProgramFiles(x86)"):
+        if env.get(key):
+            bases.append(Path(env[key]))
+    if env.get("LOCALAPPDATA"):
+        bases.append(Path(env["LOCALAPPDATA"]) / "Programs")
+    found: list[dict] = []
+    seen: set[str] = set()
+    for base in bases:
+        try:
+            exes = list(base.glob(f"*/{EXE_NAME}"))
+        except OSError:
+            continue
+        for exe in exes:
+            folder = exe.parent
+            key = norm_path(folder)
+            if key in seen or not exe.is_file():
+                continue
+            seen.add(key)
+            broker = re.sub(r"(?i)^metatrader\s*5?\s*", "", folder.name).strip() or "MetaTrader 5"
+            found.append({"name": folder.name, "path": str(folder), "broker": broker})
+    return found
+
+
+def _ignore_for(src: Path) -> Callable:
+    def ignore(dirpath: str, names: list[str]) -> list[str]:
+        rel = os.path.normcase(os.path.relpath(dirpath, src))
+        rel = "" if rel == "." else rel + "\\"
+        out = []
+        for n in names:
+            r = rel + n.lower()
+            if r in _SKIP_DIRS or r in _SKIP_FILES:
+                out.append(n)
+        return out
+    return ignore
+
+
+def _blank_login(ini: Path) -> None:
+    text = _read_ini(ini)
+    lines = []
+    for line in text.splitlines():
+        m = re.match(r"^\s*(Login|Server)\s*=", line, re.IGNORECASE)
+        lines.append(f"{m.group(1)}=" if m else line)
+    ini.write_bytes(b"\xff\xfe" + ("\r\n".join(lines) + "\r\n").encode("utf-16-le"))   # MT5 membaca UTF-16 LE ber-BOM
+
+
+def make_template(source: str | os.PathLike, root: str | os.PathLike, min_free_bytes: int = MIN_FREE_BYTES,
+                  disk_usage: Callable = shutil.disk_usage) -> Path:
+    """Salin MT5 terpasang jadi `<root>\\_template` bersih (tanpa login lama). Sumber hanya dibaca; hasil lewat `.partial`."""
+    src = Path(source)
+    root_p = Path(root)
+    if not (src / EXE_NAME).is_file():
+        raise TerminalError("Aplikasi MetaTrader 5 tidak ditemukan di lokasi itu.")
+    dest = root_p / TEMPLATE_NAME
+    if dest.exists():
+        raise TerminalError("Persiapan sudah pernah dibuat di komputer ini.")
+    n_src, n_root = norm_path(src), norm_path(root_p)
+    if n_root == n_src or n_root.startswith(n_src + os.sep):
+        raise TerminalError("Folder tujuan tidak boleh berada di dalam MetaTrader 5.")
+    root_p.mkdir(parents=True, exist_ok=True)
+    free = disk_usage(root_p).free
+    if free < min_free_bytes:
+        raise TerminalError(f"Ruang penyimpanan kurang: tersisa {free // 1024 ** 2} MB, butuh minimal {min_free_bytes // 1024 ** 2} MB.")
+    partial = root_p / f".{TEMPLATE_NAME}.partial"
+    if partial.exists():
+        shutil.rmtree(partial, ignore_errors=True)
+    try:
+        shutil.copytree(src, partial, ignore=_ignore_for(src))
+        ini = partial / "Config" / "common.ini"
+        if ini.is_file():
+            _blank_login(ini)
+        problems = template_problems(partial)
+        if problems:
+            raise TerminalError("Persiapan gagal karena salinan belum bersih: " + "; ".join(problems))
+        partial.rename(dest)
+    except BaseException:
+        shutil.rmtree(partial, ignore_errors=True)
+        raise
+    return dest
+
+
 def find_processes(terminal_path: str | os.PathLike) -> list:
     """Proses yang exe-nya persis terminal_path (terminal portable milik satu akun)."""
     try:

@@ -16,7 +16,7 @@ from tradedesk import probe, terminals  # noqa: E402
 from tradedesk.config import Settings  # noqa: E402
 from tradedesk.mt5gw import RealGateway  # noqa: E402
 
-ROOT = Settings().terminals_dir
+ROOT = Settings().terminals_dir or Path(r"D:\MT5")
 NEW_ID = "t7a2-check"
 SPIKE = ROOT / "t7a0-spike" / "terminal64.exe"
 EXPECT_SPIKE_LOGIN = 10000003

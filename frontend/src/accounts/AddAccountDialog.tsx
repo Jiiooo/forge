@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { api, type PendingAccount } from '../api'
 import { Modal } from '../components/Modal'
 import { Button } from '../components/Button'
+import { TerminalSetup } from './TerminalSetup'
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{2,31}$/
 const ACTIVE = ['COPYING', 'WAITING_LOGIN', 'IDENTIFIED']
+const NEEDS_SETUP_RE = /template terminal|tidak ada di template|_template/i
 const END_TEXT: Record<string, string> = {
   ADDED: 'Akun berhasil ditambahkan.',
   CANCELLED: 'Penambahan dibatalkan; terminal ditutup dan folder dihapus.',
@@ -72,6 +74,13 @@ export function AddAccountDialog({ onClose, onAdded }: { onClose: () => void; on
           <span className={`badge ${real ? 'real' : 'demo'}`}>{flow.identity.trade_mode.toUpperCase()}</span>
         </p>
         {real && <p className="error">Trading di akun real masih terkunci; dibuka di langkah terpisah.</p>}
+      </>
+    )
+  } else if (flow.state === 'FAILED' && NEEDS_SETUP_RE.test(flow.detail)) {
+    body = (
+      <>
+        <p>TradeDesk belum disiapkan memakai MetaTrader 5 di komputer ini. Selesaikan langkah di bawah, lalu coba lagi.</p>
+        <TerminalSetup onReady={() => setFlow(null)} />
       </>
     )
   } else {

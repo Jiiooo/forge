@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import threading
 import time
 from collections import defaultdict, deque
 from typing import Callable
@@ -43,6 +44,7 @@ class Auth:
         self.registry = registry
         self.now = now
         self.fails: dict[str, deque[float]] = defaultdict(deque)
+        self._setup_lock = threading.Lock()
 
     # ---------- password ----------
     def has_password(self) -> bool:
@@ -53,6 +55,19 @@ class Auth:
             raise ValueError(f"Password minimal {MIN_PASSWORD_LEN} karakter")
         self.registry.set_setting(PASSWORD_KEY, _hasher.hash(password))
         self.registry.purge_sessions(now=2**62)  # ganti password = semua sesi lama keluar
+
+    def first_setup(self, password: str) -> str:
+        """Password pertama lewat UI. Atomik: hanya bila belum ada password. Mengembalikan token sesi (langsung masuk)."""
+        with self._setup_lock:
+            if self.has_password():
+                raise LoginError(409, "Password sudah dibuat. Silakan masuk.")
+            try:
+                self.set_password(password)
+            except ValueError as e:
+                raise LoginError(422, str(e))
+            token = secrets.token_urlsafe(32)
+            self.registry.create_session(token_hash(token), int(self.now()) + SESSION_S)
+            return token
 
     def _verify(self, password: str) -> bool:
         stored = self.registry.get_setting(PASSWORD_KEY)
@@ -72,7 +87,7 @@ class Auth:
 
     def login(self, password: str, ip: str) -> str:
         if not self.has_password():
-            raise LoginError(503, "Password aplikasi belum diset. Lihat panduan §17 (aplikasi terpasang) atau jalankan `python -m tradedesk.auth set-password` dari folder backend (repo).")
+            raise LoginError(503, "Password aplikasi belum dibuat. Buka TradeDesk di PC ini untuk membuatnya.")
         q = self._prune(ip)
         if len(q) >= MAX_FAILS:
             raise LoginError(429, "Terlalu banyak percobaan gagal. Coba lagi dalam 5 menit.")

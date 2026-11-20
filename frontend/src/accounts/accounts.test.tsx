@@ -34,12 +34,46 @@ describe('StatusPanel akun', () => {
 })
 
 describe('EmptyAccounts', () => {
-  it('menampilkan tombol Tambah akun yang membuka dialog, tanpa teks accounts.example.json', () => {
+  const mt = { name: 'MetaTrader 5 EXNESS', path: 'C:/Program Files/MetaTrader 5 EXNESS', broker: 'EXNESS' }
+
+  it('MT5 belum terpasang: langkah 1 + Periksa lagi, Tambah akun nonaktif', async () => {
+    const spy = vi.spyOn(api, 'terminalsSetup').mockResolvedValue({ template_ok: false, installed: [] })
     const { container } = render(<EmptyAccounts onAdded={() => {}} />)
+    expect(await screen.findByText(/Pasang aplikasi MetaTrader 5/)).toBeTruthy()
     expect(container.textContent).not.toContain('accounts.example.json')
+    expect((screen.getByText('Tambah akun') as HTMLButtonElement).disabled).toBe(true)
+    spy.mockResolvedValue({ template_ok: false, installed: [mt] })
+    fireEvent.click(screen.getByRole('button', { name: 'Periksa lagi' }))
+    expect(await screen.findByText('Siapkan')).toBeTruthy()
+  })
+
+  it('MT5 ada tapi belum disiapkan: Siapkan → Tambah akun aktif → dialog terbuka', async () => {
+    vi.spyOn(api, 'terminalsSetup').mockResolvedValue({ template_ok: false, installed: [mt] })
+    const setup = vi.spyOn(api, 'setupTerminals').mockResolvedValue({ template_ok: true, installed: [] })
+    render(<EmptyAccounts onAdded={() => {}} />)
+    fireEvent.click(await screen.findByText('Siapkan'))
+    await waitFor(() => expect((screen.getByText('Tambah akun') as HTMLButtonElement).disabled).toBe(false))
+    expect(setup).toHaveBeenCalledWith(mt.path)
+    fireEvent.click(screen.getByText('Tambah akun'))
+    expect(screen.getByLabelText('Nama akun')).toBeTruthy()
+  })
+
+  it('sudah siap: langsung bisa Tambah akun', async () => {
+    vi.spyOn(api, 'terminalsSetup').mockResolvedValue({ template_ok: true, installed: [] })
+    render(<EmptyAccounts onAdded={() => {}} />)
+    await waitFor(() => expect((screen.getByText('Tambah akun') as HTMLButtonElement).disabled).toBe(false))
     expect(screen.getByText(/Belum ada akun/)).toBeTruthy()
     fireEvent.click(screen.getByText('Tambah akun'))
     expect(screen.getByLabelText('Nama akun')).toBeTruthy()
+  })
+
+  it('galat gagal Siapkan tampil sebagai pesan, tanpa jalan buntu', async () => {
+    vi.spyOn(api, 'terminalsSetup').mockResolvedValue({ template_ok: false, installed: [mt] })
+    vi.spyOn(api, 'setupTerminals').mockRejectedValue(new Error('Ruang penyimpanan kurang'))
+    render(<EmptyAccounts onAdded={() => {}} />)
+    fireEvent.click(await screen.findByText('Siapkan'))
+    expect((await screen.findByRole('alert')).textContent).toContain('Ruang penyimpanan kurang')
+    expect((screen.getByText('Siapkan') as HTMLButtonElement).disabled).toBe(false)
   })
 })
 
@@ -100,11 +134,11 @@ describe('AddAccountDialog', () => {
   })
 
   it('state akhir gagal menampilkan detail dan tanpa tombol Batal', async () => {
-    vi.spyOn(api, 'startAddAccount').mockResolvedValue(pend({ state: 'FAILED', detail: 'Template terminal tidak bersih' }))
+    vi.spyOn(api, 'startAddAccount').mockResolvedValue(pend({ state: 'FAILED', detail: 'Ruang disk kurang' }))
     render(<AddAccountDialog onClose={() => {}} onAdded={() => {}} />)
     typeName('baru')
     fireEvent.click(screen.getByText('Mulai'))
-    await screen.findByText('Template terminal tidak bersih')
+    await screen.findByText('Ruang disk kurang')
     expect(screen.queryByText('Batal')).toBeNull()
   })
 
@@ -173,5 +207,18 @@ describe("WS accounts_changed", () => {
     off()
     ;(live as unknown as { onMessage: (e: object) => void }).onMessage({ type: "accounts_changed" })
     expect(l).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('AddAccountDialog galat template', () => {
+  it('template belum ada → teks ramah + langkah siapkan, tanpa pesan teknis; siap → kembali ke isian', async () => {
+    vi.spyOn(api, 'startAddAccount').mockResolvedValue(pend({ state: 'FAILED', detail: 'Template terminal tidak bersih: terminal64.exe tidak ada di template' }))
+    vi.spyOn(api, 'terminalsSetup').mockResolvedValue({ template_ok: false, installed: [] })
+    const { container } = render(<AddAccountDialog onClose={() => {}} onAdded={() => {}} />)
+    typeName('baru')
+    fireEvent.click(screen.getByText('Mulai'))
+    expect(await screen.findByText(/belum disiapkan memakai MetaTrader 5/)).toBeTruthy()
+    expect(container.textContent).not.toContain('terminal64.exe')
+    expect(await screen.findByText(/Pasang aplikasi MetaTrader 5/)).toBeTruthy()
   })
 })

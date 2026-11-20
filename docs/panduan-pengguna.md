@@ -562,20 +562,18 @@ Server gagal start dengan pesan alamat sudah dipakai. Biasanya server TradeDesk 
 
 Aplikasi desktop (Tauri/WebView2) membuka TradeDesk di jendela sendiri dengan ikon di taskbar, tanpa jendela PowerShell. Isinya UI yang sama dengan browser.
 
-**Pasang (installer mandiri, Tahap 15).** Jalankan `TradeDesk_0.15.0_x64-setup.exe` (±29 MB; hasil `desktop\build-bundle.ps1` di `desktop\src-tauri\target\release\bundle\nsis\`, atau salinan dari PC lama). Installer membawa runtime Python, backend, dan UI sendiri, jadi **tidak butuh repo atau venv**. Pemasangan per-user, **tanpa admin**, ±115 MB di `%LOCALAPPDATA%\TradeDesk`, dan membuat shortcut **TradeDesk** di Desktop dan Start Menu. Karena belum ditandatangani, Windows SmartScreen bisa menampilkan "unknown publisher": pilih **More info → Run anyway**. Terminal MT5 tetap dipasang dan dimasuki sendiri.
+**Pasang (installer mandiri, Tahap 15).** Jalankan `TradeDesk_0.15.1_x64-setup.exe` (±29 MB; hasil `desktop\build-bundle.ps1` di `desktop\src-tauri\target\release\bundle\nsis\`, atau salinan dari PC lama). Installer membawa runtime Python, backend, dan UI sendiri, jadi **tidak butuh repo atau venv**. Pemasangan per-user, **tanpa admin**, ±115 MB di `%LOCALAPPDATA%\TradeDesk`, dan membuat shortcut **TradeDesk** di Desktop dan Start Menu. Karena belum ditandatangani, Windows SmartScreen bisa menampilkan "unknown publisher": pilih **More info → Run anyway**. Terminal MT5 tetap dipasang dan dimasuki sendiri.
 > Shortcut baru memakai nama yang sama dengan shortcut launcher lama, jadi **menimpanya** di lokasi yang sama (dan ikut terhapus saat uninstall). Launcher lama bisa dipasang ulang kapan saja (lihat "Cadangan launcher lama").
 
 **Data aplikasi.** Di mode installer, database, akun, kunci push, dan backup ada di `%APPDATA%\TradeDesk\data` (di luar folder instalasi, jadi update dan copot tidak menyentuhnya). Backup otomatis di `%APPDATA%\TradeDesk\data\backups`.
 
 **Pertama kali dibuka.**
 - Bila `%APPDATA%\TradeDesk\desktop.json` punya `backend_dir` ke folder `backend` lama yang berisi `data\tradedesk.db`, dan data baru masih kosong, splash menawarkan **Salin data** (DB, akun, kunci push, metrik disalin; folder lama tidak diubah) atau **Mulai kosong**. Setelah Salin data, password lama tetap berlaku.
-- **Mulai kosong** (atau laptop baru tanpa data lama): server naik dengan DB kosong, dan UI belum punya alur setel password pertama (login menjawab "Password aplikasi belum diset"). Tutup aplikasi, lalu setel dari PowerShell:
-```
-cd "$env:LOCALAPPDATA\TradeDesk\backend"
-$env:TRADEDESK_DB="$env:APPDATA\TradeDesk\data\tradedesk.db"
-..\runtime\python.exe -I -m tradedesk.auth set-password
-```
-  Buka aplikasi lagi, masuk, lalu di layar kosong tekan **Tambah akun** (dialog yang sama dengan panel Status) untuk menambah akun dari terminal MT5 yang sudah login.
+- **Mulai kosong** (atau laptop baru tanpa data lama), semuanya dari dalam aplikasi, tanpa PowerShell:
+  1. **Buat password.** Layar pertama meminta password baru dua kali (minimal 8 karakter). Ini password untuk membuka TradeDesk, bukan password akun broker. Setelah disimpan Anda langsung masuk. Layar ini hanya muncul di PC itu sendiri dan hanya selama belum ada password; dari HP akan diminta membuka TradeDesk di PC dulu.
+  2. **Siapkan MetaTrader 5.** Di layar "Belum ada akun": bila MetaTrader 5 belum terpasang, pasang dari broker Anda (ada tautan unduh), lalu tekan **Periksa lagi**. Bila sudah terpasang, tekan **Siapkan** (aplikasi MetaTrader 5 Anda tidak diubah; TradeDesk membuat salinannya sendiri).
+  3. **Tambah akun.** Tombol menyala setelah langkah 2; ikuti dialog untuk login akun di terminal yang terbuka.
+  Tempat terminal TradeDesk: `D:\MT5` bila folder itu sudah ada (pengguna lama), selain itu `%APPDATA%\TradeDesk\data\terminals`. Pilihan disimpan, tidak berpindah-pindah.
 - Mode installer tidak lagi meminta memilih folder `backend`. Akses HP lewat Tailscale dari mode installer belum didukung (TODOS); untuk HP tetap jalankan `run-tailscale.ps1` dari repo.
 
 **Update.** Tutup aplikasi TradeDesk sebelum menjalankan installer versi baru; bila masih terbuka, installer menutupnya otomatis (server dan terminal MT5 ikut mati) dan tidak membukanya lagi. Jalankan installer di atas yang lama: file program lama dihapus bersih, data tetap.
