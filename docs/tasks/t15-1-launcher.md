@@ -40,3 +40,5 @@ Aplikasi desktop bisa menjalankan server dari **tata letak bundel** (Python embe
 - Belum diuji: exe Tauri sungguhan dalam mode bundel (butuh resource terinstal, T15-3).
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-20: **LULUS.** Diff hanya di file Lingkup (`launch-desktop.ps1`, `config.rs`, `main.rs`). Urutan resolve dan `data_dir` benar dan teruji (5 tes Rust baru); mode repo tidak berubah (DryRun hanya menambah baris info). Data mode bundel mengikuti folder `desktop.json` sehingga uji dengan `TRADEDESK_DESKTOP_CONFIG` aman. Keputusan pelaksana diterima: Tailscale dimatikan di mode bundel sampai `run-tailscale.ps1` mendukung runtime (dibawa ke T15-3 atau TODOS). Belum terbukti: exe Tauri mode bundel sungguhan (T15-3/T15-QA); worker MT5 dari bundel sudah terbukti di T15-0.
