@@ -64,3 +64,5 @@ pytest: auth setup (5 kasus), find_installed (folder palsu), make_template (bers
 **Catatan untuk review:** `Settings.terminals_dir` jadi `Path | None` (tes/skrip yang mengakses langsung sudah disesuaikan: `t7a2_check.py`). `lifespan` memakai `nonlocal settings` untuk mengganti salinan Settings yang sudah terisi folder terminal.
 
 ## Review (diisi perancang)
+
+Opus `/review`, 2026-11-20: **LULUS.** Keamanan setup password: hanya bila belum ada password (kunci + cek atomik, 409 bila sudah ada), hanya klien loopback langsung tanpa header proxy apa pun (`tailscale serve` → 403; mode `-AllowHttp` klien 100.x → 403), Origin asing → 403, CSRF wajib; tes untuk tiap jalur ada (`test_firstrun.py`). Setup terminal: login + CSRF + loopback, sumber hanya dari hasil `find_installed` (bukan path bebas dari klien), template diperiksa `template_problems`, gagal tidak meninggalkan `.partial`. `terminals_dir` dipilih sekali lalu disimpan; `D:\MT5` lama tetap dipakai bila ada, jadi akun pengguna tidak berpindah. Tidak ada perubahan pada kunci real/order. Teks UI ramah. Installer 0.15.1 belum dipasang-uji (pengguna yang mencoba).
