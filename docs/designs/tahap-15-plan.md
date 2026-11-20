@@ -65,7 +65,8 @@ Temuan (sudah dimasukkan ke rencana di atas):
 - **F1 [CRITICAL] (9/10)** rencana awal menaruh data di `%LOCALAPPDATA%\TradeDesk\data`, padahal itu folder instalasi NSIS per-user (`t14-3-installer.md:90`: "Lokasi sebenarnya `%LOCALAPPDATA%\TradeDesk`"). Update/uninstall bisa menimpa atau menghapus DB. **Perbaikan:** data di `%APPDATA%\TradeDesk\data` (folder yang sudah memuat `desktop.json`).
 - **F2 [CRITICAL] (9/10)** `backend/tradedesk/mt5ind/_schema.py:9` `SPECS_PATH = Path(__file__).resolve().parents[3] / "shared" / "mt5_specs.json"`: bundel wajib membawa `shared/` bersaudara dengan `backend/`, atau alert/bot indikator MT5 gagal. **Perbaikan:** D5 menambah `resources/shared/`; T15-0 mengecek `import tradedesk.mt5ind` dari bundel.
 - **F3 [INFORMATIONAL] (9/10)** `launch-desktop.ps1:19` dan `:237` menulis `.venv\Scripts\python.exe` secara keras (path dan perintah jendela server), dan `:271` memeriksa `..rontend\dist`. T15-1 harus mengganti ketiganya lewat satu variabel `$py` (+ `TRADEDESK_FRONTEND`), bukan hanya baris 19. `Get-Terminals` (`:76`) mencocokkan `ExecutablePath` terminal, tidak terpengaruh.
-- **F4 [INFORMATIONAL] (8/10)** update di atas versi lama: file `.py` lama yang dihapus di versi baru bisa tertinggal di folder resource. T15-3: hook NSIS pre-install menghapus `resourcesackend	radedesk` dan `resourcesuntime` sebelum menyalin; T15-QA menguji update.
+- **F4 [INFORMATIONAL] (8/10)** update di atas versi lama: file `.py` lama yang dihapus di versi baru bisa tertinggal di folder resource. T15-3: hook NSIS pre-install menghapus `resourcesackend	radedesk` dan `resources
+untime` sebelum menyalin; T15-QA menguji update.
 - **F5 [INFORMATIONAL] (7/10)** dua sumber data (repo dev vs terinstal) pada port 8000: bila server repo menyala (autostart lama), aplikasi terinstal "meminjam" dan menampilkan data repo. Splash/menu ⚙ menampilkan lokasi DB aktif (`/api/health` sudah bisa ditambah field path? tidak: cukup tampilkan di splash dari env yang dioper). Dicatat di dokumen; tidak diblokir.
 - Supervisor memakai `mp.get_context("spawn")` (`supervisor.py:193`), cocok dengan Python embeddable selama `python314._pth` menyertakan `Lib\site-packages` dan `import site` (R2, dicek T15-0). Wheel cp314 untuk `MetaTrader5 5.0.6231`, numpy, cffi, cryptography sudah ada di `.venv` (Python 3.14.7), jadi R1 rendah.
 
@@ -79,5 +80,6 @@ Performa: tidak ada jalur panas baru; waktu start mungkin +1–2 dtk (unzip tida
 
 VERDICT: ENG CLEARED, menunggu keputusan pengguna D2/D3 dan ukuran installer.
 
-**UNRESOLVED DECISIONS:**
-- D3: salin data lama dari repo ke `%APPDATA%\TradeDesk\data` saat pertama buka (rekomendasi) atau tetap pakai data di folder repo.
+Keputusan pengguna (2026-11-20): D3 = A, data lama disalin otomatis (dengan konfirmasi di splash) ke `%APPDATA%\TradeDesk\data`.
+
+NO UNRESOLVED DECISIONS
