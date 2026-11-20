@@ -13,11 +13,25 @@
 #                   Sinyal stop: file data\desktop-stop-<port> muncul, atau stdin ditutup.
 # Urutan stop server milik launcher (D2=A): (1) matikan proses python/shell server TANPA terminal64.exe (agar worker tidak menyalakan
 #   ulang MT5), (2) tutup terminal terdaftar dengan rapi (CloseMainWindow, Kill setelah 5 dtk), (3) sapu sisa pohon.
-param([int]$Port = 8000, [switch]$DryRun, [switch]$KeepTerminals, [switch]$Headless, [switch]$SelfTestPidReuse)
+#   -DataDir        (T15-1, mode bundel) folder data: DB, accounts.json, metrics, log, profil, file stop. Tanpa ini = backend\data (mode repo).
+#                   Python dipilih otomatis: ..\runtime\python.exe (bundel Tahap 15, dengan -I) bila ada, selain itu .venv\Scripts\python.exe.
+param([int]$Port = 8000, [switch]$DryRun, [switch]$KeepTerminals, [switch]$Headless, [switch]$SelfTestPidReuse, [Alias('DataDir')][string]$DataDirArg = '')   # PowerShell tidak peka huruf besar: nama internal $dataDir sudah dipakai
 $ErrorActionPreference = 'Stop'
 $backend = $PSScriptRoot
-$py = Join-Path $backend '.venv\Scripts\python.exe'
-$dataDir = Join-Path $backend 'data'
+$bundlePy = Join-Path $backend '..\runtime\python.exe'
+$isBundle = Test-Path $bundlePy
+$py = if ($isBundle) { (Resolve-Path $bundlePy).Path } else { Join-Path $backend '.venv\Scripts\python.exe' }
+$pyFlags = if ($isBundle) { '-I ' } else { '' }
+$frontendDist = Join-Path $backend '..\frontend\dist'
+$dataDir = if ($DataDirArg) { $DataDirArg } else { Join-Path $backend 'data' }
+if ($DataDirArg) {
+    # Env data disetel sebelum Get-TerminalPaths/Start-Server (anak proses mewarisi); backup/log ikut db_path.parent.
+    if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $dataDir | Out-Null }
+    $env:TRADEDESK_DB = Join-Path $DataDir 'tradedesk.db'
+    $env:TRADEDESK_ACCOUNTS = Join-Path $DataDir 'accounts.json'
+    $env:TRADEDESK_METRICS = Join-Path $DataDir 'metrics'
+}
+if ($isBundle -and (Test-Path $frontendDist)) { $env:TRADEDESK_FRONTEND = (Resolve-Path $frontendDist).Path }
 $profileDir = Join-Path $dataDir 'desktop-profile'
 $logFile = Join-Path $dataDir ("launcher-server-$Port.log")
 $url = "http://127.0.0.1:$Port"
@@ -82,6 +96,7 @@ function Find-Browser {
       "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 function Test-TailscaleUp {
+    if ($isBundle) { return $false }    # run-tailscale.ps1 memakai .venv; mode bundel selalu mode PC
     if ($Port -ne 8000 -or -not (Test-Path $ts)) { return $false }
     $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try { return [bool]("$(& $ts ip -4 2>$null | Select-Object -First 1)".Trim()) } catch { return $false } finally { $ErrorActionPreference = $prev }
@@ -98,10 +113,13 @@ $paths = Get-TerminalPaths
 
 if ($DryRun) {
     Say "[DryRun] Port $Port, URL $url"
+    Say "[DryRun] Python: $py$(if ($isBundle) { ' (bundel embeddable, -I)' } else { ' (venv repo)' })"
+    Say "[DryRun] DataDir: $dataDir$(if ($DataDirArg) { ' (-DataDir)' } else { ' (default repo)' })"
+    foreach ($k in 'TRADEDESK_DB', 'TRADEDESK_ACCOUNTS', 'TRADEDESK_METRICS', 'TRADEDESK_FRONTEND') { Say "[DryRun] env $k = $([Environment]::GetEnvironmentVariable($k))" }
     switch ($mode) {
         'sudah-jalan' { Say '[DryRun] Keputusan: server SUDAH JALAN di port ini. Tidak menyalakan server baru dan TIDAK mematikan apa pun saat jendela ditutup.' }
         'tailscale'   { Say '[DryRun] Keputusan: server mati, Tailscale tersambung -> jalankan run-tailscale.ps1 di jendela minimized "TradeDesk server".' }
-        'pc'          { Say '[DryRun] Keputusan: server mati -> mode PC: .venv\Scripts\python -m tradedesk.api di jendela minimized "TradeDesk server".' }
+        'pc'          { Say "[DryRun] Keputusan: server mati -> mode PC: $py $($pyFlags)-m tradedesk.api di jendela minimized `"TradeDesk server`"." }
     }
     if ($Headless) { Say "[DryRun] -Headless: tanpa browser/splash; status STATUS ... ke stdout; sinyal stop = file data\desktop-stop-$Port atau stdin ditutup." }
     else { Say "[DryRun] Browser: $browser $($appArgs -join ' ')" }
@@ -234,7 +252,7 @@ function Invoke-Watchdog {
 
 function Start-Server {
     Remove-Item $logFile -ErrorAction SilentlyContinue
-    $inner = if ($mode -eq 'tailscale') { ".\run-tailscale.ps1" } else { ".\.venv\Scripts\python.exe -m tradedesk.api" }
+    $inner = if ($mode -eq 'tailscale') { ".\run-tailscale.ps1" } else { ("& '$py' $($pyFlags)-m tradedesk.api") }
     $cmd = "`$Host.UI.RawUI.WindowTitle='TradeDesk server'; Set-Location '$backend'; $inner 2>&1 | ForEach-Object { `"`$_`" } | Tee-Object -FilePath '$logFile'"
     $env:TRADEDESK_PORT = "$Port"
     Say "Menyalakan server (mode $mode)..."
@@ -267,8 +285,8 @@ try {
     if ($mode -eq 'sudah-jalan') {
         Say 'Server sudah jalan; launcher tidak akan mematikannya saat jendela ditutup.'
     } else {
-        if (-not (Test-Path $py)) { Show-Error 'TradeDesk' "Python venv tidak ditemukan: $py`nBuat venv backend dulu (lihat CLAUDE.md)."; exit 1 }
-        if (-not (Test-Path (Join-Path $backend '..\frontend\dist\index.html'))) {
+        if (-not (Test-Path $py)) { Show-Error 'TradeDesk' "Python tidak ditemukan: $py`nBuat venv backend dulu (lihat CLAUDE.md) atau pasang ulang aplikasi."; exit 1 }
+        if (-not (Test-Path (Join-Path $frontendDist 'index.html'))) {
             Show-Error 'TradeDesk' "Frontend belum di-build.`nJalankan: cd frontend; npm run build"; exit 1
         }
         $serverProc = Start-Server

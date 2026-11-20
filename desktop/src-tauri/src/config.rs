@@ -42,6 +42,30 @@ fn has_launcher(dir: &Path) -> bool {
     dir.join(LAUNCHER).is_file()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// Bundel Tahap 15: `resource_dir/backend` + `resource_dir/runtime/python.exe`; data di folder config (`<folder desktop.json>/data`).
+    Bundle,
+    /// Repo/dev: `backend_dir` dari desktop.json atau leluhur exe; data tetap `backend/data`.
+    Repo,
+}
+
+/// Folder data mode bundel = `data` di samping `desktop.json` (`%APPDATA%\TradeDesk\data`).
+pub fn data_dir(cfg_path: Option<&Path>) -> Option<PathBuf> {
+    cfg_path.and_then(|p| p.parent()).map(|p| p.join("data"))
+}
+
+/// Urutan: (a) bundel di resource_dir, (b) `backend_dir` config, (c) leluhur exe.
+pub fn resolve_backend(cfg: &DesktopConfig, resource_dir: Option<&Path>, exe_dir: Option<&Path>) -> Result<(PathBuf, Mode), String> {
+    if let Some(res) = resource_dir {
+        let b = res.join("backend");
+        if has_launcher(&b) && res.join("runtime").join("python.exe").is_file() {
+            return Ok((b, Mode::Bundle));
+        }
+    }
+    resolve_backend_dir(cfg, exe_dir).map(|b| (b, Mode::Repo))
+}
+
 /// Folder backend: `backend_dir` dari config bila berisi launcher; kalau tidak, cari `backend/launch-desktop.ps1`
 /// pada folder exe dan leluhurnya (mencakup `../backend` dan `../../backend`, serta `target/debug` saat dev).
 pub fn resolve_backend_dir(cfg: &DesktopConfig, exe_dir: Option<&Path>) -> Result<PathBuf, String> {
@@ -145,6 +169,57 @@ mod tests {
         assert_eq!(got, root.join("backend"));
         let other = tmp("exe-none");
         assert!(resolve_backend_dir(&DesktopConfig::default(), Some(&other)).is_err());
+    }
+
+    fn make_res(name: &str, with_py: bool) -> PathBuf {
+        let res = tmp(name);
+        fs::create_dir_all(res.join("backend")).unwrap();
+        fs::write(res.join("backend").join(LAUNCHER), "").unwrap();
+        if with_py {
+            fs::create_dir_all(res.join("runtime")).unwrap();
+            fs::write(res.join("runtime").join("python.exe"), "").unwrap();
+        }
+        res
+    }
+
+    #[test]
+    fn bundle_beats_config_and_ancestors() {
+        let res = make_res("bundle", true);
+        let other = tmp("bundle-cfg");
+        fs::write(other.join(LAUNCHER), "").unwrap();
+        let cfg = DesktopConfig { backend_dir: Some(other.to_string_lossy().into()), port: None };
+        let (b, m) = resolve_backend(&cfg, Some(&res), None).unwrap();
+        assert_eq!((b, m), (res.join("backend"), Mode::Bundle));
+    }
+
+    #[test]
+    fn bundle_without_python_is_not_bundle() {
+        let res = make_res("nopy", false);
+        let other = tmp("nopy-cfg");
+        fs::write(other.join(LAUNCHER), "").unwrap();
+        let cfg = DesktopConfig { backend_dir: Some(other.to_string_lossy().into()), port: None };
+        assert_eq!(resolve_backend(&cfg, Some(&res), None).unwrap(), (other, Mode::Repo));
+        assert!(resolve_backend(&DesktopConfig::default(), Some(&res), None).is_err());
+    }
+
+    #[test]
+    fn config_beats_ancestors_in_repo_mode() {
+        let root = tmp("repo-order");
+        fs::create_dir_all(root.join("backend")).unwrap();
+        fs::write(root.join("backend").join(LAUNCHER), "").unwrap();
+        let cfgdir = tmp("repo-order-cfg");
+        fs::write(cfgdir.join(LAUNCHER), "").unwrap();
+        let cfg = DesktopConfig { backend_dir: Some(cfgdir.to_string_lossy().into()), port: None };
+        assert_eq!(resolve_backend(&cfg, None, Some(&root.join("desktop"))).unwrap(), (cfgdir, Mode::Repo));
+        let (b, m) = resolve_backend(&DesktopConfig::default(), None, Some(&root.join("desktop"))).unwrap();
+        assert_eq!((b, m), (root.join("backend"), Mode::Repo));
+    }
+
+    #[test]
+    fn data_dir_sits_next_to_desktop_json() {
+        let p = Path::new("C:/Users/x/AppData/Roaming").join("TradeDesk").join("desktop.json");
+        assert_eq!(data_dir(Some(&p)), Some(Path::new("C:/Users/x/AppData/Roaming").join("TradeDesk").join("data")));
+        assert_eq!(data_dir(None), None);
     }
 
     #[test]

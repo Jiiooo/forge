@@ -44,6 +44,8 @@ struct Shared {
     /// Origin yang sah untuk izin WebView2 dan navigasi (`origin::local_origin(port)` + origin `ready`).
     allowed: Arc<RwLock<Vec<String>>>,
     backend: Mutex<Option<PathBuf>>,
+    /// Folder yang berisi log launcher dan file stop: `-DataDir` (bundel) atau `backend/data` (repo).
+    data_dir: Mutex<Option<PathBuf>>,
     cfg_path: Mutex<Option<PathBuf>>,
     /// Naik tiap (re)start; pembaca stdout lama mengabaikan kejadian bila generasinya sudah lewat.
     generation: AtomicU64,
@@ -104,8 +106,8 @@ fn decode_log(b: &[u8]) -> String {
     }
 }
 
-fn log_tail(backend: &std::path::Path, port: u16, n: usize) -> String {
-    let p = backend.join("data").join(format!("launcher-server-{port}.log"));
+fn log_tail(data: &std::path::Path, port: u16, n: usize) -> String {
+    let p = data.join(format!("launcher-server-{port}.log"));
     match std::fs::read(&p).map(|b| decode_log(&b)) {
         Ok(t) => {
             let lines: Vec<&str> = t.lines().collect();
@@ -126,11 +128,22 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
     let port = cfg.port();
     *sh.allowed.write().unwrap() = vec![origin::local_origin(port)];
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
-    let backend = match config::resolve_backend_dir(&cfg, exe_dir.as_deref()) {
+    let resource_dir = app.path().resource_dir().ok();
+    let (backend, mode) = match config::resolve_backend(&cfg, resource_dir.as_deref(), exe_dir.as_deref()) {
         Ok(b) => b,
         Err(e) => return show_ui(&app, &sh, err_ui(e, true)),
     };
+    // Mode bundel: data di `<folder desktop.json>/data` dan dioper lewat -DataDir. Mode repo: perilaku lama (backend/data).
+    let data_dir = match mode {
+        config::Mode::Bundle => match config::data_dir(cfg_path.as_deref()) {
+            Some(d) => d,
+            None => return show(&app, &sh, "lokasi folder data tidak diketahui (APPDATA kosong)", true, ""),
+        },
+        config::Mode::Repo => backend.join("data"),
+    };
+    let data_line = format!("Data: {}", data_dir.display());
     *sh.backend.lock().unwrap() = Some(backend.clone());
+    *sh.data_dir.lock().unwrap() = Some(data_dir.clone());
     let job = match job::Job::new_kill_on_close() {
         Ok(j) => j,
         Err(e) => return show(&app, &sh, &e, true, ""),
@@ -139,10 +152,12 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
     // Spawn lalu langsung assign ke job (bukan CREATE_SUSPENDED): std::process tidak memberi handle thread
     // untuk melanjutkan proses. PowerShell butuh waktu start jauh lebih lama daripada assign (milidetik) dan
     // server/worker baru dinyalakan beberapa detik kemudian, jadi semua keturunan mewarisi job.
-    let mut child = match Command::new("powershell.exe")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
-        .arg(&script)
-        .args(["-Headless", "-Port", &port.to_string()])
+    let mut cmd = Command::new("powershell.exe");
+    cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(&script).args(["-Headless", "-Port", &port.to_string()]);
+    if mode == config::Mode::Bundle {
+        cmd.arg("-DataDir").arg(&data_dir);
+    }
+    let mut child = match cmd
         .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -158,9 +173,9 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
     }
     let stdout = child.stdout.take().unwrap();
     let stdin = child.stdin.take();
-    let stop_file = backend.join("data").join(format!("desktop-stop-{port}"));
+    let stop_file = data_dir.join(format!("desktop-stop-{port}"));
     *sh.launcher.lock().unwrap() = Some(Launcher { child, stdin, job, stop_file });
-    show(&app, &sh, "Menyalakan TradeDesk…", false, "");
+    show(&app, &sh, "Menyalakan TradeDesk…", false, &data_line);
 
     std::thread::spawn(move || {
         let mut ready = false;
@@ -169,7 +184,7 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
                 return; // launcher lama (setelah "Coba lagi"): abaikan
             }
             match parse_status(&line) {
-                Some(Status::Starting(mode)) => show(&app, &sh, &format!("Menyalakan TradeDesk (mode {mode})…"), false, ""),
+                Some(Status::Starting(mode)) => show(&app, &sh, &format!("Menyalakan TradeDesk (mode {mode})…"), false, &data_line),
                 Some(Status::Ready(url)) => {
                     // Hanya origin sah (127.0.0.1:port config, atau https Tailscale) yang dibuka dan diberi izin.
                     match origin::ready_origin(&url, port) {
@@ -190,7 +205,7 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
                 }
                 Some(Status::Error(msg)) => {
                     let msg = if msg.is_empty() { "galat tidak diketahui".to_string() } else { msg };
-                    show(&app, &sh, &format!("Galat: {msg}"), true, &log_tail(&backend, port, 20));
+                    show(&app, &sh, &format!("Galat: {msg}"), true, &log_tail(&data_dir, port, 20));
                 }
                 _ => {}
             }
@@ -198,7 +213,7 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
         // stdout tertutup = launcher berhenti. Bila bukan karena jendela ditutup, beri tahu pengguna.
         if sh.generation.load(Ordering::SeqCst) == my_gen && !sh.closing.load(Ordering::SeqCst) && !sh.ui.lock().unwrap().is_error {
             let msg = if ready { "Server TradeDesk berhenti. Klik Coba lagi, atau tutup jendela lalu buka lagi." } else { "Launcher berhenti sebelum server siap." };
-            show(&app, &sh, msg, true, &log_tail(&backend, port, 20));
+            show(&app, &sh, msg, true, &log_tail(&data_dir, port, 20));
         }
     });
 }
@@ -261,7 +276,7 @@ fn retry(app: tauri::AppHandle, sh: State<'_, Arc<Shared>>) {
 
 #[tauri::command]
 fn open_log_dir(app: tauri::AppHandle, sh: State<'_, Arc<Shared>>) -> Result<(), String> {
-    let data = sh.backend.lock().unwrap().clone().map(|b| b.join("data"));
+    let data = sh.data_dir.lock().unwrap().clone();
     let cfg_dir = sh.cfg_path.lock().unwrap().clone().and_then(|p| p.parent().map(|p| p.to_path_buf()));
     let target = match data {
         Some(d) if d.is_dir() => d,
@@ -336,6 +351,7 @@ fn main() {
         local_url: Mutex::new(None),
         allowed: allowed.clone(),
         backend: Mutex::new(None),
+        data_dir: Mutex::new(None),
         cfg_path: Mutex::new(None),
         generation: AtomicU64::new(0),
     });

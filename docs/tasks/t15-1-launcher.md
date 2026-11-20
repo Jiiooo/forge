@@ -1,6 +1,6 @@
 # Tugas: T15-1 Launcher + pencarian bundel + folder data
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 Rencana induk: [docs/designs/tahap-15-plan.md](../designs/tahap-15-plan.md) (D2, D5, D8, §9 F1–F3). Sebelumnya: [t15-0-spike.md](t15-0-spike.md) (tata letak `runtime/ backend/ frontend/dist/ shared/` terbukti).
 
@@ -29,5 +29,15 @@ Aplikasi desktop bisa menjalankan server dari **tata letak bundel** (Python embe
 - Rencana bertentangan dengan kode.
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI (menunggu review)
+
+- **Launcher** `backend/launch-desktop.ps1`: variabel `$py` (`..untime\python.exe` bila ada, `-I` hanya untuk bundel, selain itu `.venv`), `$frontendDist`, parameter `-DataDir` (alias dari `$DataDirArg`; PowerShell tidak peka huruf besar, jadi `$DataDir` bertabrakan dengan `$dataDir` internal). Env `TRADEDESK_DB/ACCOUNTS/METRICS` disetel sebelum `Get-TerminalPaths`/`Start-Server`; `TRADEDESK_FRONTEND` disetel di mode bundel. Stop file, log, dan profil ikut `$dataDir`. `-DryRun` mencetak python, DataDir, dan env.
+- **Keputusan di luar teks tugas:** di mode bundel `Test-TailscaleUp` mengembalikan false (selalu mode PC) karena `run-tailscale.ps1` masih memakai `.venv` dan di luar Lingkup. Tailscale bundel perlu tugas tersendiri (T15-3 atau sesudahnya).
+- **Rust:** `config.rs` `Mode{Bundle,Repo}`, `resolve_backend(cfg, resource_dir, exe_dir)` (bundel > `backend_dir` > leluhur; bundel tanpa `runtime/python.exe` bukan bundel), `data_dir(cfg_path)` = `<folder desktop.json>/data` (ikut `TRADEDESK_DESKTOP_CONFIG`, jadi aman diuji). `main.rs`: mode bundel mengoper `-DataDir`; stop file, `log_tail`, dan "Buka folder log" memakai folder data aktif; splash menampilkan "Data: <path>". Mode repo tidak mengoper `-DataDir`.
+- **Bukti:** `cargo test` 18 lulus (5 baru). `pytest -q` 1111 lulus, `npm test` lulus.
+- **DryRun repo sebelum/sesudah:** beda hanya 6 baris tambahan (Python/DataDir/env) dan baris keputusan kini menyebut path python lengkap; DataDir `backend\data (default repo)`, env DB/ACCOUNTS/METRICS/FRONTEND kosong.
+- **DryRun tata letak bundel** (`spikes/t15-0-bundle/out`, launcher baru disalin): `Python: ...\outuntime\python.exe (bundel embeddable, -I)`, `TRADEDESK_DB = <scratch>\data	radedesk.db`, `TRADEDESK_FRONTEND = ...\outrontend\dist`, perintah `...python.exe -I -m tradedesk.api`.
+- **Uji nyata (cara: launcher `-Headless -Port 8782 -DataDir <scratch>` dari `out/backend`; simulasi resource Tauri tidak dilakukan, jalur Rust bundel hanya teruji unit):** `STATUS starting pc` lalu `ready`; proses server `outuntime\python.exe -I -m tradedesk.api`; `/api/health` ok; login uji ok; UI 200; DB, backups, logs, launcher log tercipta di DataDir scratch; stdin ditutup -> `stopping/stopped`, tidak ada proses server tersisa, port 8782 tidak listen. `accounts.json` uji `[]`, jadi tidak ada terminal MT5 disentuh dan chart/worker tidak diuji. Tanpa order, `TRADEDESK_ALLOW_REAL` tidak disetel. `%APPDATA%\TradeDesk` hanya berisi `desktop.json` (tidak berubah).
+- Belum diuji: exe Tauri sungguhan dalam mode bundel (butuh resource terinstal, T15-3).
 
 ## Review (diisi perancang)
