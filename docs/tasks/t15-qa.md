@@ -64,3 +64,5 @@ Keamanan state pengguna: sebelum uji dicadangkan shortcut Desktop/Start Menu, `d
 - **INFO:** "One-click trading (tanpa konfirmasi, hanya demo)" tampil tercentang di panel order pada data uji (default dari DB salinan; tidak ada order dikirim). Spanduk Windows dari alert hanya diverifikasi lewat pemanggilan `showNotification`, bukan tangkapan layar.
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-20: **LULUS.** Commit dbfd10c hanya file tugas + PNG. 11 butir dari aplikasi terpasang lulus, termasuk worker MT5 + chart + alert MT5 dari bundel yang belum teruji di T15-3. Temuan: B1 (data kosong tanpa akun = buntu, tanpa tombol Tambah akun) TINGGI hanya untuk laptop baru, tidak mengenai jalur pengguna sekarang (Salin data); B2 pesan set-password salah di mode installer; B3 update menutup aplikasi diam-diam. Ketiganya ke TODOS sebagai perbaikan kecil berikutnya. Tahap 15 selesai di PC.

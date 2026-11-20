@@ -266,3 +266,8 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - **Hash Python embeddable TOFU:** python.org hanya menyediakan `.sigstore` untuk `python-3.14.7-embed-amd64.zip`; hash dipaku di `desktop/build-bundle.ps1` dari unduhan 2026-11-20, belum diverifikasi sigstore.
 - **`uvicorn[standard]`** ikut terbundel; bisa diganti `uvicorn` polos untuk memperkecil ukuran, belum dilakukan.
 - Chart demo di exe terpasang belum diuji (T15-3 memakai data uji tanpa akun/terminal); masuk T15-QA.
+
+## T15-QA temuan (2026-11-20)
+- **B1 (TINGGI untuk laptop baru)**: data kosong tanpa akun → layar "Belum ada akun…" tanpa tombol Tambah akun; tampilkan tombol yang membuka dialog Tambah akun (T7) dan koreksi teksnya. Lihat docs/tasks/t15-qa.md.
+- **B2 (SEDANG/RENDAH)**: pesan login 503 "python -m tradedesk.auth set-password" salah di mode installer; tunjuk panduan §17 atau buat alur setel password pertama di UI.
+- **B3 (RENDAH)**: update installer saat aplikasi terbuka menutup aplikasi tanpa peringatan; tulis "tutup aplikasi sebelum update" di panduan.
