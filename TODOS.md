@@ -267,3 +267,9 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - **`uvicorn[standard]`** ikut terbundel; bisa diganti `uvicorn` polos untuk memperkecil ukuran, belum dilakukan.
 - Chart demo di exe terpasang belum diuji (T15-3 memakai data uji tanpa akun/terminal); masuk T15-QA.
 
+## T15-QA temuan installer 0.15.0 (2026-11-20)
+- **B1 (TINGGI laptop baru): SELESAI di fe03d17.** "Mulai kosong" buntu karena layar "Belum ada akun" tanpa tombol; kini ada tombol Tambah akun (`EmptyAccounts`).
+- **B2: SEBAGIAN.** fe03d17 hanya menetralkan teks 503 login; mode installer tetap tanpa layar buat password pertama, jadi "Mulai kosong" masih butuh CLI `runtime\python.exe -I -m tradedesk.auth set-password`. **Sisa:** layar "Buat password aplikasi" di login (hanya saat DB belum punya password, hanya dari PC ini bukan Tailscale/HP, panjang minimum sama dengan CLI).
+- **B3: SELESAI di fe03d17 (hanya dokumentasi).** Panduan §17 dan instalasi §13 kini menyuruh menutup aplikasi sebelum update; installer `/S` tetap menutup aplikasi diam-diam.
+- Lihat docs/tasks/t15-qa.md (Laporan).
+
