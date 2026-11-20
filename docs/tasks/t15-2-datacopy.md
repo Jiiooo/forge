@@ -43,3 +43,5 @@ untime\python.exe -I -m tradedesk.auth set-password` (dari folder `resourcesack
 - **Data pengguna tak tersentuh:** semua path uji di folder scratch sesi; `backend/data/tradedesk.db` asli tidak dibuka; listing `%APPDATA%\TradeDesk` sebelum/sesudah identik (hanya dibaca).
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-20: **LULUS.** Diff di dalam Lingkup (datacopy + tes, Rust/splash, capability lokal untuk 2 command baru tanpa `remote`). `datacopy.py` benar: tidak menimpa, DB terakhir di-rename sehingga gagal di mana pun tidak meninggalkan data setengah jadi, sumber dibuka baca-saja (`immutable` hanya bila tanpa `-wal`). 9 tes mencakup rollback dan hash sumber. Catatan kecil: satu baris Laporan terduplikasi rusak (escape `\r`), tidak berdampak. Dibawa ke T15-3: dokumen setel password data baru, uji alur splash di exe bundel nyata.
