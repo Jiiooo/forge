@@ -59,3 +59,5 @@ Terbesar: numpy 24 MB + `numpy.libs` 21 MB, cryptography 11, pydantic_core 6, py
 3. Tidak ada galat spawn/`_pth`; tidak perlu kembali ke D1.
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-20: **LULUS.** Commit be24e6f hanya menyentuh `spikes/t15-0-bundle/` (skrip, tanpa biner) dan file tugas. R1/R2/F2 terbukti aman; D1 tetap A. Installer diperkirakan ±35–40 MB. Bawa ke T15-3: verifikasi `.sigstore` untuk zip Python (hash sekarang TOFU), buang `site-packages/bin`, `tests/`, `__pycache__`; pertimbangkan `uvicorn` tanpa `[standard]` hanya setelah uji `/api/ws`.
