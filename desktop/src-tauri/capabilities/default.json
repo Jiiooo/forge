@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Hanya halaman lokal (splash/galat) di jendela utama yang boleh memanggil perintah kustom. Tanpa 'remote': origin 127.0.0.1 tidak punya akses IPC (D3).",
   "windows": ["main"],
-  "permissions": ["allow-retry", "allow-open-log-dir", "allow-choose-backend-dir"]
+  "permissions": ["allow-retry", "allow-open-log-dir", "allow-choose-backend-dir", "allow-import-data", "allow-skip-import"]
 }

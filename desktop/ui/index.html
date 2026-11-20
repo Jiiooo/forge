@@ -30,16 +30,22 @@ button.primary{background:var(--accent);color:var(--on-accent);border-color:var(
   <button id="logs">Buka folder log</button>
   <button id="choose" hidden>Pilih folder backend…</button>
 </div>
+<div class="btns" id="offer" hidden>
+  <button class="primary" id="import">Salin data</button>
+  <button id="skip">Mulai kosong</button>
+</div>
 <div id="msg" aria-live="polite"></div>
 <script>
 // __setStatus dipanggil dari Rust lewat eval. Tombol memakai perintah kustom Tauri; IPC hanya tersedia
 // untuk halaman lokal ini (capability tanpa `remote`), jadi origin 127.0.0.1 tidak bisa memanggilnya.
-window.__setStatus = function (text, isError, detail, canChoose) {
+window.__setStatus = function (text, isError, detail, canChoose, offer) {
   var t = document.getElementById('text'); t.textContent = text; t.className = isError ? 'err' : '';
-  document.getElementById('spin').hidden = !!isError;
+  t.style.whiteSpace = 'pre-line';
+  document.getElementById('spin').hidden = !!isError || !!offer;
+  document.getElementById('offer').hidden = !offer;
   var d = document.getElementById('detail'); d.hidden = !detail; d.textContent = detail || '';
   if (detail) d.scrollTop = d.scrollHeight;
-  document.getElementById('btns').hidden = !isError;
+  document.getElementById('btns').hidden = !isError || !!offer;
   document.getElementById('choose').hidden = !canChoose;
   document.getElementById('msg').textContent = '';
 };
@@ -51,5 +57,7 @@ function call(cmd, ok) {
 }
 document.getElementById('retry').onclick = function () { call('retry'); };
 document.getElementById('logs').onclick = function () { call('open_log_dir'); };
+document.getElementById('import').onclick = function () { call('import_data'); };
+document.getElementById('skip').onclick = function () { call('skip_import'); };
 document.getElementById('choose').onclick = function () { call('choose_backend_dir'); };
 </script></main></body></html>

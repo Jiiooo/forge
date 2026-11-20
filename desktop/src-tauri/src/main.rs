@@ -34,6 +34,8 @@ struct Ui {
     is_error: bool,
     detail: String,
     can_choose: bool,
+    /// Splash menawarkan salin data lama (tombol Salin data / Mulai kosong).
+    offer: bool,
 }
 
 struct Shared {
@@ -49,6 +51,8 @@ struct Shared {
     cfg_path: Mutex<Option<PathBuf>>,
     /// Naik tiap (re)start; pembaca stdout lama mengabaikan kejadian bila generasinya sudah lewat.
     generation: AtomicU64,
+    /// Tawaran salin data lama (T15-2): (sumber backend lama, folder backend bundel, folder data baru).
+    pending_import: Mutex<Option<(PathBuf, PathBuf, PathBuf)>>,
 }
 
 /// Halaman lokal aplikasi disajikan Tauri di host `tauri.localhost` (Windows).
@@ -62,22 +66,23 @@ fn js_str(s: &str) -> String {
 
 fn ui_script(ui: &Ui) -> String {
     format!(
-        "window.__setStatus&&window.__setStatus({},{},{},{})",
+        "window.__setStatus&&window.__setStatus({},{},{},{},{})",
         js_str(&ui.text),
         ui.is_error,
         js_str(&ui.detail),
-        ui.can_choose
+        ui.can_choose,
+        ui.offer
     )
 }
 
 fn err_ui(text: impl Into<String>, can_choose: bool) -> Ui {
-    Ui { text: text.into(), is_error: true, detail: String::new(), can_choose }
+    Ui { text: text.into(), is_error: true, detail: String::new(), can_choose, offer: false }
 }
 
 /// Tampilkan teks di halaman lokal. Bila jendela sedang di halaman remote, kembali ke halaman lokal dulu;
 /// `on_page_load` mengisi ulang status setelah halaman lokal selesai dimuat.
 fn show(app: &tauri::AppHandle, sh: &Arc<Shared>, text: &str, is_error: bool, detail: &str) {
-    show_ui(app, sh, Ui { text: text.into(), is_error, detail: detail.into(), can_choose: false });
+    show_ui(app, sh, Ui { text: text.into(), is_error, detail: detail.into(), can_choose: false, offer: false });
 }
 
 fn show_ui(app: &tauri::AppHandle, sh: &Arc<Shared>, ui: Ui) {
@@ -142,6 +147,14 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
         config::Mode::Repo => backend.join("data"),
     };
     let data_line = format!("Data: {}", data_dir.display());
+    // T15-2: data baru belum ada + data repo lama ada -> tanya dulu di splash (salin, bukan pindah).
+    if mode == config::Mode::Bundle {
+        if let config::ImportDecision::Offer(src) = config::import_decision(&data_dir, &cfg) {
+            *sh.pending_import.lock().unwrap() = Some((src.clone(), backend.clone(), data_dir.clone()));
+            let text = format!("Data TradeDesk lama ditemukan di:\n{}\n\nSalin ke folder data aplikasi? Folder lama tidak diubah.", src.display());
+            return show_ui(&app, &sh, Ui { text, is_error: false, detail: data_line, can_choose: false, offer: true });
+        }
+    }
     *sh.backend.lock().unwrap() = Some(backend.clone());
     *sh.data_dir.lock().unwrap() = Some(data_dir.clone());
     let job = match job::Job::new_kill_on_close() {
@@ -285,6 +298,72 @@ fn open_log_dir(app: tauri::AppHandle, sh: State<'_, Arc<Shared>>) -> Result<(),
     app.opener().open_path(target.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Jalankan `datacopy` dengan python bundel (dalam Job Object, ditunggu sampai selesai); kembalikan baris `COPY ok ...`.
+fn run_datacopy(src: &std::path::Path, backend: &std::path::Path, data: &std::path::Path) -> Result<String, String> {
+    let py = backend.parent().map(|r| r.join("runtime").join("python.exe")).ok_or("lokasi runtime tidak diketahui")?;
+    let job = job::Job::new_kill_on_close()?;
+    let mut child = Command::new(&py)
+        .args(["-I", "-m", "tradedesk.datacopy"])
+        .arg(src)
+        .arg(data)
+        .current_dir(backend)
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("gagal menjalankan {}: {e}", py.display()))?;
+    job.assign(&child)?;
+    let (mut out, mut err) = (String::new(), String::new());
+    if let Some(mut o) = child.stdout.take() {
+        let _ = std::io::Read::read_to_string(&mut o, &mut out);
+    }
+    if let Some(mut e) = child.stderr.take() {
+        let _ = std::io::Read::read_to_string(&mut e, &mut err);
+    }
+    let status = child.wait().map_err(|e| e.to_string())?;
+    let line = out.lines().rev().find(|l| l.starts_with("COPY ")).unwrap_or("").to_string();
+    if status.success() && line.starts_with("COPY ok") {
+        Ok(line)
+    } else if line.is_empty() {
+        Err(format!("salin gagal (kode {:?}): {}", status.code(), err.trim()))
+    } else {
+        Err(line)
+    }
+}
+
+#[tauri::command]
+fn import_data(app: tauri::AppHandle, sh: State<'_, Arc<Shared>>) {
+    let sh = sh.inner().clone();
+    std::thread::spawn(move || {
+        let Some((src, backend, data)) = sh.pending_import.lock().unwrap().clone() else { return };
+        show_ui(&app, &sh, Ui { text: "Menyalin data lama…".into(), ..Default::default() });
+        match run_datacopy(&src, &backend, &data) {
+            Ok(_) => {
+                *sh.pending_import.lock().unwrap() = None;
+                start(app, sh);
+            }
+            Err(e) => {
+                let text = "Gagal menyalin data lama. Tidak ada yang berubah; coba lagi atau mulai kosong.".to_string();
+                show_ui(&app, &sh, Ui { text, is_error: true, detail: e, can_choose: false, offer: true });
+            }
+        }
+    });
+}
+
+#[tauri::command]
+fn skip_import(app: tauri::AppHandle, sh: State<'_, Arc<Shared>>) {
+    let sh = sh.inner().clone();
+    std::thread::spawn(move || {
+        let Some((_, _, data)) = sh.pending_import.lock().unwrap().clone() else { return };
+        let mark = data.join(config::NO_IMPORT_MARK);
+        if let Err(e) = std::fs::create_dir_all(&data).and_then(|_| std::fs::write(&mark, b"mulai kosong")) {
+            return show_ui(&app, &sh, err_ui(format!("tidak bisa menulis {}: {e}", mark.display()), false));
+        }
+        *sh.pending_import.lock().unwrap() = None;
+        start(app, sh);
+    });
+}
+
 #[tauri::command]
 fn choose_backend_dir(app: tauri::AppHandle, sh: State<'_, Arc<Shared>>) {
     let sh = sh.inner().clone();
@@ -354,6 +433,7 @@ fn main() {
         data_dir: Mutex::new(None),
         cfg_path: Mutex::new(None),
         generation: AtomicU64::new(0),
+        pending_import: Mutex::new(None),
     });
     let (sh_setup, sh_close, sh_load) = (shared.clone(), shared.clone(), shared.clone());
     use tauri_plugin_window_state::StateFlags;
@@ -374,7 +454,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(shared.clone())
-        .invoke_handler(tauri::generate_handler![retry, open_log_dir, choose_backend_dir])
+        .invoke_handler(tauri::generate_handler![retry, open_log_dir, choose_backend_dir, import_data, skip_import])
         .on_page_load(move |wv, payload| {
             // Halaman lokal selesai dimuat: isi ulang status terakhir (eval sebelum load hilang).
             if is_local(payload.url()) {

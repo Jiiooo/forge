@@ -55,6 +55,28 @@ pub fn data_dir(cfg_path: Option<&Path>) -> Option<PathBuf> {
     cfg_path.and_then(|p| p.parent()).map(|p| p.join("data"))
 }
 
+pub const NO_IMPORT_MARK: &str = ".no-import";
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ImportDecision {
+    /// Lanjut langsung (data sudah ada, pengguna memilih mulai kosong, atau tidak ada sumber lama).
+    Proceed,
+    /// Tawarkan salin dari folder backend lama ini.
+    Offer(PathBuf),
+}
+
+/// D3 (T15-2): tawarkan salin hanya bila data baru belum punya DB, tidak ada penanda `.no-import`,
+/// dan `backend_dir` di desktop.json berisi `data/tradedesk.db`.
+pub fn import_decision(data_dir: &Path, cfg: &DesktopConfig) -> ImportDecision {
+    if data_dir.join("tradedesk.db").exists() || data_dir.join(NO_IMPORT_MARK).exists() {
+        return ImportDecision::Proceed;
+    }
+    match cfg.backend_dir.as_deref().filter(|d| !d.is_empty()) {
+        Some(d) if Path::new(d).join("data").join("tradedesk.db").is_file() => ImportDecision::Offer(PathBuf::from(d)),
+        _ => ImportDecision::Proceed,
+    }
+}
+
 /// Urutan: (a) bundel di resource_dir, (b) `backend_dir` config, (c) leluhur exe.
 pub fn resolve_backend(cfg: &DesktopConfig, resource_dir: Option<&Path>, exe_dir: Option<&Path>) -> Result<(PathBuf, Mode), String> {
     if let Some(res) = resource_dir {
@@ -220,6 +242,23 @@ mod tests {
         let p = Path::new("C:/Users/x/AppData/Roaming").join("TradeDesk").join("desktop.json");
         assert_eq!(data_dir(Some(&p)), Some(Path::new("C:/Users/x/AppData/Roaming").join("TradeDesk").join("data")));
         assert_eq!(data_dir(None), None);
+    }
+
+    #[test]
+    fn import_decision_cases() {
+        let data = tmp("imp-data");
+        let repo = tmp("imp-repo");
+        let cfg = DesktopConfig { backend_dir: Some(repo.to_string_lossy().into()), port: None };
+        assert_eq!(import_decision(&data, &cfg), ImportDecision::Proceed); // sumber tanpa DB
+        fs::create_dir_all(repo.join("data")).unwrap();
+        fs::write(repo.join("data").join("tradedesk.db"), "x").unwrap();
+        assert_eq!(import_decision(&data, &cfg), ImportDecision::Offer(repo.clone())); // tawarkan
+        assert_eq!(import_decision(&data, &DesktopConfig::default()), ImportDecision::Proceed); // tanpa backend_dir
+        fs::write(data.join(NO_IMPORT_MARK), "").unwrap();
+        assert_eq!(import_decision(&data, &cfg), ImportDecision::Proceed); // mulai kosong
+        fs::remove_file(data.join(NO_IMPORT_MARK)).unwrap();
+        fs::write(data.join("tradedesk.db"), "y").unwrap();
+        assert_eq!(import_decision(&data, &cfg), ImportDecision::Proceed); // tujuan sudah ada
     }
 
     #[test]

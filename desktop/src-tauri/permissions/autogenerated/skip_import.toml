@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-skip-import"
+description = "Enables the skip_import command without any pre-configured scope."
+commands.allow = ["skip_import"]
+
+[[permission]]
+identifier = "deny-skip-import"
+description = "Denies the skip_import command without any pre-configured scope."
+commands.deny = ["skip_import"]
