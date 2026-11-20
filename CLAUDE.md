@@ -95,6 +95,7 @@ un-tailscale.ps1` (Tailscale PC `jiiooo-1`). Server bind `127.0.0.1`; `tailscale
 - Worker wajib cek `account_info().login/server` setelah setiap initialize/reconnect. Mode akun dibaca dari `trade_mode`, bukan diketik.
 - Tiap tahap selesai dengan uji coba dan demo ke pengguna sebelum lanjut.
 - Komunikasi dengan pengguna dalam **Bahasa Indonesia**.
+- **Ramah orang awam (permintaan pengguna 2026-11-20):** semua teks UI, galat, dan alur ditulis untuk orang awam (bahasa sehari-hari, apa yang terjadi + langkah berikutnya, tanpa path/modul/perintah CLI di UI, tanpa jalan buntu). Aplikasi harus ringan dan lancar: setiap rencana mencantumkan dampak ukuran/performa, hindari dependensi berat.
 
 ## gstack (terpasang 2026-10-16, kini v1.91.293.0, auto-upgrade aktif)
 - Lokasi: `~/.claude/skills/gstack`. Di Windows memakai file copy, jadi jalankan ulang `./setup` setelah `git pull` atau pakai `/gstack-upgrade`.
