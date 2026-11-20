@@ -28,3 +28,5 @@ Sumber: [t15-qa.md](t15-qa.md) bagian "Daftar bug", TODOS "T15-QA temuan".
 - Insiden: uji pertama lupa menyetel `TRADEDESK_ACCOUNTS`, sehingga server uji memuat `backend/accounts.json` dan menyalakan 2 terminal MT5 demo (hanya baca, tanpa order, DB uji di scratch). Keduanya (mulai 17:04:34, sama dengan server uji) saya tutup; DB asli/port 8000 tidak tersentuh. Pelajaran: selalu setel `TRADEDESK_ACCOUNTS` saat uji.
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-20: **LULUS.** Perubahan kecil dan di dalam maksud Lingkup (komponen baru `EmptyAccounts.tsx` memakai `AddAccountDialog` apa adanya, tanpa mengubah aturan tambah akun/kunci real). Pesan 503 dan dokumen benar. Tambah akun demo nyata dari layar kosong belum diuji (jalur dialog sama dengan T7 yang sudah teruji). Installer 0.15.0 dibangun ulang oleh Opus.
