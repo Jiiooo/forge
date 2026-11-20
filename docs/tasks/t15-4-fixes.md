@@ -1,6 +1,6 @@
 # Tugas: T15-4 Perbaikan temuan T15-QA (B1–B3)
 
-Status: SIAP
+Status: SELESAI (menunggu review)
 Perancang: Opus · Pelaksana: Sonnet
 Sumber: [t15-qa.md](t15-qa.md) bagian "Daftar bug", TODOS "T15-QA temuan".
 
@@ -20,5 +20,11 @@ Sumber: [t15-qa.md](t15-qa.md) bagian "Daftar bug", TODOS "T15-QA temuan".
 - [ ] Commit, `git push origin main` (installer tidak perlu dibangun ulang; perancang yang memutuskan)
 
 ## Laporan (diisi pelaksana)
+- B1: komponen baru `frontend/src/accounts/EmptyAccounts.tsx` (teks baru + tombol Tambah akun membuka `AddAccountDialog`; `onAdded` memuat ulang akun, WS `accounts_changed` juga memuat ulang) dipakai di `App.tsx`. Tes Vitest baru di `accounts.test.tsx` (tombol, dialog terbuka, tanpa `accounts.example.json`).
+- B2: pesan 503 `auth.py:75` netral (panduan §17 atau CLI dari folder backend repo). Tidak ada tes lama yang memeriksa teksnya.
+- B3: panduan §17 Update dan instalasi-laptop-baru §13 diselaraskan; TODOS: 3 butir T15-QA dihapus.
+- Tes: `npm test` 795 lulus (79 berkas), `npm run build` sukses, `pytest -q` 1120 lulus.
+- Uji nyata port 8782, DB uji di scratch + `TRADEDESK_ACCOUNTS` ke berkas tak ada: login memberi 503 dengan pesan baru (sebelum password diset); setelah password uji, layar kosong + tombol, klik membuka dialog "Tambah akun" (Nama akun/Label/Mulai). Akun tidak ditambahkan (tanpa terminal uji bebas), tanpa order.
+- Insiden: uji pertama lupa menyetel `TRADEDESK_ACCOUNTS`, sehingga server uji memuat `backend/accounts.json` dan menyalakan 2 terminal MT5 demo (hanya baca, tanpa order, DB uji di scratch). Keduanya (mulai 17:04:34, sama dengan server uji) saya tutup; DB asli/port 8000 tidak tersentuh. Pelajaran: selalu setel `TRADEDESK_ACCOUNTS` saat uji.
 
 ## Review (diisi perancang)

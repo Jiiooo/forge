@@ -4,6 +4,7 @@ import { api, ApiError, type Account, type Health, type PendingAccount } from '.
 import { StatusPanel } from '../components/StatusPanel'
 import { AddAccountDialog } from './AddAccountDialog'
 import { DeleteAccountDialog } from './DeleteAccountDialog'
+import { EmptyAccounts } from './EmptyAccounts'
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks() })
 
@@ -29,6 +30,16 @@ describe('StatusPanel akun', () => {
     render(<StatusPanel accounts={[acc('a'), acc('b')]} health={{}} onRetry={() => {}} onDelete={onDelete} />)
     fireEvent.click(screen.getAllByText('Hapus')[1])
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }))
+  })
+})
+
+describe('EmptyAccounts', () => {
+  it('menampilkan tombol Tambah akun yang membuka dialog, tanpa teks accounts.example.json', () => {
+    const { container } = render(<EmptyAccounts onAdded={() => {}} />)
+    expect(container.textContent).not.toContain('accounts.example.json')
+    expect(screen.getByText(/Belum ada akun/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Tambah akun'))
+    expect(screen.getByLabelText('Nama akun')).toBeTruthy()
   })
 })
 

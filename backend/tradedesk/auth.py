@@ -72,7 +72,7 @@ class Auth:
 
     def login(self, password: str, ip: str) -> str:
         if not self.has_password():
-            raise LoginError(503, "Password aplikasi belum diset. Jalankan: python -m tradedesk.auth set-password")
+            raise LoginError(503, "Password aplikasi belum diset. Lihat panduan §17 (aplikasi terpasang) atau jalankan `python -m tradedesk.auth set-password` dari folder backend (repo).")
         q = self._prune(ip)
         if len(q) >= MAX_FAILS:
             raise LoginError(429, "Terlalu banyak percobaan gagal. Coba lagi dalam 5 menit.")

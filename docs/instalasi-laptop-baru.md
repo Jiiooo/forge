@@ -308,6 +308,6 @@ npm ci
 powershell -ExecutionPolicy Bypass -File build-bundle.ps1
 ```
   Skrip membangun frontend, mengunduh Python embeddable 3.14.7 (hash dipaku), memasang dependensi ke `desktop\bundle\`, lalu menjalankan `npm run tauri build`.
-- **Data lama:** isi `%APPDATA%\TradeDesk\desktop.json` dengan `{"backend_dir": "<folder backend lama>"}` sebelum membuka aplikasi pertama kali; splash menawarkan **Salin data**. Tanpa itu pilih **Mulai kosong** lalu setel password (panduan-pengguna bagian 17).
+- **Data lama:** isi `%APPDATA%\TradeDesk\desktop.json` dengan `{"backend_dir": "<folder backend lama>"}` sebelum membuka aplikasi pertama kali; splash menawarkan **Salin data**. Tanpa itu pilih **Mulai kosong**, setel password (panduan-pengguna bagian 17), masuk, lalu tekan **Tambah akun** di layar kosong. Sebelum update, tutup aplikasi dulu (installer juga menutupnya otomatis).
 
 Cara pakai dan pemecahan masalah: [panduan-pengguna.md bagian 17](panduan-pengguna.md#17-aplikasi-desktop). Frontend di-update cukup dengan `npm run build` (aplikasi memuat UI dari server); installer hanya perlu dibuild ulang bila kode di `desktop\` berubah.

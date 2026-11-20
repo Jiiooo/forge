@@ -575,10 +575,10 @@ cd "$env:LOCALAPPDATA\TradeDesk\backend"
 $env:TRADEDESK_DB="$env:APPDATA\TradeDesk\data\tradedesk.db"
 ..\runtime\python.exe -I -m tradedesk.auth set-password
 ```
-  Buka aplikasi lagi, masuk, dan tambah akun dari UI.
+  Buka aplikasi lagi, masuk, lalu di layar kosong tekan **Tambah akun** (dialog yang sama dengan panel Status) untuk menambah akun dari terminal MT5 yang sudah login.
 - Mode installer tidak lagi meminta memilih folder `backend`. Akses HP lewat Tailscale dari mode installer belum didukung (TODOS); untuk HP tetap jalankan `run-tailscale.ps1` dari repo.
 
-**Update.** Jalankan installer versi baru di atas yang lama: file program lama dihapus bersih, data tetap.
+**Update.** Tutup aplikasi TradeDesk sebelum menjalankan installer versi baru; bila masih terbuka, installer menutupnya otomatis (server dan terminal MT5 ikut mati) dan tidak membukanya lagi. Jalankan installer di atas yang lama: file program lama dihapus bersih, data tetap.
 
 **Pemakaian.**
 - Dibuka: server dan terminal MT5 dinyalakan bila belum jalan, lalu chart tampil. Bila server sudah jalan (mis. dari autostart), aplikasi hanya meminjamnya dan **tidak mematikannya** saat ditutup.

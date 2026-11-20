@@ -15,6 +15,7 @@ import { IndicatorDialog } from './components/IndicatorDialog'
 import { MobileNav, type MobileView } from './components/MobileNav'
 import { StatusPanel } from './components/StatusPanel'
 import { AddAccountDialog } from './accounts/AddAccountDialog'
+import { EmptyAccounts } from './accounts/EmptyAccounts'
 import { DeleteAccountDialog } from './accounts/DeleteAccountDialog'
 import { RealTradingDialog } from './accounts/RealTradingDialog'
 import { isRealMode, tradeUnlocked } from './trading/realKeys'
@@ -332,7 +333,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
   if (error && !accounts) return <div className="splash error">{error}</div>
   if (!accounts || !prefs) return <div className="splash">Memuat akun…</div>
   if (!accounts.length) {
-    return <div className="splash">Belum ada akun. Salin backend/accounts.example.json menjadi backend/accounts.json (tanpa password).</div>
+    return <EmptyAccounts onAdded={reloadAccounts} />
   }
 
   const per = prefs.perAccount[accountId] ?? { symbol: watch[0] ?? 'XAUUSD', tf: 'M15' as Tf }
