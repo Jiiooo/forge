@@ -41,3 +41,5 @@ Status: SELESAI, menunggu review
 - Catatan: uji awal sempat "Launcher berhenti" (bug `\?\` di atas, sudah diperbaiki dan diverifikasi).
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-20: **LULUS.** Diff di dalam Lingkup; satu perubahan Rust (`strip_verbatim`, dengan tes) wajib dan tepat: tanpa itu launcher gagal di mode bundel terpasang. Hook pre-install hanya menghapus 4 folder resource di `$INSTDIR`, data `%APPDATA%\TradeDesk` aman. Installer 29,3 MB. Uji pasang/salin/mulai kosong/update/uninstall lulus; shortcut pengguna pulih identik. Belum diuji: worker MT5 + chart dari aplikasi terpasang (tanpa akun demo di uji ini) → wajib di T15-QA. Catatan: data kosong butuh `set-password` lewat CLI (login 503); cukup untuk pemakaian pribadi, sudah di panduan.
