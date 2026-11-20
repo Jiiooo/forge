@@ -31,7 +31,7 @@ Installer Tahap 14 (±2 MB) hanya berisi jendela Tauri. Saat pertama dibuka ia m
 | D1 | Cara membawa Python | **A) Python embeddable 3.14 resmi (python.org zip) + `pip install --target` paket runtime**, B) PyInstaller satu exe, C) installer Python penuh | A: tanpa "freeze", modul `multiprocessing` (worker per akun) dan import lazy `MetaTrader5` bekerja apa adanya; mudah diperiksa. PyInstaller rawan dengan `multiprocessing`/spawn dan antivirus. |
 | D2 | Lokasi data | **A) `%APPDATA%\TradeDesk\data\` (DB, backups, logs, metrics, accounts.json), di samping `desktop.json` yang sudah ada** (BUKAN `%LOCALAPPDATA%\TradeDesk`: itu folder instalasi, lihat §9 F1), B) tetap pakai `D:\...\backend\data` | Standar aplikasi Windows; aman dari uninstall/update. |
 | D3 | Pindah data lama | **A) Wizard sekali jalan di splash: bila data baru kosong dan data repo ada → tawarkan "Salin data dari D:\…\backend" (salin, bukan pindah; repo tetap utuh)**, B) skrip manual | Pengguna tidak kehilangan akun, layout, jurnal, password app. Salin pakai `backup` API sqlite (konsisten), hanya saat server mati. |
-| D4 | Koeksistensi dengan repo | **A) Aplikasi terinstal = mode produksi port 8000 dengan data `%APPDATA%TradeDeskdata`; repo = mode dev. Keduanya tidak boleh jalan bersamaan pada port 8000 (sudah ditangani mode pinjam / galat port)** | Satu sumber kebenaran untuk data harian. Tailscale/autostart yang menunjuk repo didokumentasikan ulang (lihat D6). |
+| D4 | Koeksistensi dengan repo | **A) Aplikasi terinstal = mode produksi port 8000 dengan data `%APPDATA%\TradeDesk\data`; repo = mode dev. Keduanya tidak boleh jalan bersamaan pada port 8000 (sudah ditangani mode pinjam / galat port)** | Satu sumber kebenaran untuk data harian. Tailscale/autostart yang menunjuk repo didokumentasikan ulang (lihat D6). |
 | D5 | Isi bundel | `resources/runtime/` (python embeddable + site-packages), `resources/backend/` (`tradedesk/`, `launch-desktop.ps1`, `run-tailscale.ps1`, `tradedesk.ico`), `resources/frontend/dist/`, `resources/shared/mt5_specs.json` (dibaca `mt5ind/_schema.py` lewat `parents[3]`, §9 F2) | Tata letak relatif sama dengan repo (`backend` dan `frontend` bersaudara) sehingga launcher hanya perlu memilih `python.exe`. |
 | D6 | Tailscale/autostart | **Ditunda ke TODOS**; skrip `run-tailscale.ps1` ikut dibundel tapi pemakaian HP dari aplikasi terinstal diuji di tahap ini hanya bila mudah (T15-QA) | Menjaga lingkup kecil. |
 | D7 | Build | Skrip `desktop/build-bundle.ps1`: unduh/cek hash Python embeddable (dicache di `desktop/.cache`, tidak di-commit), `pip install --target` dari `backend/pyproject.toml` (tanpa dev), salin kode + `npm run build`, lalu `cargo tauri build`. Versi 0.15.0. | Bisa diulang; hash Python dipaku di skrip. |
@@ -55,7 +55,7 @@ Installer Tahap 14 (±2 MB) hanya berisi jendela Tauri. Saat pertama dibuka ia m
 Tidak ada perubahan pada auth, kunci tiga lapis real, CSRF, atau izin IPC. Bundel tidak berisi DB, `accounts.json`, password, atau VAPID. Folder program per-user (`%LOCALAPPDATA%\TradeDesk`) bisa ditulis user — sama seperti `.venv` di repo sekarang; dicatat sebagai INFO.
 
 ## 8. Pertanyaan untuk pengguna
-1. D2/D3: setuju data pindah (disalin) ke `%LOCALAPPDATA%\TradeDesk\data`, atau tetap di folder repo?
+1. D2/D3: setuju data pindah (disalin) ke `%APPDATA%\TradeDesk\data`, atau tetap di folder repo?
 2. Ukuran installer ±40–60 MB dapat diterima?
 
 ## 9. Laporan `/plan-eng-review` (Opus, 2026-11-20)
