@@ -29,7 +29,6 @@ Aplikasi desktop bisa menjalankan server dari **tata letak bundel** (Python embe
 - Rencana bertentangan dengan kode.
 
 ## Laporan (diisi pelaksana)
-Status: SELESAI (menunggu review)
 
 - **Launcher** `backend/launch-desktop.ps1`: variabel `$py` (`..untime\python.exe` bila ada, `-I` hanya untuk bundel, selain itu `.venv`), `$frontendDist`, parameter `-DataDir` (alias dari `$DataDirArg`; PowerShell tidak peka huruf besar, jadi `$DataDir` bertabrakan dengan `$dataDir` internal). Env `TRADEDESK_DB/ACCOUNTS/METRICS` disetel sebelum `Get-TerminalPaths`/`Start-Server`; `TRADEDESK_FRONTEND` disetel di mode bundel. Stop file, log, dan profil ikut `$dataDir`. `-DryRun` mencetak python, DataDir, dan env.
 - **Keputusan di luar teks tugas:** di mode bundel `Test-TailscaleUp` mengembalikan false (selalu mode PC) karena `run-tailscale.ps1` masih memakai `.venv` dan di luar Lingkup. Tailscale bundel perlu tugas tersendiri (T15-3 atau sesudahnya).
