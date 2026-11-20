@@ -562,10 +562,23 @@ Server gagal start dengan pesan alamat sudah dipakai. Biasanya server TradeDesk 
 
 Aplikasi desktop (Tauri/WebView2) membuka TradeDesk di jendela sendiri dengan ikon di taskbar, tanpa jendela PowerShell. Isinya UI yang sama dengan browser.
 
-**Pasang.** Jalankan `TradeDesk_0.14.0_x64-setup.exe` (±2 MB, dari `desktop\src-tauri\target\release\bundle\nsis\` setelah build, atau salinan dari PC lama). Pemasangan per-user, **tanpa admin**, ke `%LOCALAPPDATA%\TradeDesk`, dan membuat shortcut **TradeDesk** di Desktop dan Start Menu. Karena belum ditandatangani, Windows SmartScreen bisa menampilkan "Windows protected your PC / unknown publisher": pilih **More info → Run anyway** (wajar untuk pemakaian pribadi).
+**Pasang (installer mandiri, Tahap 15).** Jalankan `TradeDesk_0.15.0_x64-setup.exe` (±29 MB; hasil `desktop\build-bundle.ps1` di `desktop\src-tauri\target\release\bundle\nsis\`, atau salinan dari PC lama). Installer membawa runtime Python, backend, dan UI sendiri, jadi **tidak butuh repo atau venv**. Pemasangan per-user, **tanpa admin**, ±115 MB di `%LOCALAPPDATA%\TradeDesk`, dan membuat shortcut **TradeDesk** di Desktop dan Start Menu. Karena belum ditandatangani, Windows SmartScreen bisa menampilkan "unknown publisher": pilih **More info → Run anyway**. Terminal MT5 tetap dipasang dan dimasuki sendiri.
 > Shortcut baru memakai nama yang sama dengan shortcut launcher lama, jadi **menimpanya** di lokasi yang sama (dan ikut terhapus saat uninstall). Launcher lama bisa dipasang ulang kapan saja (lihat "Cadangan launcher lama").
 
-**Pertama kali dibuka.** Aplikasi perlu tahu letak folder `backend` (repo + venv tidak ikut installer). Bila belum ada pengaturan, halaman galat muncul dengan tombol **Pilih folder backend…**: pilih folder `backend` milik repo (yang berisi `launch-desktop.ps1`). Pilihan disimpan di `%APPDATA%\TradeDesk\desktop.json` (hanya `backend_dir` dan `port`, tanpa password).
+**Data aplikasi.** Di mode installer, database, akun, kunci push, dan backup ada di `%APPDATA%\TradeDesk\data` (di luar folder instalasi, jadi update dan copot tidak menyentuhnya). Backup otomatis di `%APPDATA%\TradeDesk\data\backups`.
+
+**Pertama kali dibuka.**
+- Bila `%APPDATA%\TradeDesk\desktop.json` punya `backend_dir` ke folder `backend` lama yang berisi `data\tradedesk.db`, dan data baru masih kosong, splash menawarkan **Salin data** (DB, akun, kunci push, metrik disalin; folder lama tidak diubah) atau **Mulai kosong**. Setelah Salin data, password lama tetap berlaku.
+- **Mulai kosong** (atau laptop baru tanpa data lama): server naik dengan DB kosong, dan UI belum punya alur setel password pertama (login menjawab "Password aplikasi belum diset"). Tutup aplikasi, lalu setel dari PowerShell:
+```
+cd "$env:LOCALAPPDATA\TradeDesk\backend"
+$env:TRADEDESK_DB="$env:APPDATA\TradeDesk\data\tradedesk.db"
+..\runtime\python.exe -I -m tradedesk.auth set-password
+```
+  Buka aplikasi lagi, masuk, dan tambah akun dari UI.
+- Mode installer tidak lagi meminta memilih folder `backend`. Akses HP lewat Tailscale dari mode installer belum didukung (TODOS); untuk HP tetap jalankan `run-tailscale.ps1` dari repo.
+
+**Update.** Jalankan installer versi baru di atas yang lama: file program lama dihapus bersih, data tetap.
 
 **Pemakaian.**
 - Dibuka: server dan terminal MT5 dinyalakan bila belum jalan, lalu chart tampil. Bila server sudah jalan (mis. dari autostart), aplikasi hanya meminjamnya dan **tidak mematikannya** saat ditutup.
@@ -577,7 +590,7 @@ Aplikasi desktop (Tauri/WebView2) membuka TradeDesk di jendela sendiri dengan ik
 
 **Cadangan launcher lama.** Bila aplikasi desktop bermasalah, pasang ikon lama: `powershell -ExecutionPolicy Bypass -File backend\install-desktop-shortcut.ps1` (membuka Edge/Chrome `--app`, lihat [autostart.md](autostart.md#7-launcher-desktop-t7)). Installer tidak menjalankannya otomatis.
 
-**Copot.** Settings → Apps → TradeDesk → Uninstall (atau `%LOCALAPPDATA%\TradeDesk\uninstall.exe`). Database, akun, dan password tidak tersentuh.
+**Copot.** Settings → Apps → TradeDesk → Uninstall (atau `%LOCALAPPDATA%\TradeDesk\uninstall.exe`). Hanya program yang dihapus; `%APPDATA%\TradeDesk` (data, password) dibiarkan. Hapus sendiri bila memang ingin menghilangkan semuanya.
 
 **Pemecahan masalah desktop.**
 - *Halaman galat dengan teks merah:* baca pesannya. Penyebab umum: port dipakai aplikasi lain, DB terkunci, venv/Python hilang, atau folder backend belum dipilih. Perbaiki lalu tekan **Coba lagi**.

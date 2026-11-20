@@ -133,7 +133,7 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
     let port = cfg.port();
     *sh.allowed.write().unwrap() = vec![origin::local_origin(port)];
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf()));
-    let resource_dir = app.path().resource_dir().ok();
+    let resource_dir = app.path().resource_dir().ok().map(|p| config::strip_verbatim(&p));
     let (backend, mode) = match config::resolve_backend(&cfg, resource_dir.as_deref(), exe_dir.as_deref()) {
         Ok(b) => b,
         Err(e) => return show_ui(&app, &sh, err_ui(e, true)),

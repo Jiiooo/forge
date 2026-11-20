@@ -1,6 +1,5 @@
 # Tugas: T15-3 Build bundel + installer mandiri + dokumen
 
-Status: SIAP
 Perancang: Opus · Pelaksana: Sonnet
 Rencana induk: [docs/designs/tahap-15-plan.md](../designs/tahap-15-plan.md) (D5, D7, §9 F4). Sebelumnya: t15-0 (spike `spikes/t15-0-bundle/build.ps1`), t15-1 (Mode::Bundle, `-DataDir`), t15-2 (salin data + splash). Lihat Review masing-masing untuk hal yang dibawa ke sini.
 
@@ -30,5 +29,15 @@ Rencana induk: [docs/designs/tahap-15-plan.md](../designs/tahap-15-plan.md) (D5,
 - Ada proses/terminal/shortcut pengguna yang menghalangi.
 
 ## Laporan (diisi pelaksana)
+Status: SELESAI, menunggu review
+
+- `desktop/build-bundle.ps1` (npm build, Python embeddable 3.14.7 hash dipaku TOFU, pip --target, pangkas, compileall, `npm run tauri build`; `cargo tauri` tidak terpasang jadi memakai `npm run tauri build`). `tauri.conf.json`: resources map ke `runtime/backend/frontend/shared`, versi 0.15.0, `installer-hooks.nsh` (pre-install hapus folder lama). `.gitignore`: `desktop/bundle/`, `desktop/.cache/`.
+- **Satu perubahan Rust (wajib, kecil):** `resource_dir()` berawalan `\?\`, sehingga `powershell -File` gagal (`Join-Path ... drive null`; "Launcher berhenti sebelum server siap"). Ditambah `config::strip_verbatim` + tes, dipakai di `main.rs`. `cargo test` 20 lulus.
+- Ukuran: installer 29,3 MB; terpasang 113,9 MB (bundel 0.15.0 build).
+- Uji pasang (scratch, port 8782, `/S /D=scratch`, tanpa UAC, 9,4 dtk): tawaran salin muncul, **Salin data** -> UI tampil 10 dtk (termasuk 5 dtk tunggu), login password uji 200, salah 401, akun `[]` (tanpa akun/terminal demo, chart tidak diuji, ke T15-QA). Tutup: exit 1 dtk, tak ada proses, port bebas. **Mulai kosong**: `.no-import` dibuat, login 503 "Password aplikasi belum diset". Update (pasang ulang di atas, penanda di `backend\tradedesk` dan `runtime` terhapus), data tetap. Uninstall `/S`: folder, shortcut, kunci registri hilang; data uji tetap.
+- Shortcut pengguna dicadangkan; setelah uji dipulihkan, hash identik (Desktop B81F155C..., Programs D6AEDAFC...). Folder `%LOCALAPPDATA%\TradeDesk` milik pengguna (0.14, sisa) tidak berubah (hash sebelum=sesudah), `%APPDATA%\TradeDesk\data` tidak dibuat/disentuh.
+- Dokumen: panduan 17, instalasi 13, autostart 8, CLAUDE.md, TODOS.
+- Tes: pytest 1120 lulus, `npm test` lulus, `cargo test` 20 lulus.
+- Catatan: uji awal sempat "Launcher berhenti" (bug `\?\` di atas, sudah diperbaiki dan diverifikasi).
 
 ## Review (diisi perancang)

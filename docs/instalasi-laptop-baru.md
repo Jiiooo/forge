@@ -297,16 +297,17 @@ Bila ada yang gagal, lihat [panduan-pengguna.md bagian 14](panduan-pengguna.md#1
 
 ---
 
-## 13. Opsional: aplikasi desktop (installer)
+## 13. Aplikasi desktop (installer mandiri)
 
-Aplikasi desktop hanya membungkus UI; **backend Python, venv, dan terminal MT5 tetap wajib** (langkah 1-7). Dua cara mendapatkan installer:
-- **Salin dari PC lama:** `desktop\src-tauri\target\release\bundle\nsis\TradeDesk_0.14.0_x64-setup.exe` (tidak masuk git). Jalankan di laptop baru.
-- **Build di laptop baru:** pasang Rust (`rustup`, toolchain MSVC; butuh workload C++ Visual Studio 2022 Build Tools) dan Node, lalu:
+Sejak Tahap 15 installer **mandiri**: membawa Python, backend, dan UI. Di laptop baru cukup (1) `TradeDesk_0.15.0_x64-setup.exe`, (2) terminal MT5, dan (3) data lama bila ada. Repo, Python, venv, dan Node **tidak** diperlukan untuk memakainya.
+- **Salin installer dari PC lama:** `desktop\src-tauri\target\release\bundle\nsis\TradeDesk_0.15.0_x64-setup.exe` (±29 MB, tidak masuk git).
+- **Build sendiri** (butuh repo + venv backend + Rust MSVC dengan workload C++ Build Tools + Node):
 ```
 cd "D:\Project Program\trading-app\desktop"
 npm ci
-npm run tauri build
+powershell -ExecutionPolicy Bypass -File build-bundle.ps1
 ```
-Hasilnya di `desktop\src-tauri\target\release\bundle\nsis`. (`cargo tauri build` dari `desktop\src-tauri` juga bisa bila `cargo install tauri-cli --version "^2"` sudah dijalankan.)
+  Skrip membangun frontend, mengunduh Python embeddable 3.14.7 (hash dipaku), memasang dependensi ke `desktop\bundle\`, lalu menjalankan `npm run tauri build`.
+- **Data lama:** isi `%APPDATA%\TradeDesk\desktop.json` dengan `{"backend_dir": "<folder backend lama>"}` sebelum membuka aplikasi pertama kali; splash menawarkan **Salin data**. Tanpa itu pilih **Mulai kosong** lalu setel password (panduan-pengguna bagian 17).
 
-Saat pertama dibuka, pilih folder `backend` lewat tombol **Pilih folder backend…**. Cara pakai dan pemecahan masalah: [panduan-pengguna.md bagian 17](panduan-pengguna.md#17-aplikasi-desktop). Frontend di-update cukup dengan `npm run build` (aplikasi memuat UI dari server); installer hanya perlu dibuild ulang bila kode di `desktop\` berubah.
+Cara pakai dan pemecahan masalah: [panduan-pengguna.md bagian 17](panduan-pengguna.md#17-aplikasi-desktop). Frontend di-update cukup dengan `npm run build` (aplikasi memuat UI dari server); installer hanya perlu dibuild ulang bila kode di `desktop\` berubah.

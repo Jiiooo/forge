@@ -54,3 +54,6 @@ spikes/t14-0-tauri/build.log
 desktop/src-tauri/target/
 desktop/node_modules/
 desktop/src-tauri/gen/
+
+desktop/bundle/
+desktop/.cache/

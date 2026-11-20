@@ -77,6 +77,16 @@ pub fn import_decision(data_dir: &Path, cfg: &DesktopConfig) -> ImportDecision {
     }
 }
 
+/// Tauri memberi `resource_dir()` berawalan `\\?\` (path verbatim Windows); PowerShell `-File`/`Join-Path`
+/// tidak bisa memakainya (T15-3). Buang awalan itu untuk path berdrive; UNC dibiarkan.
+pub fn strip_verbatim(p: &Path) -> PathBuf {
+    let s = p.to_string_lossy();
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => p.to_path_buf(),
+    }
+}
+
 /// Urutan: (a) bundel di resource_dir, (b) `backend_dir` config, (c) leluhur exe.
 pub fn resolve_backend(cfg: &DesktopConfig, resource_dir: Option<&Path>, exe_dir: Option<&Path>) -> Result<(PathBuf, Mode), String> {
     if let Some(res) = resource_dir {
@@ -242,6 +252,13 @@ mod tests {
         let p = Path::new("C:/Users/x/AppData/Roaming").join("TradeDesk").join("desktop.json");
         assert_eq!(data_dir(Some(&p)), Some(Path::new("C:/Users/x/AppData/Roaming").join("TradeDesk").join("data")));
         assert_eq!(data_dir(None), None);
+    }
+
+    #[test]
+    fn strip_verbatim_cases() {
+        assert_eq!(strip_verbatim(Path::new(r"\\?\C:\Users\x\app")), PathBuf::from(r"C:\Users\x\app"));
+        assert_eq!(strip_verbatim(Path::new(r"C:\plain")), PathBuf::from(r"C:\plain"));
+        assert_eq!(strip_verbatim(Path::new(r"\\?\UNC\srv\share")), PathBuf::from(r"\\?\UNC\srv\share"));
     }
 
     #[test]

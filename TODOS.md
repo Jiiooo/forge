@@ -260,3 +260,9 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - **B1 (SEDANG/RENDAH)**: port 8782/8000 diduduki proses non-TradeDesk → launcher masuk mode pinjam dan menunggu 60 dtk sebelum halaman galat; ekor log di halaman galat berasal dari run lama. Saran: cek identitas `/api/health` atau batas ±10 dtk di mode pinjam; tandai/kosongkan log lama. Lihat docs/tasks/t14-qa.md.
 - **B2 (RENDAH)**: jendela aplikasi sesekali ditemukan terminimalkan (mungkin terminal MT5 mengambil fokus). Amati saat pemakaian nyata.
 - **B3 (RENDAH, kosmetik)**: legenda/OHLC overlay di grid 4 chart menimpa candle pada panel kecil.
+
+## T15-3 (installer mandiri, 2026-11-20)
+- **Tailscale/HP dari mode bundel belum didukung** (launcher bundel menonaktifkan; `run-tailscale.ps1` ikut dibundel tetapi belum dihubungkan). Tugas tersendiri.
+- **Hash Python embeddable TOFU:** python.org hanya menyediakan `.sigstore` untuk `python-3.14.7-embed-amd64.zip`; hash dipaku di `desktop/build-bundle.ps1` dari unduhan 2026-11-20, belum diverifikasi sigstore.
+- **`uvicorn[standard]`** ikut terbundel; bisa diganti `uvicorn` polos untuk memperkecil ukuran, belum dilakukan.
+- Chart demo di exe terpasang belum diuji (T15-3 memakai data uji tanpa akun/terminal); masuk T15-QA.

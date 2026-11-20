@@ -1,6 +1,6 @@
 {
   "productName": "TradeDesk",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "identifier": "id.tradedesk.desktop",
   "build": {
     "frontendDist": "../ui"
@@ -23,9 +23,18 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["English"],
-        "displayLanguageSelector": false
+        "languages": [
+          "English"
+        ],
+        "displayLanguageSelector": false,
+        "installerHooks": "installer-hooks.nsh"
       }
+    },
+    "resources": {
+      "../bundle/runtime": "runtime",
+      "../bundle/backend": "backend",
+      "../bundle/frontend": "frontend",
+      "../bundle/shared": "shared"
     }
   }
 }
