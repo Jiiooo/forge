@@ -1,6 +1,6 @@
 # Tugas: T15-5 Pertama kali pakai tanpa CLI (password + terminal MT5)
 
-Status: RENCANA, menunggu persetujuan pengguna
+Status: SIAP (disetujui pengguna 2026-11-20)
 Perancang: Opus · Pelaksana: Sonnet
 Sumber: keluhan pengguna 2026-11-20 ("kenapa ribet set password saat mulai baru", "apakah aplikasi tahu bila belum ada terminal Exness"), TODOS T15-QA B2. Prinsip baru (CLAUDE.md, Aturan kerja): **semua teks UI ramah orang awam, tanpa jalan buntu dan tanpa CLI.**
 
