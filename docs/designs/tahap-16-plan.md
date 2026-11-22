@@ -1,6 +1,6 @@
 # Tahap 16: Forge sepenuhnya + hemat RAM
 
-Status: DRAFT, menunggu persetujuan pengguna (2026-11-22)
+Status: DISETUJUI pengguna 2026-11-22
 Sumber: permintaan pengguna 2026-11-22: ganti semua kata "tradedesk" dan ikon lama menjadi Forge (termasuk nama repo GitHub), lalu buat aplikasi hemat RAM untuk laptop spek rendah. Setelah selesai, pasang installer baru.
 
 Sebelumnya T16-0 (0.16.0) sudah mengganti **nama tampilan** dan ikon. Tahap ini mengganti **nama internal** dan menurunkan RAM.
