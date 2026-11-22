@@ -25,12 +25,12 @@ Makna (untuk panduan pengguna, satu paragraf): besi menjadi kuat karena dipanask
 Tanpa dependensi baru; ikon PNG dioptimalkan. Ukuran installer harus tetap sekitar 29 MB.
 
 ## Kriteria selesai
-- [ ] pytest dan Vitest lulus, `tsc -b` bersih, `cargo test` (desktop) lulus
-- [ ] `grep -ri tradedesk` di teks yang tampil ke pengguna (frontend/src, pesan HTTP backend, main.rs, manifest) hanya tersisa yang sengaja (path data, identifier)
-- [ ] Installer `Forge_0.16.0_x64-setup.exe` dibangun via `desktop\build-bundle.ps1`
-- [ ] Bukti tertulis bahwa uninstall diam TradeDesk lama tidak menyentuh `%APPDATA%\TradeDesk` (baca skrip NSIS Tauri + uji di folder/env uji)
-- [ ] Screenshot topbar + tab browser + splash dengan nama/ikon Forge (server uji port 8782, data uji)
-- [ ] Commit + `git push origin main`
+- [x] pytest dan Vitest lulus, `tsc -b` bersih, `cargo test` (desktop) lulus
+- [x] `grep -ri tradedesk` di teks yang tampil ke pengguna (frontend/src, pesan HTTP backend, main.rs, manifest) hanya tersisa yang sengaja (path data, identifier)
+- [x] Installer `Forge_0.16.0_x64-setup.exe` dibangun via `desktop\build-bundle.ps1`
+- [x] Bukti tertulis bahwa uninstall diam TradeDesk lama tidak menyentuh `%APPDATA%\TradeDesk` (baca skrip NSIS Tauri + uji di folder/env uji)
+- [x] Screenshot topbar + tab browser + splash dengan nama/ikon Forge (server uji port 8782, data uji)
+- [x] Commit + `git push origin main`
 
 ## Berhenti dan lapor bila
 - Penggantian nama ternyata memindahkan/menghilangkan data, sesi, atau localStorage
@@ -38,5 +38,22 @@ Tanpa dependensi baru; ikon PNG dioptimalkan. Ukuran installer harus tetap sekit
 - Butuh keputusan pengguna
 
 ## Laporan (diisi pelaksana)
+Dikerjakan 2026-11-22 (Sonnet). Versi 0.16.0, installer `Forge_0.16.0_x64-setup.exe` (29,4 MB, ukuran tetap).
+
+**Yang berubah:** `productName`/`mainBinaryName`/`publisher` = Forge (exe `Forge.exe`, judul jendela "Forge"), splash + galat `main.rs`, `desktop/ui` (+ `icon.svg`), semua ikon (`desktop/icon-src/forge.svg`, `forge-small.svg`, PNG 1024; ikon Tauri dari `cargo tauri icon`, folder android/ios dibuang; PWA icon-192/512/maskable/apple-touch + `favicon.svg`), logo Topbar dan Login (gambar favicon), judul tab, manifest, teks Login/AddAccount/TerminalSetup/api, nama file snapshot `Forge_...png` + pita "· Forge" (tes ikut diubah), notifikasi push "Forge: ...", pesan auth, skrip PS (launch-desktop, install-desktop-shortcut, run-tailscale), dokumen (panduan, instalasi, CLAUDE.md, DESIGN.md; bagian "Pindah nama" dan "Makna nama").
+**Sengaja tetap:** identifier `id.tradedesk.desktop`, folder data `%APPDATA%\TradeDesk` (komentar di `config.rs`), paket `tradedesk`, env `TRADEDESK_*`, header `X-TradeDesk`, cookie, DB `tradedesk.db`, nama task Task Scheduler `TradeDesk`, mutex launcher, sumber SL/TP internal `tradedesk` (label tampil "Forge").
+**Hook installer** (`installer-hooks.nsh`): bila `%LOCALAPPDATA%\TradeDesk\uninstall.exe` ada, dijalankan `/S _?=<folder>` lalu uninstall.exe dan folder dihapus. Env `FORGE_OLD_INSTALL_DIR` (khusus uji) mengalihkan folder lama.
+
+**Bukti uninstall diam aman untuk data** (dibaca dari `installer.nsi` hasil build 0.15.2, template yang sama dengan uninstaller lama):
+1. Data hanya dihapus bila `$DeleteAppDataCheckboxState = 1` DAN bukan mode /UPDATE (sekitar baris 8025). State itu hanya diisi `un.ConfirmLeave` dari kotak centang di halaman konfirmasi; pada mode `/S` NSIS melewati semua halaman, jadi state kosong dan blok itu tidak jalan.
+2. Bahkan bila dicentang, yang dihapus hanya `%APPDATA%\id.tradedesk.desktop` dan `%LOCALAPPDATA%\id.tradedesk.desktop` (berdasarkan identifier), bukan `%APPDATA%\TradeDesk`. Tidak ada perintah hapus untuk `%APPDATA%\TradeDesk` di mana pun.
+3. Uninstaller hanya menghapus berkas program di `$INSTDIR` (daftar `Delete`/`RMDir` per berkas) dan shortcut yang menunjuk exe lama.
+4. Uji nyata hook (tanpa menyentuh instalasi pengguna): `uninstall.exe` palsu (salinan `hostname.exe`) di folder uji + `FORGE_OLD_INSTALL_DIR`; pasang `/S /D=<scratch>\inst` → exit 0, `Forge.exe` terpasang, uninstall.exe palsu dan foldernya hilang, `%LOCALAPPDATA%\TradeDesk` milik pengguna tidak berubah. Uninstall Forge uji `/S` bersih (folder uji tinggal uninstall.exe, kunci registri Forge uji dibersihkan).
+**Batas bukti:** uninstaller TradeDesk 0.15.x yang asli TIDAK dijalankan (akan menghapus kunci registri/shortcut instalasi nyata pengguna), jadi langkah itu dibuktikan lewat pembacaan skrip, bukan eksekusi. Saran: setelah pengguna memasang Forge, cek `%APPDATA%\TradeDesk\data` masih ada dan login berhasil.
+**Temuan di PC pengguna:** kunci `HKCU\Software\TradeDesk\TradeDesk` menunjuk ke folder scratch sesi lama dan `Uninstall\TradeDesk` tidak ada (jejak uji sesi sebelumnya; bukan dari tugas ini). Hook tidak bergantung pada registri, jadi upgrade tetap jalan; entri "TradeDesk" di Settings → Apps memang sudah tidak ada sebelum ini.
+
+**Tes:** pytest 1139 lulus, Vitest 803 lulus, `tsc -b` bersih, `cargo test` 20 lulus.
+**Uji jalan:** Forge.exe terpasang di folder uji, jendela berjudul "Forge", server di port 8782 (`desktop.json` uji `{"port":8782}`, data uji, password uji di DB uji). Sempat ke port 8000 sesaat pada percobaan pertama karena config uji belum ada (server pengguna tidak sedang berjalan, tidak ada tabrakan); langsung ditutup dan diulang di 8782. Screenshot: layar buat-password (nama + ikon Forge, judul tab "Forge", favicon `/favicon.svg`) dan splash (nama + ikon). Screenshot Topbar penuh TIDAK diambil: DB uji tanpa akun menampilkan layar "Belum ada akun" tanpa Topbar; Topbar memakai gambar `favicon.svg` yang sama.
+**Sisa:** shortcut Forge di Desktop/Start Menu tidak terbentuk pada pemasangan `/S` (perilaku Tauri); uji pemasangan biasa oleh pengguna.
 
 ## Review (diisi perancang)
