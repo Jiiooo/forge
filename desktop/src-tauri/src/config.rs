@@ -20,6 +20,7 @@ impl DesktopConfig {
     }
 }
 
+// Nama folder data SENGAJA tetap "TradeDesk" (aplikasi bernama Forge sejak 0.16.0) agar data, akun, dan login lama tetap terbaca.
 /// Lokasi file config: env `TRADEDESK_DESKTOP_CONFIG` (khusus uji) atau `%APPDATA%\TradeDesk\desktop.json`.
 pub fn config_path(env_override: Option<String>, appdata: Option<String>) -> Option<PathBuf> {
     if let Some(p) = env_override.filter(|p| !p.is_empty()) {
@@ -116,7 +117,7 @@ pub fn resolve_backend_dir(cfg: &DesktopConfig, exe_dir: Option<&Path>) -> Resul
             }
         }
     }
-    Err(format!("folder backend TradeDesk tidak ditemukan. Klik \"Pilih folder backend…\" (atau isi \"backend_dir\" di desktop.json) dan pilih folder yang berisi {LAUNCHER}."))
+    Err(format!("folder backend Forge tidak ditemukan. Klik \"Pilih folder backend…\" (atau isi \"backend_dir\" di desktop.json) dan pilih folder yang berisi {LAUNCHER}."))
 }
 
 /// Folder backend sah = berisi `launch-desktop.ps1`.

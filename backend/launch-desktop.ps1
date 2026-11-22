@@ -1,7 +1,7 @@
-# Launcher desktop TradeDesk (T7): satu ikon menyalakan server + terminal MT5, menutup jendela mematikan semuanya.
+# Launcher desktop Forge (dulu TradeDesk) (T7): satu ikon menyalakan server + terminal MT5, menutup jendela mematikan semuanya.
 # Alur: (1) bila server sudah jalan di port, hanya buka jendela app dan JANGAN mematikan apa pun saat ditutup;
 #       (2) bila belum, nyalakan server (mode Tailscale bila tersambung, kalau tidak mode PC) di jendela PowerShell
-#           minimized "TradeDesk server", tunggu /api/health (maks 60 dtk);
+#           minimized "Forge server", tunggu /api/health (maks 60 dtk);
 #       (3) buka Edge/Chrome --app dengan profil tersendiri dan tunggu jendelanya ditutup;
 #       (4) matikan pohon proses server yang DIA nyalakan, lalu terminal64.exe yang path-nya terdaftar di registry.
 # Pemakaian:  powershell -ExecutionPolicy Bypass -File .\launch-desktop.ps1 [-Port 8000] [-DryRun] [-KeepTerminals] [-Headless]
@@ -103,7 +103,7 @@ function Test-TailscaleUp {
 }
 
 $browser = if ($Headless) { $null } else { Find-Browser }
-if (-not $Headless -and -not $browser) { Show-Error 'TradeDesk' 'Edge atau Chrome tidak ditemukan. Pasang salah satunya, lalu buka TradeDesk lagi.'; exit 1 }
+if (-not $Headless -and -not $browser) { Show-Error 'Forge' 'Edge atau Chrome tidak ditemukan. Pasang salah satunya, lalu buka Forge lagi.'; exit 1 }
 $appArgs = @("--app=$url", "--user-data-dir=$profileDir", '--window-size=1600,900', '--no-first-run')
 
 $running = Test-Listening
@@ -118,8 +118,8 @@ if ($DryRun) {
     foreach ($k in 'TRADEDESK_DB', 'TRADEDESK_ACCOUNTS', 'TRADEDESK_METRICS', 'TRADEDESK_FRONTEND') { Say "[DryRun] env $k = $([Environment]::GetEnvironmentVariable($k))" }
     switch ($mode) {
         'sudah-jalan' { Say '[DryRun] Keputusan: server SUDAH JALAN di port ini. Tidak menyalakan server baru dan TIDAK mematikan apa pun saat jendela ditutup.' }
-        'tailscale'   { Say '[DryRun] Keputusan: server mati, Tailscale tersambung -> jalankan run-tailscale.ps1 di jendela minimized "TradeDesk server".' }
-        'pc'          { Say "[DryRun] Keputusan: server mati -> mode PC: $py $($pyFlags)-m tradedesk.api di jendela minimized `"TradeDesk server`"." }
+        'tailscale'   { Say '[DryRun] Keputusan: server mati, Tailscale tersambung -> jalankan run-tailscale.ps1 di jendela minimized "Forge server".' }
+        'pc'          { Say "[DryRun] Keputusan: server mati -> mode PC: $py $($pyFlags)-m tradedesk.api di jendela minimized `"Forge server`"." }
     }
     if ($Headless) { Say "[DryRun] -Headless: tanpa browser/splash; status STATUS ... ke stdout; sinyal stop = file data\desktop-stop-$Port atau stdin ditutup." }
     else { Say "[DryRun] Browser: $browser $($appArgs -join ' ')" }
@@ -253,7 +253,7 @@ function Invoke-Watchdog {
 function Start-Server {
     Remove-Item $logFile -ErrorAction SilentlyContinue
     $inner = if ($mode -eq 'tailscale') { ".\run-tailscale.ps1" } else { ("& '$py' $($pyFlags)-m tradedesk.api") }
-    $cmd = "`$Host.UI.RawUI.WindowTitle='TradeDesk server'; Set-Location '$backend'; $inner 2>&1 | ForEach-Object { `"`$_`" } | Tee-Object -FilePath '$logFile'"
+    $cmd = "`$Host.UI.RawUI.WindowTitle='Forge server'; Set-Location '$backend'; $inner 2>&1 | ForEach-Object { `"`$_`" } | Tee-Object -FilePath '$logFile'"
     $env:TRADEDESK_PORT = "$Port"
     Say "Menyalakan server (mode $mode)..."
     $ws = if ($Headless) { 'Hidden' } else { 'Minimized' }
@@ -273,10 +273,10 @@ try {
         try {
             Add-Type -AssemblyName System.Windows.Forms
             $splash = New-Object System.Windows.Forms.Form
-            $splash.Text = 'TradeDesk'; $splash.Size = New-Object System.Drawing.Size(360, 90)
+            $splash.Text = 'Forge'; $splash.Size = New-Object System.Drawing.Size(360, 90)
             $splash.StartPosition = 'CenterScreen'; $splash.FormBorderStyle = 'FixedToolWindow'; $splash.TopMost = $true
             $lbl = New-Object System.Windows.Forms.Label
-            $lbl.Text = 'TradeDesk sedang dinyalakan…'; $lbl.AutoSize = $false; $lbl.Dock = 'Fill'; $lbl.TextAlign = 'MiddleCenter'
+            $lbl.Text = 'Forge sedang dinyalakan…'; $lbl.AutoSize = $false; $lbl.Dock = 'Fill'; $lbl.TextAlign = 'MiddleCenter'
             $splash.Controls.Add($lbl); $splash.Show(); [System.Windows.Forms.Application]::DoEvents()
         } catch { $splash = $null }
     }
@@ -285,9 +285,9 @@ try {
     if ($mode -eq 'sudah-jalan') {
         Say 'Server sudah jalan; launcher tidak akan mematikannya saat jendela ditutup.'
     } else {
-        if (-not (Test-Path $py)) { Show-Error 'TradeDesk' "Python tidak ditemukan: $py`nBuat venv backend dulu (lihat CLAUDE.md) atau pasang ulang aplikasi."; exit 1 }
+        if (-not (Test-Path $py)) { Show-Error 'Forge' "Python tidak ditemukan: $py`nBuat venv backend dulu (lihat CLAUDE.md) atau pasang ulang aplikasi."; exit 1 }
         if (-not (Test-Path (Join-Path $frontendDist 'index.html'))) {
-            Show-Error 'TradeDesk' "Frontend belum di-build.`nJalankan: cd frontend; npm run build"; exit 1
+            Show-Error 'Forge' "Frontend belum di-build.`nJalankan: cd frontend; npm run build"; exit 1
         }
         $serverProc = Start-Server
     }
@@ -308,7 +308,7 @@ try {
         $why = if ($serverProc -and $serverProc.HasExited) { 'Server berhenti sendiri saat dinyalakan.' } else { 'Server belum siap setelah 60 dtk.' }
         $hint = "$why`nPenyebab umum: port $Port dipakai aplikasi lain; database (DB) rusak atau terkunci; venv/Python hilang; Tailscale bermasalah."
         # -Headless: log ditampilkan sendiri oleh aplikasi desktop (20 baris), jadi tidak diulang di dalam pesan STATUS.
-        if ($Headless) { Show-Error 'TradeDesk' $hint } else { Show-Error 'TradeDesk' "$hint`n`n20 baris terakhir log server:`n$tail" }
+        if ($Headless) { Show-Error 'Forge' $hint } else { Show-Error 'Forge' "$hint`n`n20 baris terakhir log server:`n$tail" }
         exit 1
     } else {
         if ($splash) { $splash.Close(); $splash = $null }

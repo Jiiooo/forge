@@ -151,7 +151,7 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
     if mode == config::Mode::Bundle {
         if let config::ImportDecision::Offer(src) = config::import_decision(&data_dir, &cfg) {
             *sh.pending_import.lock().unwrap() = Some((src.clone(), backend.clone(), data_dir.clone()));
-            let text = format!("Data TradeDesk lama ditemukan di:\n{}\n\nSalin ke folder data aplikasi? Folder lama tidak diubah.", src.display());
+            let text = format!("Data lama ditemukan di:\n{}\n\nSalin ke folder data aplikasi? Folder lama tidak diubah.", src.display());
             return show_ui(&app, &sh, Ui { text, is_error: false, detail: data_line, can_choose: false, offer: true });
         }
     }
@@ -188,7 +188,7 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
     let stdin = child.stdin.take();
     let stop_file = data_dir.join(format!("desktop-stop-{port}"));
     *sh.launcher.lock().unwrap() = Some(Launcher { child, stdin, job, stop_file });
-    show(&app, &sh, "Menyalakan TradeDesk…", false, &data_line);
+    show(&app, &sh, "Menyalakan Forge…", false, &data_line);
 
     std::thread::spawn(move || {
         let mut ready = false;
@@ -197,7 +197,7 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
                 return; // launcher lama (setelah "Coba lagi"): abaikan
             }
             match parse_status(&line) {
-                Some(Status::Starting(mode)) => show(&app, &sh, &format!("Menyalakan TradeDesk (mode {mode})…"), false, &data_line),
+                Some(Status::Starting(mode)) => show(&app, &sh, &format!("Menyalakan Forge (mode {mode})…"), false, &data_line),
                 Some(Status::Ready(url)) => {
                     // Hanya origin sah (127.0.0.1:port config, atau https Tailscale) yang dibuka dan diberi izin.
                     match origin::ready_origin(&url, port) {
@@ -225,7 +225,7 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
         }
         // stdout tertutup = launcher berhenti. Bila bukan karena jendela ditutup, beri tahu pengguna.
         if sh.generation.load(Ordering::SeqCst) == my_gen && !sh.closing.load(Ordering::SeqCst) && !sh.ui.lock().unwrap().is_error {
-            let msg = if ready { "Server TradeDesk berhenti. Klik Coba lagi, atau tutup jendela lalu buka lagi." } else { "Launcher berhenti sebelum server siap." };
+            let msg = if ready { "Server Forge berhenti. Klik Coba lagi, atau tutup jendela lalu buka lagi." } else { "Launcher berhenti sebelum server siap." };
             show(&app, &sh, msg, true, &log_tail(&data_dir, port, 20));
         }
     });
@@ -368,7 +368,7 @@ fn skip_import(app: tauri::AppHandle, sh: State<'_, Arc<Shared>>) {
 fn choose_backend_dir(app: tauri::AppHandle, sh: State<'_, Arc<Shared>>) {
     let sh = sh.inner().clone();
     std::thread::spawn(move || {
-        let Some(picked) = app.dialog().file().set_title("Pilih folder backend TradeDesk").blocking_pick_folder() else { return };
+        let Some(picked) = app.dialog().file().set_title("Pilih folder backend Forge").blocking_pick_folder() else { return };
         let Ok(dir) = picked.into_path() else { return };
         if let Err(e) = config::validate_backend_dir(&dir) {
             return show_ui(&app, &sh, err_ui(e, true));
@@ -468,7 +468,7 @@ fn main() {
             let (a_nav, a_new) = (allowed.clone(), allowed.clone());
             let (h_nav, h_new) = (app.handle().clone(), app.handle().clone());
             let win = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("TradeDesk")
+                .title("Forge")
                 .inner_size(1600.0, 900.0)
                 // Navigasi (§6): hanya halaman lokal dan origin sah; link http(s) luar dibuka di browser default dari Rust.
                 .on_navigation(move |u| {
@@ -509,5 +509,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("galat saat menjalankan TradeDesk");
+        .expect("galat saat menjalankan Forge");
 }

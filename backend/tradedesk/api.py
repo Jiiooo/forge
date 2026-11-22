@@ -392,7 +392,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                 if n % TRADE_FLUSH_EVERY == 0:
                     c.flush_trade()
 
-    app = FastAPI(title="TradeDesk", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Forge", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(GZipMiddleware, minimum_size=1000)  # daftar gambar bisa ratusan KB
 
     # ---------- dependensi ----------

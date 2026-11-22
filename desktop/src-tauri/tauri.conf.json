@@ -1,6 +1,7 @@
 {
-  "productName": "TradeDesk",
-  "version": "0.15.2",
+  "productName": "Forge",
+  "mainBinaryName": "Forge",
+  "version": "0.16.0",
   "identifier": "id.tradedesk.desktop",
   "build": {
     "frontendDist": "../ui"
@@ -19,7 +20,7 @@
     "icon": [
       "icons/icon.ico"
     ],
-    "publisher": "TradeDesk",
+    "publisher": "Forge",
     "windows": {
       "nsis": {
         "installMode": "currentUser",

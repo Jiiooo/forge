@@ -60,9 +60,9 @@ if (-not $AllowHttp) {
         Write-Error "tailscale serve gagal (kode $($p.ExitCode)). Periksa Serve/HTTPS Certificates di admin console Tailscale. Tidak jatuh ke http; pakai -AllowHttp bila memang darurat."
         exit 1
     }
-    Write-Host "TradeDesk (HTTPS): https://${dns}"
+    Write-Host "Forge (HTTPS): https://${dns}"
 } else {
-    Write-Host "TradeDesk (HTTP darurat): http://${dns}:8000  (atau http://${ip}:8000)"
+    Write-Host "Forge (HTTP darurat): http://${dns}:8000  (atau http://${ip}:8000)"
 }
 Set-Location $PSScriptRoot
 & .\.venv\Scripts\python.exe -m tradedesk.api

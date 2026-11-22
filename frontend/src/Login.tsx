@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, SetupExists } from './api'
-import { CandlestickChart } from 'lucide-react'
 import { Button } from './components/Button'
 
 const MIN_LEN = 8
@@ -44,7 +43,7 @@ export function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
     }
   }
 
-  const brand = <div className="brand"><span className="logo"><CandlestickChart size={20} aria-hidden /></span> TradeDesk</div>
+  const brand = <div className="brand"><img className="logo" src="/favicon.svg" alt="" width={22} height={22} /> Forge</div>
 
   if (mode === 'checking') {
     return <div className="login"><div className="login-card">{brand}<p className="muted small">Memeriksa…</p></div></div>
@@ -54,7 +53,7 @@ export function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
       <div className="login">
         <div className="login-card">
           {brand}
-          <p>Buka TradeDesk di PC terlebih dahulu untuk membuat password.</p>
+          <p>Buka Forge di PC terlebih dahulu untuk membuat password.</p>
           <p className="muted small">Setelah password dibuat di PC, Anda bisa masuk dari HP dengan password itu.</p>
         </div>
       </div>
@@ -80,8 +79,8 @@ export function Login({ onLoggedIn }: { onLoggedIn: () => void }) {
           {setup ? (busy ? 'Menyimpan…' : 'Simpan dan masuk') : (busy ? 'Masuk…' : 'Masuk')}
         </Button>
         <p className="muted small">
-          {setup ? `Password ini untuk membuka TradeDesk (minimal ${MIN_LEN} karakter), bukan password akun broker.`
-                 : 'Ini password aplikasi TradeDesk, bukan password akun broker.'}
+          {setup ? `Password ini untuk membuka Forge (minimal ${MIN_LEN} karakter), bukan password akun broker.`
+                 : 'Ini password aplikasi Forge, bukan password akun broker.'}
         </p>
       </form>
     </div>

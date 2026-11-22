@@ -1,13 +1,13 @@
-# Instalasi TradeDesk di Laptop Windows Baru
+# Instalasi Forge di Laptop Windows Baru
 
-Tutorial ini memasang TradeDesk dari nol di laptop Windows 10/11 (64-bit). Ikuti berurutan. Setelah selesai, cara memakai aplikasi ada di [panduan-pengguna.md](panduan-pengguna.md).
+Tutorial ini memasang Forge dari nol di laptop Windows 10/11 (64-bit). Ikuti berurutan. Setelah selesai, cara memakai aplikasi ada di [panduan-pengguna.md](panduan-pengguna.md).
 
 Semua perintah diketik di **PowerShell** (Start → ketik "PowerShell"). Baris yang diawali `cd` berpindah folder; jalankan persis seperti tertulis.
 
 > **Aturan penting**
-> - Password broker **tidak pernah** dimasukkan ke TradeDesk atau file mana pun. Login broker selalu di terminal MT5.
+> - Password broker **tidak pernah** dimasukkan ke Forge atau file mana pun. Login broker selalu di terminal MT5.
 > - Pakai akun **demo** dulu untuk mencoba.
-> - TradeDesk hanya berjalan di Windows (paket resmi `MetaTrader5` hanya tersedia untuk Windows 64-bit).
+> - Forge hanya berjalan di Windows (paket resmi `MetaTrader5` hanya tersedia untuk Windows 64-bit).
 
 ## Daftar isi
 1. [Prasyarat](#1-prasyarat)
@@ -104,7 +104,7 @@ Opsional: `npm test` menjalankan tes frontend.
 
 ## 5. Siapkan terminal MT5 portable
 
-TradeDesk memakai **satu folder terminal MT5 untuk satu akun**, dalam mode portable (data terminal disimpan di folder itu sendiri). Folder bawaan adalah `D:\MT5\<id-akun>`.
+Forge memakai **satu folder terminal MT5 untuk satu akun**, dalam mode portable (data terminal disimpan di folder itu sendiri). Folder bawaan adalah `D:\MT5\<id-akun>`.
 
 ### 5a. Terminal untuk akun pertama
 1. Pasang terminal MT5 dari broker seperti biasa (misalnya ke `C:\Program Files\...`).
@@ -114,7 +114,7 @@ TradeDesk memakai **satu folder terminal MT5 untuk satu akun**, dalam mode porta
    ```
    & "D:\MT5\exness-demo-1\terminal64.exe" /portable
    ```
-5. Di terminal: **File → Login to Trade Account**, login akun demo Anda. Boleh centang **Save password** milik terminal agar bisa login ulang otomatis. TradeDesk tidak pernah melihat password ini.
+5. Di terminal: **File → Login to Trade Account**, login akun demo Anda. Boleh centang **Save password** milik terminal agar bisa login ulang otomatis. Forge tidak pernah melihat password ini.
 6. Aktifkan tombol **Algo Trading** di toolbar terminal.
 7. Disarankan: **Tools → Options → Charts → Max bars in chart** = 100000.
 8. Catat **nomor login** dan **nama server** (terlihat di jendela Navigator / judul terminal), lalu tutup terminal.
@@ -164,7 +164,7 @@ Baris pertama hanya menampilkan rencana; baris kedua membuat template (tanpa dat
 
 ## 6. Set password aplikasi
 
-Password ini untuk masuk ke TradeDesk (bukan password broker). Disimpan sebagai hash argon2 di database lokal.
+Password ini untuk masuk ke Forge (bukan password broker). Disimpan sebagai hash argon2 di database lokal.
 ```
 cd "D:\Project Program\trading-app\backend"
 .venv\Scripts\python -m tradedesk.auth set-password
@@ -190,7 +190,7 @@ cd "D:\Project Program\trading-app"
 powershell -ExecutionPolicy Bypass -File backend\install-desktop-shortcut.ps1 -DryRun
 powershell -ExecutionPolicy Bypass -File backend\install-desktop-shortcut.ps1
 ```
-Membuat shortcut **TradeDesk** di Desktop dan Start Menu. Ikon itu menyalakan server + terminal MT5 bila belum jalan, membuka jendela aplikasi, dan mematikannya lagi saat jendela ditutup. Detail di [autostart.md bagian 7](autostart.md#7-launcher-desktop-t7).
+Membuat shortcut **Forge** di Desktop dan Start Menu. Ikon itu menyalakan server + terminal MT5 bila belum jalan, membuka jendela aplikasi, dan mematikannya lagi saat jendela ditutup. Detail di [autostart.md bagian 7](autostart.md#7-launcher-desktop-t7).
 
 Ingin melihat keputusan launcher tanpa menjalankan apa pun:
 ```
@@ -201,7 +201,7 @@ powershell -ExecutionPolicy Bypass -File backend\launch-desktop.ps1 -DryRun
 
 ## 8. Opsional: akses dari HP lewat Tailscale
 
-TradeDesk hanya bisa dibuka dari HP lewat HTTPS Tailscale (server tidak pernah dibuka ke Wi-Fi/LAN).
+Forge hanya bisa dibuka dari HP lewat HTTPS Tailscale (server tidak pernah dibuka ke Wi-Fi/LAN).
 
 1. Pasang **Tailscale** di laptop (https://tailscale.com/download, ke `C:\Program Files\Tailscale`) dan di HP. Login dengan akun yang sama di keduanya.
 2. Di admin console Tailscale (https://login.tailscale.com/admin/dns) aktifkan **MagicDNS** dan **HTTPS Certificates**. Bila diminta saat pertama menjalankan `tailscale serve`, ikuti URL yang dicetak untuk mengaktifkan **Serve**.
@@ -284,7 +284,7 @@ Perintah `pip install -e ".[dev]"` wajib dijalankan setiap update karena Tahap 1
 - [ ] `frontend\dist\index.html` ada.
 - [ ] `backend\accounts.json` berisi akun dengan `terminal_path` yang benar; tiap terminal sudah login dan Algo Trading aktif.
 - [ ] Password aplikasi diset (atau database dipulihkan).
-- [ ] Ikon **TradeDesk** di Desktop membuka aplikasi; login berhasil.
+- [ ] Ikon **Forge** di Desktop membuka aplikasi; login berhasil.
 - [ ] Badge semua akun **Terhubung**; chart dan watchlist bergerak.
 - [ ] http://127.0.0.1:8000/api/health menjawab `{"ok":true,...}`.
 - [ ] Tab **Alert** → **Aktifkan notifikasi** → **Kirim uji** memunculkan notifikasi.
@@ -299,8 +299,8 @@ Bila ada yang gagal, lihat [panduan-pengguna.md bagian 14](panduan-pengguna.md#1
 
 ## 13. Aplikasi desktop (installer mandiri)
 
-Sejak Tahap 15 installer **mandiri**: membawa Python, backend, dan UI. Di laptop baru cukup (1) `TradeDesk_0.15.1_x64-setup.exe`, (2) terminal MT5, dan (3) data lama bila ada. Repo, Python, venv, dan Node **tidak** diperlukan untuk memakainya.
-- **Salin installer dari PC lama:** `desktop\src-tauri\target\release\bundle\nsis\TradeDesk_0.15.1_x64-setup.exe` (±29 MB, tidak masuk git).
+Sejak Tahap 15 installer **mandiri**: membawa Python, backend, dan UI. Di laptop baru cukup (1) `Forge_0.16.0_x64-setup.exe`, (2) terminal MT5, dan (3) data lama bila ada. Repo, Python, venv, dan Node **tidak** diperlukan untuk memakainya.
+- **Salin installer dari PC lama:** `desktop\src-tauri\target\release\bundle\nsis\Forge_0.16.0_x64-setup.exe` (±29 MB, tidak masuk git).
 - **Build sendiri** (butuh repo + venv backend + Rust MSVC dengan workload C++ Build Tools + Node):
 ```
 cd "D:\Project Program\trading-app\desktop"
@@ -311,3 +311,9 @@ powershell -ExecutionPolicy Bypass -File build-bundle.ps1
 - **Data lama:** isi `%APPDATA%\TradeDesk\desktop.json` dengan `{"backend_dir": "<folder backend lama>"}` sebelum membuka aplikasi pertama kali; splash menawarkan **Salin data**. Tanpa itu pilih **Mulai kosong**: aplikasi meminta Anda membuat password, lalu memandu memasang/menyiapkan MetaTrader 5 dan menambah akun (panduan-pengguna bagian 17); tidak perlu PowerShell. Sebelum update, tutup aplikasi dulu (installer juga menutupnya otomatis).
 
 Cara pakai dan pemecahan masalah: [panduan-pengguna.md bagian 17](panduan-pengguna.md#17-aplikasi-desktop). Frontend di-update cukup dengan `npm run build` (aplikasi memuat UI dari server); installer hanya perlu dibuild ulang bila kode di `desktop\` berubah.
+
+## 14. Nama Forge (sejak 0.16.0)
+
+Aplikasi ini dulu bernama TradeDesk dan kini **Forge**. Folder program di laptop baru adalah `%LOCALAPPDATA%\Forge`, sedangkan **folder data tetap `%APPDATA%\TradeDesk`** (sengaja tidak dipindah supaya data lama tetap terbaca). Bila di laptop ada TradeDesk lama, installer Forge mencopotnya sendiri tanpa menyentuh data.
+
+**Makna nama:** besi menjadi kuat karena dipanaskan dan ditempa berulang kali. Proyek ini dan cara trading Anda dibentuk dari kegagalan menjadi alat yang tajam.

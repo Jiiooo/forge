@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><title>TradeDesk</title>
+<html lang="id"><head><meta charset="utf-8"><title>Forge</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 /* Token warna sama dengan DESIGN.md / frontend/src/styles/tokens.css (gelap bawaan, terang mengikuti sistem). */
@@ -22,7 +22,7 @@ button.primary{background:var(--accent);color:var(--on-accent);border-color:var(
 #msg{color:var(--text-muted);font-size:12px;margin-top:8px;min-height:18px}
 [hidden]{display:none!important}
 </style></head><body><main>
-<h1 class="logo"><b>◆</b> TradeDesk</h1>
+<h1 class="logo"><img src="icon.svg" alt="" width="28" height="28"> Forge</h1>
 <div class="row"><div class="spin" id="spin"></div><p id="text">Menyalakan server…</p></div>
 <pre id="detail" hidden></pre>
 <div class="btns" id="btns" hidden>
@@ -51,7 +51,7 @@ window.__setStatus = function (text, isError, detail, canChoose, offer) {
 };
 function call(cmd, ok) {
   var inv = window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke;
-  if (!inv) { document.getElementById('msg').textContent = 'Tombol hanya berfungsi di aplikasi TradeDesk.'; return; }
+  if (!inv) { document.getElementById('msg').textContent = 'Tombol hanya berfungsi di aplikasi Forge.'; return; }
   inv(cmd).then(function () { if (ok) document.getElementById('msg').textContent = ok; },
     function (e) { document.getElementById('msg').textContent = 'Gagal: ' + e; });
 }

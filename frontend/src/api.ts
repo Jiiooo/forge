@@ -210,7 +210,7 @@ let onUnauthorized: () => void = () => {}
 export function setUnauthorizedHandler(f: () => void) { onUnauthorized = f }
 
 export const SERVER_DOWN_MSG =
-  'Server TradeDesk tidak berjalan atau tidak bisa dihubungi. Buka TradeDesk lewat shortcut desktop, atau jalankan server (lihat docs/autostart.md).'
+  'Server Forge tidak berjalan atau tidak bisa dihubungi. Buka Forge lewat shortcut desktop, atau jalankan server (lihat docs/autostart.md).'
 
 /** fetch yang mengubah kegagalan jaringan (TypeError "Failed to fetch") menjadi pesan yang bisa ditindaklanjuti. */
 async function netFetch(input: string, init: RequestInit): Promise<Response> {
@@ -576,7 +576,7 @@ class Live {
       this.alertsChanged.forEach((l) => l(evt as unknown as AlertsChanged))
     } else if (evt.type === 'accounts_changed') this.accountsChanged.forEach((l) => l())
     else if (evt.type === 'resync') this.resync.forEach((l) => l())  // D7: ada event yang terbuang di server
-    else if (evt.type === 'error') console.warn('TradeDesk WS:', evt.error)
+    else if (evt.type === 'error') console.warn('Forge WS:', evt.error)
   }
 
   start() { this.stopped = false; this.connect() }

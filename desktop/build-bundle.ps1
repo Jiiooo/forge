@@ -1,6 +1,6 @@
 # T15-3: susun desktop/bundle/ (runtime Python embeddable + backend + frontend/dist + shared) lalu bangun installer NSIS.
 # Pakai (dari mana saja): powershell -ExecutionPolicy Bypass -File desktop\build-bundle.ps1 [-SkipFrontend] [-SkipInstaller] [-NoCompile]
-# Hasil: desktop\src-tauri\target\release\bundle\nsis\TradeDesk_<versi>_x64-setup.exe (tidak di-commit).
+# Hasil: desktop\src-tauri\target\release\bundle\nsis\Forge_<versi>_x64-setup.exe (tidak di-commit).
 param([switch]$SkipFrontend, [switch]$SkipInstaller, [switch]$NoCompile)
 $ErrorActionPreference = 'Stop'
 $here  = Split-Path -Parent $MyInvocation.MyCommand.Path

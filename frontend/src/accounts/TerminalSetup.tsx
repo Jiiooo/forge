@@ -48,7 +48,7 @@ export function TerminalSetup({ onReady }: { onReady: () => void }) {
   }
   return (
     <div>
-      <p><b>Langkah 2.</b> Siapkan TradeDesk memakai MetaTrader 5 yang sudah terpasang. Aplikasi MetaTrader 5 Anda tidak diubah; TradeDesk hanya membuat salinan sendiri.</p>
+      <p><b>Langkah 2.</b> Siapkan Forge memakai MetaTrader 5 yang sudah terpasang. Aplikasi MetaTrader 5 Anda tidak diubah; Forge hanya membuat salinan sendiri.</p>
       {installed.length > 1 && (
         <label className="field">Pilih MetaTrader 5
           <select aria-label="Pilih MetaTrader 5" value={pick} onChange={(e) => setPick(e.target.value)}>

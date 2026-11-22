@@ -1,6 +1,6 @@
-# Panduan Pengguna TradeDesk
+# Panduan Pengguna Forge
 
-Panduan ini menjelaskan cara memakai TradeDesk sehari-hari, dari membuka aplikasi sampai fitur lanjutan. Untuk memasang TradeDesk di laptop baru, baca [instalasi-laptop-baru.md](instalasi-laptop-baru.md).
+Panduan ini menjelaskan cara memakai Forge sehari-hari, dari membuka aplikasi sampai fitur lanjutan. Untuk memasang Forge di laptop baru, baca [instalasi-laptop-baru.md](instalasi-laptop-baru.md).
 
 > **Tahap 10 (2026-11-16):** multi-chart (1-4 chart), layout tersimpan di server, dan Jurnal. Sudah diuji di PC dengan data contoh dan emulasi HP 375 px; sinkron jurnal dari riwayat deal MT5 nyata dan uji di HP fisik belum.
 >
@@ -38,15 +38,15 @@ Panduan ini menjelaskan cara memakai TradeDesk sehari-hari, dari membuka aplikas
 ## 1. Membuka, login, dan menutup
 
 ### Membuka
-Klik dua kali ikon **TradeDesk** di Desktop (atau cari "TradeDesk" di Start Menu).
-- Bila server belum jalan, ikon itu menyalakan server (jendela PowerShell kecil bernama "TradeDesk server", diperkecil di taskbar), menunggu sampai siap (maks 60 detik), lalu membuka jendela aplikasi (Edge/Chrome tanpa bilah alamat).
-- Server ikut menyalakan terminal MT5 tiap akun. Jangan tutup jendela "TradeDesk server" maupun terminal MT5 selama memakai aplikasi.
+Klik dua kali ikon **Forge** di Desktop (atau cari "Forge" di Start Menu).
+- Bila server belum jalan, ikon itu menyalakan server (jendela PowerShell kecil bernama "Forge server", diperkecil di taskbar), menunggu sampai siap (maks 60 detik), lalu membuka jendela aplikasi (Edge/Chrome tanpa bilah alamat).
+- Server ikut menyalakan terminal MT5 tiap akun. Jangan tutup jendela "Forge server" maupun terminal MT5 selama memakai aplikasi.
 - Bila server sudah jalan (misalnya dari autostart), ikon hanya membuka jendela aplikasi.
 
 Tanpa ikon, Anda juga bisa membuka http://127.0.0.1:8000 di browser setelah server jalan.
 
 ### Login
-Isi **Password aplikasi** lalu klik **Masuk**. Ini password aplikasi TradeDesk yang Anda buat sendiri saat instalasi, **bukan** password akun broker. TradeDesk tidak pernah meminta atau menyimpan password broker; login broker selalu Anda lakukan di terminal MT5.
+Isi **Password aplikasi** lalu klik **Masuk**. Ini password aplikasi Forge yang Anda buat sendiri saat instalasi, **bukan** password akun broker. Forge tidak pernah meminta atau menyimpan password broker; login broker selalu Anda lakukan di terminal MT5.
 
 Lupa password aplikasi? Set ulang di PC (semua sesi lama otomatis keluar):
 ```
@@ -56,7 +56,7 @@ cd backend
 
 ### Keluar dan menutup
 - Tombol **⎋ Keluar** di bilah atas: keluar dari sesi (server tetap jalan).
-- Menutup jendela aplikasi (×): bila jendela itu dibuka oleh ikon yang **menyalakan** server, server dan terminal MT5 akun-akun TradeDesk ikut dimatikan. Terminal MT5 lain tidak disentuh. Bila server sudah jalan sebelumnya (autostart), menutup jendela tidak mematikan apa pun.
+- Menutup jendela aplikasi (×): bila jendela itu dibuka oleh ikon yang **menyalakan** server, server dan terminal MT5 akun-akun Forge ikut dimatikan. Terminal MT5 lain tidak disentuh. Bila server sudah jalan sebelumnya (autostart), menutup jendela tidak mematikan apa pun.
 - Posisi terbuka **tidak** ditutup saat aplikasi dimatikan; posisi tetap ada di broker. Bot yang sedang berjalan menjadi berhenti sementara (lihat [Bot](#10-bot)).
 
 ### Bilah atas
@@ -150,12 +150,12 @@ Klik tombol tipe chart di bilah atas (default **Candles**). Menu terbuka per kat
 
 ### Snapshot (gambar chart)
 Klik ikon kamera di bilah atas:
-- **Unduh PNG:** file `TradeDesk_<SIMBOL>_<TF>_<tanggal>_<jam>.png` (waktu mengikuti zona waktu di Pengaturan chart).
+- **Unduh PNG:** file `Forge_<SIMBOL>_<TF>_<tanggal>_<jam>.png` (waktu mengikuti zona waktu di Pengaturan chart).
 - **Salin gambar:** ke clipboard. Bila browser menolak, muncul pesan dan tombol **Unduh**.
 - **Buka di tab baru:** bila popup diblokir, muncul pesan dengan tombol Unduh.
 - **Bagikan:** hanya di HP/browser yang mendukung Web Share.
 
-Gambar berisi candle, indikator, dan gambar di chart, plus pita bawah: `SIMBOL · TF · akun · waktu · TradeDesk`. **Tidak ikut** elemen layar di atas chart: chip garis order, panel order, dan menu. Indikator Pine yang digambar di dalam chart ikut tertangkap.
+Gambar berisi candle, indikator, dan gambar di chart, plus pita bawah: `SIMBOL · TF · akun · waktu · Forge`. **Tidak ikut** elemen layar di atas chart: chip garis order, panel order, dan menu. Indikator Pine yang digambar di dalam chart ikut tertangkap.
 
 ---
 
@@ -358,7 +358,7 @@ Syarat: ada folder template terminal bersih `D:\MT5\_template` (dibuat sekali, l
 1. Klik **Tambah akun**.
 2. Isi id akun (3–32 karakter: huruf kecil, angka, tanda hubung; misalnya `exness-demo-3`) dan label bila perlu, lalu **Mulai**.
 3. Aplikasi menyalin terminal (Menyalin terminal…) lalu membuka terminal MT5 baru **di layar PC**.
-4. **Login akun broker di terminal itu** (centang **Save password** milik terminal bila ingin login ulang otomatis). Password tidak pernah masuk ke TradeDesk.
+4. **Login akun broker di terminal itu** (centang **Save password** milik terminal bila ingin login ulang otomatis). Password tidak pernah masuk ke Forge.
 5. Setelah akun terdeteksi, periksa login/server yang tampil, lalu **Simpan**. "Akun berhasil ditambahkan."
 6. Trading di akun real tetap terkunci; dibuka di langkah terpisah.
 
@@ -429,13 +429,13 @@ Cara paling aman menutup trading real: jalankan server tanpa `TRADEDESK_ALLOW_RE
 
 ## 12. Akses dari HP dan PWA
 
-TradeDesk bisa dibuka dari HP **hanya lewat HTTPS Tailscale**. Server tidak pernah dibuka ke Wi-Fi/LAN biasa.
+Forge bisa dibuka dari HP **hanya lewat HTTPS Tailscale**. Server tidak pernah dibuka ke Wi-Fi/LAN biasa.
 
 Persiapan sekali (lihat [instalasi bagian 8](instalasi-laptop-baru.md#8-opsional-akses-dari-hp-lewat-tailscale)): Tailscale terpasang dan login dengan akun yang sama di PC dan HP, Serve dan HTTPS Certificates aktif di tailnet.
 
 Pemakaian:
-1. Pastikan Tailscale di PC **tersambung** (ikon tray). Ikon Desktop TradeDesk otomatis memakai mode Tailscale bila tersambung saat menyalakan server.
-2. Di HP, nyalakan Tailscale, lalu buka alamat `https://<nama-pc>.<tailnet>.ts.net` (dicetak skrip saat server jalan: "TradeDesk (HTTPS): https://…").
+1. Pastikan Tailscale di PC **tersambung** (ikon tray). Ikon Desktop Forge otomatis memakai mode Tailscale bila tersambung saat menyalakan server.
+2. Di HP, nyalakan Tailscale, lalu buka alamat `https://<nama-pc>.<tailnet>.ts.net` (dicetak skrip saat server jalan: "Forge (HTTPS): https://…").
 3. Login dengan password aplikasi.
 
 Server mode PC saja (Tailscale mati saat dinyalakan) tidak bisa dibuka dari HP. Tutup aplikasi lalu buka ulang setelah Tailscale tersambung.
@@ -444,7 +444,7 @@ Server mode PC saja (Tailscale mati saat dinyalakan) tidak bisa dibuka dari HP. 
 - **Android (Chrome):** menu ⋮ → **Tambahkan ke layar utama** / **Instal aplikasi**.
 - **iPhone (Safari):** tombol Bagikan → **Tambahkan ke Layar Utama**. Web Push di iPhone hanya jalan dari PWA yang terpasang.
 
-Nama menu di atas berasal dari browser, bukan TradeDesk, dan bisa sedikit berbeda per versi. Pemasangan PWA di HP **belum diuji nyata**.
+Nama menu di atas berasal dari browser, bukan Forge, dan bisa sedikit berbeda per versi. Pemasangan PWA di HP **belum diuji nyata**.
 
 ---
 
@@ -506,7 +506,7 @@ Jurnal membaca riwayat deal akun dari MT5 dan **hanya membaca**: tidak ada tombo
 - Klik baris trade untuk membuka detail: catatan teks, **tag**, dan lampiran. Simpan catatan dengan tombol **Simpan catatan**. Bila catatan yang sama sudah diubah dari perangkat lain, muncul pesan konflik dan Anda memilih versi mana yang dipakai.
 - Lampiran: hanya **PNG atau JPEG**, maksimal **2 MB** per file dan **5 file** per trade. File lain, file terlalu besar, atau lampiran ke-6 ditolak dengan pesan.
 - **TP awal** ditampilkan bila diketahui (dari perintah aplikasi atau riwayat MT5); trade lama di luar riwayat menampilkan "TP: tidak diketahui".
-- **Riwayat SL/TP** (di detail trade) mencantumkan setiap perubahan SL/TP selama posisi terbuka: waktu, nilai lama → baru, dan sumbernya. Baris pertama, **Awal**, adalah SL/TP saat posisi pertama terlihat server. Sumber: **TradeDesk** (panel order atau geser garis), **Bot**, **Luar** (terminal MT5 di PC, aplikasi MT5 di HP, EA, atau trailing stop terminal; MT5 tidak memberi tahu yang mana), dan **Terdeteksi saat start** (diubah saat server TradeDesk mati; waktunya adalah saat server menyala, ditandai "waktu tidak pasti"). Riwayat hanya dicatat selama server menyala, dan maksimal 500 baris per posisi (sisanya dipadatkan).
+- **Riwayat SL/TP** (di detail trade) mencantumkan setiap perubahan SL/TP selama posisi terbuka: waktu, nilai lama → baru, dan sumbernya. Baris pertama, **Awal**, adalah SL/TP saat posisi pertama terlihat server. Sumber: **Forge** (panel order atau geser garis), **Bot**, **Luar** (terminal MT5 di PC, aplikasi MT5 di HP, EA, atau trailing stop terminal; MT5 tidak memberi tahu yang mana), dan **Terdeteksi saat start** (diubah saat server Forge mati; waktunya adalah saat server menyala, ditandai "waktu tidak pasti"). Riwayat hanya dicatat selama server menyala, dan maksimal 500 baris per posisi (sisanya dipadatkan).
 - **Tanda disiplin** di tabel dan detail: **SL dilebarkan** (SL dipindah menjauhi harga, risiko bertambah, atau SL dihapus) dan **SL ke impas** (SL pernah sampai harga entry atau lebih menguntungkan). Keduanya bisa difilter dan jumlahnya tampil di bawah kartu ringkasan serta kolom CSV. Aplikasi hanya menunjukkan fakta, bukan saran. **R** tetap memakai SL awal; SL awal dari riwayat server hanya dipakai bila posisi terlihat dalam 10 detik setelah dibuka.
 - **Replay trade ini** memutar ulang trade itu di chart. Timeframe dipilih otomatis dari durasi trade (di bawah 2 jam M1, di bawah 12 jam M5, di bawah 3 hari M15, di bawah 14 hari H1, selebihnya H4), replay mulai 100 bar sebelum entry (akhir pekan mengurangi bar yang tersedia). Penanda entry, SL, dan TP tampil sejak awal, sedangkan penanda **exit disembunyikan sampai replay melewati waktunya** (exit di tengah bar muncul di bar berikutnya) agar latihan jujur. SL dan TP digambar **bertangga**: garis berpindah pada waktu perubahan sesungguhnya (lihat Riwayat SL/TP di bawah), dan perubahan yang waktunya belum dilewati kursor tidak ditampilkan. Tombol nonaktif bila akun trade itu tidak aktif. Bila replay lain sedang berjalan, muncul konfirmasi karena posisi simulasi akan dihapus.
 - **Buka di chart** membuka simbol trade itu di chart aktif. **Lampirkan ke trade…** (menu Snapshot) menempelkan gambar chart sekarang ke sebuah trade.
@@ -516,9 +516,9 @@ Jurnal membaca riwayat deal akun dari MT5 dan **hanya membaca**: tidak ada tombo
 
 ## 16. Pemecahan masalah
 
-### "Server TradeDesk tidak berjalan atau tidak bisa dihubungi"
+### "Server Forge tidak berjalan atau tidak bisa dihubungi"
 Muncul di halaman login bila server mati.
-1. Tutup jendela, lalu buka lagi lewat ikon **TradeDesk** di Desktop.
+1. Tutup jendela, lalu buka lagi lewat ikon **Forge** di Desktop.
 2. Bila ikon menampilkan kotak pesan "Server belum siap setelah 60 dtk" atau "Server berhenti sendiri", baca 20 baris log di kotak itu. Penyebab umum: password aplikasi belum diset, port 8000 dipakai, atau venv Python rusak.
 3. Log lengkap: `backend\data\logs\server-YYYY-MM-DD.log`.
 4. Cek manual di PC: buka http://127.0.0.1:8000/api/health → harus `{"ok":true,...}`.
@@ -541,7 +541,7 @@ Pesan: "Tailscale belum tersambung (status: …)".
 | **Gagal** (FAILED) | Lebih dari 5 restart dalam 10 menit | Periksa terminal MT5 (terbuka? login? Algo Trading aktif?), log server, lalu **Coba lagi** atau **Restart** di tab Akun |
 
 ### Port 8000 dipakai
-Server gagal start dengan pesan alamat sudah dipakai. Biasanya server TradeDesk lama masih hidup.
+Server gagal start dengan pesan alamat sudah dipakai. Biasanya server Forge lama masih hidup.
 - Bila memakai autostart: `powershell -ExecutionPolicy Bypass -File backend\restart-server.ps1` (jangan End/Run di Task Scheduler).
 - Tanpa autostart: `powershell -ExecutionPolicy Bypass -File backend\restart-server.ps1 -NoTask` mematikan server lama yang memegang port, lalu buka lagi lewat ikon Desktop.
 - Cek siapa yang memakai port: `netstat -ano | findstr :8000` lalu cari PID di Task Manager. Bila itu aplikasi lain, tutup aplikasi itu.
@@ -560,9 +560,9 @@ Server gagal start dengan pesan alamat sudah dipakai. Biasanya server TradeDesk 
 
 ## 17. Aplikasi desktop
 
-Aplikasi desktop (Tauri/WebView2) membuka TradeDesk di jendela sendiri dengan ikon di taskbar, tanpa jendela PowerShell. Isinya UI yang sama dengan browser.
+Aplikasi desktop (Tauri/WebView2) membuka Forge di jendela sendiri dengan ikon di taskbar, tanpa jendela PowerShell. Isinya UI yang sama dengan browser.
 
-**Pasang (installer mandiri, Tahap 15).** Jalankan `TradeDesk_0.15.1_x64-setup.exe` (±29 MB; hasil `desktop\build-bundle.ps1` di `desktop\src-tauri\target\release\bundle\nsis\`, atau salinan dari PC lama). Installer membawa runtime Python, backend, dan UI sendiri, jadi **tidak butuh repo atau venv**. Pemasangan per-user, **tanpa admin**, ±115 MB di `%LOCALAPPDATA%\TradeDesk`, dan membuat shortcut **TradeDesk** di Desktop dan Start Menu. Karena belum ditandatangani, Windows SmartScreen bisa menampilkan "unknown publisher": pilih **More info → Run anyway**. Terminal MT5 tetap dipasang dan dimasuki sendiri.
+**Pasang (installer mandiri, Tahap 15).** Jalankan `Forge_0.16.0_x64-setup.exe` (±29 MB; hasil `desktop\build-bundle.ps1` di `desktop\src-tauri\target\release\bundle\nsis\`, atau salinan dari PC lama). Installer membawa runtime Python, backend, dan UI sendiri, jadi **tidak butuh repo atau venv**. Pemasangan per-user, **tanpa admin**, ±115 MB di `%LOCALAPPDATA%\Forge`, dan membuat shortcut **Forge** di Desktop dan Start Menu. Karena belum ditandatangani, Windows SmartScreen bisa menampilkan "unknown publisher": pilih **More info → Run anyway**. Terminal MT5 tetap dipasang dan dimasuki sendiri.
 > Shortcut baru memakai nama yang sama dengan shortcut launcher lama, jadi **menimpanya** di lokasi yang sama (dan ikut terhapus saat uninstall). Launcher lama bisa dipasang ulang kapan saja (lihat "Cadangan launcher lama").
 
 **Data aplikasi.** Di mode installer, database, akun, kunci push, dan backup ada di `%APPDATA%\TradeDesk\data` (di luar folder instalasi, jadi update dan copot tidak menyentuhnya). Backup otomatis di `%APPDATA%\TradeDesk\data\backups`.
@@ -570,13 +570,13 @@ Aplikasi desktop (Tauri/WebView2) membuka TradeDesk di jendela sendiri dengan ik
 **Pertama kali dibuka.**
 - Bila `%APPDATA%\TradeDesk\desktop.json` punya `backend_dir` ke folder `backend` lama yang berisi `data\tradedesk.db`, dan data baru masih kosong, splash menawarkan **Salin data** (DB, akun, kunci push, metrik disalin; folder lama tidak diubah) atau **Mulai kosong**. Setelah Salin data, password lama tetap berlaku.
 - **Mulai kosong** (atau laptop baru tanpa data lama), semuanya dari dalam aplikasi, tanpa PowerShell:
-  1. **Buat password.** Layar pertama meminta password baru dua kali (minimal 8 karakter). Ini password untuk membuka TradeDesk, bukan password akun broker. Setelah disimpan Anda langsung masuk. Layar ini hanya muncul di PC itu sendiri dan hanya selama belum ada password; dari HP akan diminta membuka TradeDesk di PC dulu.
-  2. **Siapkan MetaTrader 5.** Di layar "Belum ada akun": bila MetaTrader 5 belum terpasang, pasang dari broker Anda (ada tautan unduh), lalu tekan **Periksa lagi**. Bila sudah terpasang, tekan **Siapkan** (aplikasi MetaTrader 5 Anda tidak diubah; TradeDesk membuat salinannya sendiri).
+  1. **Buat password.** Layar pertama meminta password baru dua kali (minimal 8 karakter). Ini password untuk membuka Forge, bukan password akun broker. Setelah disimpan Anda langsung masuk. Layar ini hanya muncul di PC itu sendiri dan hanya selama belum ada password; dari HP akan diminta membuka Forge di PC dulu.
+  2. **Siapkan MetaTrader 5.** Di layar "Belum ada akun": bila MetaTrader 5 belum terpasang, pasang dari broker Anda (ada tautan unduh), lalu tekan **Periksa lagi**. Bila sudah terpasang, tekan **Siapkan** (aplikasi MetaTrader 5 Anda tidak diubah; Forge membuat salinannya sendiri).
   3. **Tambah akun.** Tombol menyala setelah langkah 2; ikuti dialog untuk login akun di terminal yang terbuka.
-  Tempat terminal TradeDesk: `D:\MT5` bila folder itu sudah ada (pengguna lama), selain itu `%APPDATA%\TradeDesk\data\terminals`. Pilihan disimpan, tidak berpindah-pindah.
+  Tempat terminal Forge: `D:\MT5` bila folder itu sudah ada (pengguna lama), selain itu `%APPDATA%\TradeDesk\data\terminals`. Pilihan disimpan, tidak berpindah-pindah.
 - Mode installer tidak lagi meminta memilih folder `backend`. Akses HP lewat Tailscale dari mode installer belum didukung (TODOS); untuk HP tetap jalankan `run-tailscale.ps1` dari repo.
 
-**Update.** Tutup aplikasi TradeDesk sebelum menjalankan installer versi baru; bila masih terbuka, installer menutupnya otomatis (server dan terminal MT5 ikut mati) dan tidak membukanya lagi. Jalankan installer di atas yang lama: file program lama dihapus bersih, data tetap.
+**Update.** Tutup aplikasi Forge sebelum menjalankan installer versi baru; bila masih terbuka, installer menutupnya otomatis (server dan terminal MT5 ikut mati) dan tidak membukanya lagi. Jalankan installer di atas yang lama: file program lama dihapus bersih, data tetap.
 
 **Pemakaian.**
 - Dibuka: server dan terminal MT5 dinyalakan bila belum jalan, lalu chart tampil. Bila server sudah jalan (mis. dari autostart), aplikasi hanya meminjamnya dan **tidak mematikannya** saat ditutup.
@@ -584,14 +584,20 @@ Aplikasi desktop (Tauri/WebView2) membuka TradeDesk di jendela sendiri dengan ik
 - Layar penuh/mode fokus (F11, Shift+F) jalan seperti di browser. Ukuran dan posisi jendela diingat.
 - **Notifikasi alert:** WebView2 tidak mendukung Web Push, jadi di aplikasi desktop alert muncul sebagai **notifikasi Windows selama aplikasi terbuka** (tab Alert menampilkan "Notifikasi Windows aktif selama aplikasi terbuka"; bila belum diizinkan tekan **Izinkan notifikasi**). Alert saat aplikasi tertutup tetap sampai ke HP lewat Web Push. Di browser biasa tidak ada perubahan.
 - Menu snapshot (kamera): **Buka di tab baru** tidak tersedia di desktop; pakai **Unduh PNG** atau **Salin gambar**.
-- Link ke situs luar dibuka di browser bawaan; jendela aplikasi hanya menampilkan TradeDesk.
+- Link ke situs luar dibuka di browser bawaan; jendela aplikasi hanya menampilkan Forge.
 
 **Cadangan launcher lama.** Bila aplikasi desktop bermasalah, pasang ikon lama: `powershell -ExecutionPolicy Bypass -File backend\install-desktop-shortcut.ps1` (membuka Edge/Chrome `--app`, lihat [autostart.md](autostart.md#7-launcher-desktop-t7)). Installer tidak menjalankannya otomatis.
 
-**Copot.** Settings → Apps → TradeDesk → Uninstall (atau `%LOCALAPPDATA%\TradeDesk\uninstall.exe`). Hanya program yang dihapus; `%APPDATA%\TradeDesk` (data, password) dibiarkan. Hapus sendiri bila memang ingin menghilangkan semuanya.
+**Copot.** Settings → Apps → Forge → Uninstall (atau `%LOCALAPPDATA%ForgeNinstall.exe`). Hanya program yang dihapus; `%APPDATA%TradeDesk` (data, password) dibiarkan. Hapus sendiri bila memang ingin menghilangkan semuanya.
+
+### Pindah nama: TradeDesk menjadi Forge (versi 0.16.0)
+Sejak versi 0.16.0 aplikasi ini bernama **Forge** dan memakai ikon baru (landasan tempa dengan lilin chart menyala). Yang berubah hanya nama tampilan. **Data, akun, password, dan pengaturan Anda tetap utuh**, karena folder datanya sengaja masih bernama `%APPDATA%\TradeDesk`. Saat Anda memasang Forge di atas TradeDesk lama, installer otomatis mencopot program TradeDesk lama (shortcut dan entri di Settings → Apps ikut hilang) dan memasang Forge ke `%LOCALAPPDATA%\Forge`. Data tidak disentuh. Setelah itu buka Forge dari Desktop atau Start Menu seperti biasa.
+
+### Makna nama
+Besi menjadi kuat karena dipanaskan dan ditempa berulang kali. Proyek ini, dan cara trading Anda, dibentuk dari kegagalan menjadi alat yang tajam. Itulah arti **Forge** (tempaan): setiap kerugian dan percobaan adalah palu yang membentuk disiplin.
 
 **Pemecahan masalah desktop.**
 - *Halaman galat dengan teks merah:* baca pesannya. Penyebab umum: port dipakai aplikasi lain, DB terkunci, venv/Python hilang, atau folder backend belum dipilih. Perbaiki lalu tekan **Coba lagi**.
 - *"Folder backend tidak ditemukan":* tekan **Pilih folder backend…** dan pilih folder `backend`.
 - *Buka folder log:* membuka folder log server untuk dilampirkan saat mencari penyebab.
-- *Tidak ada notifikasi alert:* periksa izin di tab Alert, dan pastikan Windows (Focus Assist/Jangan Ganggu) tidak membisukan TradeDesk.
+- *Tidak ada notifikasi alert:* periksa izin di tab Alert, dan pastikan Windows (Focus Assist/Jangan Ganggu) tidak membisukan Forge.

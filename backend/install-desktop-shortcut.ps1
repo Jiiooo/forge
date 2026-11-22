@@ -1,5 +1,5 @@
-# Membuat shortcut "TradeDesk" di Desktop dan Start Menu yang menjalankan launcher (launch-desktop.ps1):
-# membuka TradeDesk menyalakan server + terminal MT5, menutup jendelanya mematikan semuanya.
+# Membuat shortcut "Forge" di Desktop dan Start Menu yang menjalankan launcher (launch-desktop.ps1):
+# membuka Forge menyalakan server + terminal MT5, menutup jendelanya mematikan semuanya.
 # Ikon dibuat dari frontend/public/icon-512.png -> backend/tradedesk.ico (PNG tertanam, Windows Vista+).
 param([switch]$DryRun)
 $ErrorActionPreference = 'Stop'
@@ -29,8 +29,8 @@ Write-Host "Ikon dibuat: $ico"
 
 $args = "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$launcher`""
 $targets = @(
-    (Join-Path ([Environment]::GetFolderPath('Desktop')) 'TradeDesk.lnk'),
-    (Join-Path ([Environment]::GetFolderPath('Programs')) 'TradeDesk.lnk')
+    (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Forge.lnk'),
+    (Join-Path ([Environment]::GetFolderPath('Programs')) 'Forge.lnk')
 )
 $shell = New-Object -ComObject WScript.Shell
 foreach ($p in $targets) {
@@ -41,10 +41,10 @@ foreach ($p in $targets) {
     $lnk.WorkingDirectory = $backend
     $lnk.IconLocation = "$ico,0"
     $lnk.WindowStyle = 7
-    $lnk.Description = 'TradeDesk: nyalakan server + MT5, tutup jendela untuk mematikan semuanya'
+    $lnk.Description = 'Forge: nyalakan server + MT5, tutup jendela untuk mematikan semuanya'
     $lnk.Save()
     Write-Host "Shortcut dibuat: $p"
 }
 
 Write-Host ""
-Write-Host "Catatan: aplikasi desktop (installer TradeDesk_*_x64-setup.exe) kini menjadi cara utama membuka TradeDesk; shortcut launcher ini tetap tersedia sebagai cadangan (docs/panduan-pengguna.md, bagian Aplikasi desktop)."
+Write-Host "Catatan: aplikasi desktop (installer Forge_*_x64-setup.exe) kini menjadi cara utama membuka Forge; shortcut launcher ini tetap tersedia sebagai cadangan (docs/panduan-pengguna.md, bagian Aplikasi desktop)."

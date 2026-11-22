@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" rx="224" fill="#1d1a1a"/>
+  <!-- lilin chart menyala -->
+  <line x1="512" y1="170" x2="512" y2="660" stroke="#ff8a1f" stroke-width="44" stroke-linecap="round"/>
+  <rect x="402" y="290" width="220" height="300" rx="34" fill="#ff8a1f"/>
+  <rect x="402" y="290" width="220" height="120" rx="34" fill="#ffb347"/>
+  <!-- percikan -->
+  <circle cx="270" cy="330" r="30" fill="#ffd27a"/>
+  <circle cx="770" cy="260" r="38" fill="#ffb347"/>
+  <!-- landasan -->
+  <path d="M170 640 H760 Q850 640 850 700 Q850 740 790 750 H700 L740 830 H284 L324 750 H240 Q170 750 170 690 Z" fill="#8a8a92"/>
+  <rect x="250" y="830" width="524" height="56" rx="20" fill="#5c5c64"/>
+</svg>

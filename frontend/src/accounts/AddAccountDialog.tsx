@@ -79,7 +79,7 @@ export function AddAccountDialog({ onClose, onAdded }: { onClose: () => void; on
   } else if (flow.state === 'FAILED' && NEEDS_SETUP_RE.test(flow.detail)) {
     body = (
       <>
-        <p>TradeDesk belum disiapkan memakai MetaTrader 5 di komputer ini. Selesaikan langkah di bawah, lalu coba lagi.</p>
+        <p>Forge belum disiapkan memakai MetaTrader 5 di komputer ini. Selesaikan langkah di bawah, lalu coba lagi.</p>
         <TerminalSetup onReady={() => setFlow(null)} />
       </>
     )

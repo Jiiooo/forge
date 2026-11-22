@@ -79,7 +79,7 @@ export async function runBench(chart: Chart, n: number, digits: number, isAlive:
     ua: navigator.userAgent, width: window.innerWidth,
   }
   ;(window as unknown as { __tdBench?: BenchResult }).__tdBench = res
-  console.info('TradeDesk bench', res)
+  console.info('Forge bench', res)
   return res
 }
 

@@ -87,7 +87,7 @@ class Auth:
 
     def login(self, password: str, ip: str) -> str:
         if not self.has_password():
-            raise LoginError(503, "Password aplikasi belum dibuat. Buka TradeDesk di PC ini untuk membuatnya.")
+            raise LoginError(503, "Password aplikasi belum dibuat. Buka Forge di PC ini untuk membuatnya.")
         q = self._prune(ip)
         if len(q) >= MAX_FAILS:
             raise LoginError(429, "Terlalu banyak percobaan gagal. Coba lagi dalam 5 menit.")

@@ -24,16 +24,16 @@ export function stampParts(d: Date, timezone: string): { y: string; mo: string; 
 
 const safe = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '_')
 
-/** TradeDesk_XAUUSD_M5_2026-11-12_0751.png */
+/** Forge_XAUUSD_M5_2026-11-12_0751.png */
 export function snapshotFileName(symbol: string, tf: string, d: Date, timezone: string): string {
   const t = stampParts(d, timezone)
-  return `TradeDesk_${safe(symbol)}_${tf}_${t.y}-${t.mo}-${t.d}_${t.h}${t.mi}.png`
+  return `Forge_${safe(symbol)}_${tf}_${t.y}-${t.mo}-${t.d}_${t.h}${t.mi}.png`
 }
 
-/** SIMBOL · TF · akun · waktu · TradeDesk */
+/** SIMBOL · TF · akun · waktu · Forge */
 export function watermarkLine(i: Pick<SnapshotInfo, 'symbol' | 'tf' | 'account' | 'timezone'>, d: Date): string {
   const t = stampParts(d, i.timezone)
-  return `${i.symbol} · ${i.tf} · ${i.account} · ${t.y}-${t.mo}-${t.d} ${t.h}:${t.mi} · TradeDesk`
+  return `${i.symbol} · ${i.tf} · ${i.account} · ${t.y}-${t.mo}-${t.d} ${t.h}:${t.mi} · Forge`
 }
 
 /** Tinggi pita proporsional terhadap gambar (gambar sudah dalam piksel perangkat). */

@@ -1,4 +1,4 @@
-# DESIGN.md — Sistem desain TradeDesk
+# DESIGN.md — Sistem desain Forge
 
 Sumber kebenaran visual frontend. Token ada di `frontend/src/styles/tokens.css`, primitif di `frontend/src/styles/primitives.css`. Rencana: `docs/designs/tahap-9-plan.md`. Gaya: antarmuka trading padat, tanpa gradien/glow, angka harga monospace.
 
@@ -76,3 +76,6 @@ input:focus { outline: none; }                                                  
 ```tsx
 <button onClick={close}>✕</button>   {/* emoji/karakter sebagai ikon, tanpa aria-label */}
 ```
+
+## Ikon dan nama (T16-0, sejak 0.16.0)
+Nama tampilan **Forge**. Sumber ikon: `desktop/icon-src/forge.svg` (landasan tempa abu-abu + lilin chart oranye menyala + 2 percikan, latar `#1d1a1a`) dan `forge-small.svg` (versi sederhana untuk 16/32 px, juga `frontend/public/favicon.svg`). Ikon Tauri dibuat dengan `cargo tauri icon desktop/icon-src/forge-1024.png`; ikon PWA di `frontend/public`. Warna ikon mengikuti aksen oranye, bukan token tema.

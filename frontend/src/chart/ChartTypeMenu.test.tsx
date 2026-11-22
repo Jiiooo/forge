@@ -57,16 +57,16 @@ describe('ChartTypeMenu', () => {
 describe('snapshot', () => {
   const d = new Date(Date.UTC(2026, 10, 12, 0, 51))
   it('nama file mengikuti zona waktu pengaturan', () => {
-    expect(snapshotFileName('XAUUSD', 'M5', d, 'UTC')).toBe('TradeDesk_XAUUSD_M5_2026-11-12_0051.png')
-    expect(snapshotFileName('XAUUSD', 'M5', d, 'Asia/Jakarta')).toBe('TradeDesk_XAUUSD_M5_2026-11-12_0751.png')
-    expect(snapshotFileName('EUR/USD m', 'H1', d, 'UTC')).toBe('TradeDesk_EUR_USD_m_H1_2026-11-12_0051.png')
+    expect(snapshotFileName('XAUUSD', 'M5', d, 'UTC')).toBe('Forge_XAUUSD_M5_2026-11-12_0051.png')
+    expect(snapshotFileName('XAUUSD', 'M5', d, 'Asia/Jakarta')).toBe('Forge_XAUUSD_M5_2026-11-12_0751.png')
+    expect(snapshotFileName('EUR/USD m', 'H1', d, 'UTC')).toBe('Forge_EUR_USD_m_H1_2026-11-12_0051.png')
   })
   it('zona waktu tidak valid jatuh ke zona PC tanpa error', () => {
     expect(() => snapshotFileName('X', 'M1', d, 'Bukan/Zona')).not.toThrow()
   })
-  it('baris watermark: simbol · TF · akun · waktu · TradeDesk', () => {
+  it('baris watermark: simbol · TF · akun · waktu · Forge', () => {
     expect(watermarkLine({ symbol: 'XAUUSD', tf: 'M5', account: 'Exness 123', timezone: 'Asia/Jakarta' }, d))
-      .toBe('XAUUSD · M5 · Exness 123 · 2026-11-12 07:51 · TradeDesk')
+      .toBe('XAUUSD · M5 · Exness 123 · 2026-11-12 07:51 · Forge')
   })
   it('pita watermark digambar di bawah gambar dengan tinggi proporsional', () => {
     const fills: number[][] = []

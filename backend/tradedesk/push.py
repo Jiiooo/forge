@@ -133,9 +133,9 @@ def compose(kind: str, payload: dict) -> dict:
         return {"title": f"Alert akun {acc} dipantau lagi", "body": "Akun tersambung kembali.",
                 "tag": f"monitor-{acc}", "kind": kind, "account_id": acc}
     if kind == "test":
-        return {"title": "TradeDesk: notifikasi uji", "body": "Notifikasi berfungsi di perangkat ini.",
+        return {"title": "Forge: notifikasi uji", "body": "Notifikasi berfungsi di perangkat ini.",
                 "tag": "test", "kind": kind, "account_id": acc}
-    return {"title": f"TradeDesk: {kind}", "body": "", "tag": kind, "kind": kind, "account_id": acc}
+    return {"title": f"Forge: {kind}", "body": "", "tag": kind, "kind": kind, "account_id": acc}
 
 
 def default_sender(sub: dict, data: str, vapid_file: str, subject: str) -> None:

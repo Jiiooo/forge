@@ -37,7 +37,7 @@ describe('Login', () => {
     expect(((await screen.findByText('Masuk')) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('fetch gagal jaringan → pesan "Server TradeDesk tidak berjalan"', async () => {
+  it('fetch gagal jaringan → pesan "Server Forge tidak berjalan"', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     try {
       render(<Login onLoggedIn={() => {}} />)
@@ -45,7 +45,7 @@ describe('Login', () => {
       fireEvent.click(screen.getByText('Masuk'))
       const alert = await screen.findByRole('alert')
       expect(alert.textContent).toBe(SERVER_DOWN_MSG)
-      expect(alert.textContent).toContain('Server TradeDesk tidak berjalan')
+      expect(alert.textContent).toContain('Server Forge tidak berjalan')
     } finally { vi.unstubAllGlobals() }
   })
 
@@ -101,7 +101,7 @@ describe('Login', () => {
     it('dari HP (tidak bisa setup) → diminta membuka PC dulu', async () => {
       vi.spyOn(api, 'authState').mockResolvedValue({ has_password: false, can_setup: false })
       render(<Login onLoggedIn={() => {}} />)
-      expect(await screen.findByText(/Buka TradeDesk di PC terlebih dahulu/)).toBeTruthy()
+      expect(await screen.findByText(/Buka Forge di PC terlebih dahulu/)).toBeTruthy()
       expect(screen.queryByLabelText('Password aplikasi')).toBeNull()
     })
   })

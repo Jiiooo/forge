@@ -122,7 +122,7 @@ export function Topbar(p: Props) {
   const real = h?.trade_mode === 'real'
   return (
     <header className="topbar">
-      <div className="brand"><span className="logo" aria-hidden>◆</span><span className="hide-m">TradeDesk</span></div>
+      <div className="brand"><img className="logo" src="/favicon.svg" alt="" width={20} height={20} /><span className="hide-m">Forge</span></div>
       <div className="tb-mid">
       {p.layoutMenu}
       <label className="acct" title="Akun aktif">
