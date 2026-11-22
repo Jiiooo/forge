@@ -91,7 +91,9 @@ REJECT_TEXT = {
     10024: "Terlalu banyak permintaan",
     10025: "Tidak ada perubahan dalam permintaan",
     10026: "Autotrading dinonaktifkan oleh server",
-    10027: "Algo Trading di terminal mati",
+    10027: ("Order ditolak karena tombol Algo Trading di MetaTrader 5 mati. "
+            "Buka jendela MetaTrader 5 akun ini, klik tombol Algo Trading di toolbar atas "
+            "sampai hijau, lalu coba lagi"),
     10028: "Order terkunci untuk diproses",
     10029: "Order/posisi dibekukan (terlalu dekat harga)",
     10030: "Mode filling tidak didukung",
