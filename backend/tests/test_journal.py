@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from tradedesk.journal import (CHUNK_MS, DAY_MS, JournalStore, JournalSync, TRADEDESK_MAGIC, build_trades, r_multiple,
+from forge.journal import (CHUNK_MS, DAY_MS, JournalStore, JournalSync, TRADEDESK_MAGIC, build_trades, r_multiple,
                                trade_source)
-from tradedesk.orders import CommandStore
+from forge.orders import CommandStore
 from test_drawings import H, api  # noqa: F401  (fixture `api`)
 
 ACC = "a1"

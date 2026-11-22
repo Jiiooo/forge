@@ -7,9 +7,9 @@ import time
 
 import pytest
 
-from tradedesk import alerts as al
-from tradedesk import mt5ind
-from tradedesk.alerts import AlertChecker, AlertError, AlertStore
+from forge import alerts as al
+from forge import mt5ind
+from forge.alerts import AlertChecker, AlertError, AlertStore
 from test_alerts import H, api, body, tick  # noqa: F401  (fixture api)
 
 KEY = ("ex1", "XAUUSD", "M1")

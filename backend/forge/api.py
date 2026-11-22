@@ -1,7 +1,7 @@
-"""REST + WebSocket TradeDesk: satu origin, login wajib (Tahap 1b), trading manual ke akun demo (Tahap 2).
+"""REST + WebSocket Forge: satu origin, login wajib (Tahap 1b), trading manual ke akun demo (Tahap 2).
 
 Jalankan (dari folder backend/, venv aktif):
-    python -m tradedesk.api
+    python -m forge.api
 Frontend hasil build (frontend/dist) disajikan di `/`, API di `/api/*`, WebSocket di `/api/ws`.
 """
 from __future__ import annotations
@@ -206,7 +206,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                 try:
                     st["sltp"].on_positions(evt["account_id"], evt["items"])
                 except Exception:   # noqa: BLE001
-                    logging.getLogger("tradedesk.sltp").exception("pelacak SL/TP gagal")
+                    logging.getLogger("forge.sltp").exception("pelacak SL/TP gagal")
         alerts = st.get("alerts")
         if alerts is not None:
             if t == "tick":
@@ -357,7 +357,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             try:
                 await st["bots"].tick()
             except Exception:
-                logging.getLogger("tradedesk.bots").exception("tick bot gagal")
+                logging.getLogger("forge.bots").exception("tick bot gagal")
 
     history_loading: set[tuple[str, str, str]] = set()
 
@@ -489,8 +489,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
         Yang membawa body juga wajib JSON; DELETE tanpa body cukup dengan header."""
         ctype = request.headers.get("content-type", "")
         needs_json = request.method in ("POST", "PUT", "PATCH")
-        if request.headers.get("x-tradedesk") != "1" or (needs_json and not ctype.startswith("application/json")):
-            raise HTTPException(403, "Permintaan trading wajib header X-TradeDesk dan JSON")
+        if request.headers.get("x-forge") != "1" or (needs_json and not ctype.startswith("application/json")):
+            raise HTTPException(403, "Permintaan trading wajib header X-Forge dan JSON")
 
     # ---------- wajib sesi ----------
     api = APIRouter(prefix="/api", dependencies=[Depends(require_session)])
@@ -643,8 +643,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
 
     def _csrf_upload(request: Request) -> None:
         # Unggah mentah: Content-Type gambar (memaksa preflight) + header khusus.
-        if request.headers.get("x-tradedesk") != "1" or request.headers.get("content-type", "").split(";")[0].strip() not in JOURNAL_MIME_BY_TYPE:
-            raise HTTPException(403, "Unggah wajib header X-TradeDesk dan Content-Type image/png atau image/jpeg")
+        if request.headers.get("x-forge") != "1" or request.headers.get("content-type", "").split(";")[0].strip() not in JOURNAL_MIME_BY_TYPE:
+            raise HTTPException(403, "Unggah wajib header X-Forge dan Content-Type image/png atau image/jpeg")
 
     def _sniff(data: bytes) -> str | None:
         if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -1880,6 +1880,8 @@ def main() -> None:
 
     settings = Settings()
     setup_logging(settings.log_path, settings.log_keep_days)
+    from .migrate import prepare   # T16-1: salin data TradeDesk lama ke Forge sekali (tidak menimpa, tidak menghapus)
+    settings, _ = prepare(settings)
     reg = Registry(settings.db_path)
     try:
         settings.check_bind(has_password=Auth(reg).has_password())

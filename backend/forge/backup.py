@@ -1,6 +1,6 @@
 """Backup database terjadwal (online, konsisten walau WAL aktif) + pemulihan lewat CLI.
 
-    python -m tradedesk.backup now | list | restore <file>
+    python -m forge.backup now | list | restore <file>
 """
 from __future__ import annotations
 
@@ -14,8 +14,9 @@ from pathlib import Path
 
 from .config import Settings
 
-log = logging.getLogger("tradedesk.backup")
-PREFIX, SUFFIX = "tradedesk-", ".db"
+log = logging.getLogger("forge.backup")
+PREFIX, SUFFIX = "forge-", ".db"
+LEGACY_PREFIX = "tradedesk-"   # backup sebelum 0.17.0 tetap dikenali
 INTERVAL_S = 24 * 3600
 
 
@@ -39,10 +40,11 @@ def _integrity(path: Path) -> bool:
 
 
 def list_backups(backup_dir: Path) -> list[Path]:
-    """`tradedesk-*.db` (bukan .tmp), terlama dulu."""
+    """`forge-*.db` dan `tradedesk-*.db` lama (bukan .tmp), terlama dulu (menurut cap waktu di nama)."""
     if not backup_dir.is_dir():
         return []
-    return sorted(p for p in backup_dir.glob(f"{PREFIX}*{SUFFIX}") if p.is_file())
+    files = [p for pre in (LEGACY_PREFIX, PREFIX) for p in backup_dir.glob(f"{pre}*{SUFFIX}") if p.is_file()]
+    return sorted(files, key=lambda p: (p.name.split("-", 1)[1], p.name))
 
 
 FILES_DIRNAME = "journal-files"
@@ -177,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     settings = Settings()
     if not argv or argv[0] not in ("now", "list", "restore"):
-        print("Pemakaian: python -m tradedesk.backup now | list | restore <file>")
+        print("Pemakaian: python -m forge.backup now | list | restore <file>")
         return 2
     cmd = argv[0]
     try:
@@ -192,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{len(files)} backup di {settings.backup_path}")
         else:
             if len(argv) < 2:
-                print("Pemakaian: python -m tradedesk.backup restore <file>")
+                print("Pemakaian: python -m forge.backup restore <file>")
                 return 2
             src = Path(argv[1])
             if not src.is_file() and (settings.backup_path / argv[1]).is_file():

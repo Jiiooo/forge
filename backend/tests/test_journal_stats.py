@@ -6,9 +6,9 @@ from datetime import datetime, timezone
 
 import pytest
 
-from tradedesk import backup
-from tradedesk.journal import JournalStore
-from tradedesk.journal_stats import compute, resolve_tz, sessions_of
+from forge import backup
+from forge.journal import JournalStore
+from forge.journal_stats import compute, resolve_tz, sessions_of
 from test_drawings import H, api  # noqa: F401  (fixture `api`)
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64

@@ -81,8 +81,10 @@ describe('sw.js', () => {
     expect(t).toContain('Coba lagi')
   })
 
-  it('activate menghapus cache td-shell versi lama saja', async () => {
+  it('activate menghapus cache shell versi lama (td-shell dan forge-shell) saja', async () => {
     ctx.stores.set('td-shell-v0', new Map())
+    ctx.stores.set('td-shell-v1', new Map())
+    ctx.stores.set('forge-shell-v0', new Map())
     ctx.stores.set('lain', new Map())
     let p: Promise<unknown> = Promise.resolve()
     ctx.handlers.activate({ waitUntil: (x: Promise<unknown>) => { p = x } })

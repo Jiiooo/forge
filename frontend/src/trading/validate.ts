@@ -1,4 +1,4 @@
-// Validasi order di browser. Aturannya sama dengan backend/tradedesk/orders.py `validate`; server tetap memeriksa ulang.
+// Validasi order di browser. Aturannya sama dengan backend/forge/orders.py `validate`; server tetap memeriksa ulang.
 import type { OrderType, Side, SymbolSpec } from '../api'
 
 /** Bulatkan lot ke kelipatan volume_step terdekat dan jepit di rentang min/max. */

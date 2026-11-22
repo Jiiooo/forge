@@ -15,7 +15,7 @@ import logging
 import threading
 from typing import Any, Awaitable, Callable
 
-log = logging.getLogger("tradedesk.bars")
+log = logging.getLogger("forge.bars")
 
 HIST_KEEP = 5000                      # bar tutup yang disimpan per kunci: alert gambar + indikator lama memakai semuanya (R7)
 MT5_WINDOW = 2000                     # jendela hitung alert MT5 dan bot: slice bar tutup terakhir (R5)

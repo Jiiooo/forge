@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tradedesk.mt5ind import normalize_inputs, spec_of
+from forge.mt5ind import normalize_inputs, spec_of
 
 CASES = json.loads((Path(__file__).resolve().parents[2] / "shared" / "normalize_cases.json").read_text(encoding="utf-8"))
 

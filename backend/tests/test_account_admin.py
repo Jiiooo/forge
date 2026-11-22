@@ -11,15 +11,15 @@ from fastapi.testclient import TestClient
 
 from fake_mt5 import FakeMT5
 from test_trade_api import BUY, PASSWORD, ORIGIN, TradingHandle
-from tradedesk import account_admin, terminals
-from tradedesk.account_admin import TerminalOps
-from tradedesk.api import create_app
-from tradedesk.auth import Auth
-from tradedesk.config import Settings
-from tradedesk.probe import CANCELLED, FAILED, IDENTIFIED, TIMED_OUT, WAITING_LOGIN, ProbeEvent
-from tradedesk.registry import Registry
+from forge import account_admin, terminals
+from forge.account_admin import TerminalOps
+from forge.api import create_app
+from forge.auth import Auth
+from forge.config import Settings
+from forge.probe import CANCELLED, FAILED, IDENTIFIED, TIMED_OUT, WAITING_LOGIN, ProbeEvent
+from forge.registry import Registry
 
-H = {"X-TradeDesk": "1"}
+H = {"X-Forge": "1"}
 IDENT = {"login": 777, "server": "New-Srv", "company": "Exness", "name": "Tester", "trade_mode": "demo", "currency": "USD"}
 
 
@@ -174,7 +174,7 @@ def env(tmp_path):
 # ---------- tambah ----------
 def test_full_add_flow_registers_account_and_starts_worker(env):
     ws_events = []
-    cookie = f"td_session={env.client.cookies['td_session']}"
+    cookie = f"forge_session={env.client.cookies['forge_session']}"
     with env.client.websocket_connect("/api/ws", headers={"origin": ORIGIN, "cookie": cookie}) as ws:
         probe = env.to_identified("baru")
         assert env.folder("baru").is_dir() and probe.path == str(env.folder("baru") / "terminal64.exe")
@@ -402,7 +402,7 @@ def test_delete_success_cleans_data_and_keeps_history(env):
     assert con.execute("SELECT COUNT(*) FROM watchlists WHERE account_id='d2'").fetchone()[0] == 0
     assert con.execute("SELECT deleted_at FROM accounts WHERE id='d2'").fetchone()[0] is not None
     con.close()
-    assert list(env.settings.backup_path.glob("tradedesk-*.db"))                                      # backup dibuat dulu
+    assert list(env.settings.backup_path.glob("forge-*.db"))                                      # backup dibuat dulu
     assert c.get("/api/watchlist/d2").status_code == 404
     env.healthy("d1")                                                                                  # akun lain utuh
 
@@ -454,7 +454,7 @@ def test_delete_blocked_by_open_position_or_order(env):
 
 def test_disconnected_account_needs_force_unverified(env):
     sup = env.client.app.state.sup
-    from tradedesk.protocol import State
+    from forge.protocol import State
     sup.accounts["d2"].state = State.NEEDS_LOGIN
     r = env.delete("d2")
     assert r.status_code == 409 and r.json()["detail"]["needs_force"] is True and env.folder("d2").is_dir()

@@ -6,7 +6,7 @@
 #       (4) matikan pohon proses server yang DIA nyalakan, lalu terminal64.exe yang path-nya terdaftar di registry.
 # Pemakaian:  powershell -ExecutionPolicy Bypass -File .\launch-desktop.ps1 [-Port 8000] [-DryRun] [-KeepTerminals] [-Headless]
 #   -DryRun         cetak keputusan dan target tanpa menjalankan/mematikan apa pun
-#   -Port           port server (selain 8000 selalu mode PC; untuk uji bersama TRADEDESK_DB uji)
+#   -Port           port server (selain 8000 selalu mode PC; untuk uji bersama FORGE_DB uji)
 #   -KeepTerminals  jangan mematikan terminal MT5 (untuk uji dengan DB yang memuat terminal pengguna; diabaikan di -Headless)
 #   -Headless       mode untuk aplikasi desktop Tauri (T14-1): tanpa browser/splash/MessageBox. Status ke stdout, satu baris per
 #                   kejadian: STATUS starting <mode> | ready <url> | borrowed | error <pesan> | stopping | stopped.
@@ -27,11 +27,11 @@ $dataDir = if ($DataDirArg) { $DataDirArg } else { Join-Path $backend 'data' }
 if ($DataDirArg) {
     # Env data disetel sebelum Get-TerminalPaths/Start-Server (anak proses mewarisi); backup/log ikut db_path.parent.
     if (-not $DryRun) { New-Item -ItemType Directory -Force -Path $dataDir | Out-Null }
-    $env:TRADEDESK_DB = Join-Path $DataDir 'tradedesk.db'
-    $env:TRADEDESK_ACCOUNTS = Join-Path $DataDir 'accounts.json'
-    $env:TRADEDESK_METRICS = Join-Path $DataDir 'metrics'
+    $env:FORGE_DB = Join-Path $DataDir 'forge.db'
+    $env:FORGE_ACCOUNTS = Join-Path $DataDir 'accounts.json'
+    $env:FORGE_METRICS = Join-Path $DataDir 'metrics'
 }
-if ($isBundle -and (Test-Path $frontendDist)) { $env:TRADEDESK_FRONTEND = (Resolve-Path $frontendDist).Path }
+if ($isBundle -and (Test-Path $frontendDist)) { $env:FORGE_FRONTEND = (Resolve-Path $frontendDist).Path }
 $profileDir = Join-Path $dataDir 'desktop-profile'
 $logFile = Join-Path $dataDir ("launcher-server-$Port.log")
 $url = "http://127.0.0.1:$Port"
@@ -55,13 +55,15 @@ function Test-Listening {
     return [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
 }
 function Get-TerminalPaths {
-    # Registry akun: tabel accounts di DB (TRADEDESK_DB), cadangan accounts.json. Pola path sama dengan metrics.py.
+    # Registry akun: tabel accounts di DB (FORGE_DB), cadangan accounts.json. Pola path sama dengan metrics.py.
     if (-not (Test-Path $py)) { return @() }
     $code = @'
 import json, os, sqlite3, sys
 from pathlib import Path
 b = Path(sys.argv[1])
-db = Path(os.environ.get("TRADEDESK_DB") or b / "data" / "tradedesk.db")
+db = Path(os.environ.get("FORGE_DB") or os.environ.get("TRADEDESK_DB") or b / "data" / "forge.db")
+if not db.is_file() and db.with_name("tradedesk.db").is_file():
+    db = db.with_name("tradedesk.db")   # salinan forge.db belum dibuat (atau gagal): pakai DB lama
 out = []
 try:
     c = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
@@ -72,7 +74,7 @@ try:
 except Exception:
     pass
 if not out:
-    f = Path(os.environ.get("TRADEDESK_ACCOUNTS") or b / "accounts.json")
+    f = Path(os.environ.get("FORGE_ACCOUNTS") or os.environ.get("TRADEDESK_ACCOUNTS") or b / "accounts.json")
     try:
         out = [a["terminal_path"] for a in json.loads(f.read_text(encoding="utf-8"))]
     except Exception:
@@ -109,17 +111,23 @@ $appArgs = @("--app=$url", "--user-data-dir=$profileDir", '--window-size=1600,90
 $running = Test-Listening
 $tsUp = (-not $running) -and (Test-TailscaleUp)
 $mode = if ($running) { 'sudah-jalan' } elseif ($tsUp) { 'tailscale' } else { 'pc' }
+# T16-1: salin data TradeDesk lama ke Forge sekali (tidak menimpa/menghapus) SEBELUM DB dibaca; gagal = lanjut dengan data lama.
+if (-not $DryRun -and -not $running -and (Test-Path $py)) {
+    $mig = @(); if ($isBundle) { $mig += '-I' }
+    Push-Location $backend
+    try { & $py @mig -m forge.migrate 2>$null | Out-Null } catch { } finally { Pop-Location }
+}
 $paths = Get-TerminalPaths
 
 if ($DryRun) {
     Say "[DryRun] Port $Port, URL $url"
     Say "[DryRun] Python: $py$(if ($isBundle) { ' (bundel embeddable, -I)' } else { ' (venv repo)' })"
     Say "[DryRun] DataDir: $dataDir$(if ($DataDirArg) { ' (-DataDir)' } else { ' (default repo)' })"
-    foreach ($k in 'TRADEDESK_DB', 'TRADEDESK_ACCOUNTS', 'TRADEDESK_METRICS', 'TRADEDESK_FRONTEND') { Say "[DryRun] env $k = $([Environment]::GetEnvironmentVariable($k))" }
+    foreach ($k in 'FORGE_DB', 'FORGE_ACCOUNTS', 'FORGE_METRICS', 'FORGE_FRONTEND') { Say "[DryRun] env $k = $([Environment]::GetEnvironmentVariable($k))" }
     switch ($mode) {
         'sudah-jalan' { Say '[DryRun] Keputusan: server SUDAH JALAN di port ini. Tidak menyalakan server baru dan TIDAK mematikan apa pun saat jendela ditutup.' }
         'tailscale'   { Say '[DryRun] Keputusan: server mati, Tailscale tersambung -> jalankan run-tailscale.ps1 di jendela minimized "Forge server".' }
-        'pc'          { Say "[DryRun] Keputusan: server mati -> mode PC: $py $($pyFlags)-m tradedesk.api di jendela minimized `"Forge server`"." }
+        'pc'          { Say "[DryRun] Keputusan: server mati -> mode PC: $py $($pyFlags)-m forge.api di jendela minimized `"Forge server`"." }
     }
     if ($Headless) { Say "[DryRun] -Headless: tanpa browser/splash; status STATUS ... ke stdout; sinyal stop = file data\desktop-stop-$Port atau stdin ditutup." }
     else { Say "[DryRun] Browser: $browser $($appArgs -join ' ')" }
@@ -143,7 +151,7 @@ $stopFile = Join-Path $dataDir "desktop-stop-$Port"
 
 # Cegah dua instance: launcher kedua cukup membuka jendela app (profil sama -> fokus ke jendela yang ada).
 $created = $false
-$mutex = New-Object System.Threading.Mutex($true, "Local\TradeDeskLauncher-$Port", [ref]$created)
+$mutex = New-Object System.Threading.Mutex($true, "Local\ForgeLauncher-$Port", [ref]$created)
 if (-not $created) {
     if ($Headless) { Status 'error launcher lain sudah berjalan'; exit 1 }
     Say 'Launcher lain sudah berjalan; membuka jendela aplikasi saja.'
@@ -252,9 +260,9 @@ function Invoke-Watchdog {
 
 function Start-Server {
     Remove-Item $logFile -ErrorAction SilentlyContinue
-    $inner = if ($mode -eq 'tailscale') { ".\run-tailscale.ps1" } else { ("& '$py' $($pyFlags)-m tradedesk.api") }
+    $inner = if ($mode -eq 'tailscale') { ".\run-tailscale.ps1" } else { ("& '$py' $($pyFlags)-m forge.api") }
     $cmd = "`$Host.UI.RawUI.WindowTitle='Forge server'; Set-Location '$backend'; $inner 2>&1 | ForEach-Object { `"`$_`" } | Tee-Object -FilePath '$logFile'"
-    $env:TRADEDESK_PORT = "$Port"
+    $env:FORGE_PORT = "$Port"
     Say "Menyalakan server (mode $mode)..."
     $ws = if ($Headless) { 'Hidden' } else { 'Minimized' }
     $p = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle $ws `

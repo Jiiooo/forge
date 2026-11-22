@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import orders, terminals
+from .config import env
 from .mt5gw import ACCOUNT_TRADE_MODE, Gateway
 from .protocol import (
     AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetHistoryOrders, GetPositions, GetSymbolInfo, GetTickProfile,
@@ -430,8 +431,8 @@ class WorkerCore:
         if mode not in ("real", "contest"):
             return f"Order diblokir: akun {mode.upper()}, bukan demo"
         # T7A-5: lapis worker memeriksa sendiri kunci 1 (env) dan kunci 2 (DB terikat login/server terminal saat ini)
-        if os.environ.get("TRADEDESK_ALLOW_REAL") != "1":
-            return f"Order diblokir: akun {mode.upper()}, kunci server TRADEDESK_ALLOW_REAL belum aktif"
+        if env("ALLOW_REAL") != "1":
+            return f"Order diblokir: akun {mode.upper()}, kunci server FORGE_ALLOW_REAL belum aktif"
         enabled_at, key_login, key_server = self.store.real_key(self.spec.id)
         if enabled_at is None:
             return f"Order diblokir: akun {mode.upper()}, trading real belum dinyalakan untuk akun ini"
@@ -607,7 +608,7 @@ def run_worker(spec: AccountSpec, cmd_q, evt_q, poll_ms: int = 200, gw_factory: 
     gw = gw_factory()
     store = orders.CommandStore(Path(db_path)) if db_path else None
     core = WorkerCore(spec, gw, evt_q.put, store=store,
-                      crash_after_sending=os.environ.get("TRADEDESK_TEST_CRASH_AFTER_SENDING") == "1")
+                      crash_after_sending=env("TEST_CRASH_AFTER_SENDING") == "1")
     core.start()
     evt_q.put(core.heartbeat())
     if core.state != State.HEALTHY:

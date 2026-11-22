@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from tradedesk.layouts import LayoutConflict, LayoutError, LayoutStore, LayoutTooLarge
+from forge.layouts import LayoutConflict, LayoutError, LayoutStore, LayoutTooLarge
 from test_drawings import H, api, make_app  # noqa: F401  (fixture `api`)
 from test_trade_api import PASSWORD
 

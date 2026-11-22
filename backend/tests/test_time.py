@@ -1,6 +1,6 @@
 from fake_mt5 import FakeMT5
 
-from tradedesk.protocol import AccountSpec, GetCandles, OffsetUpdate, Reply, Subscribe, Tick
+from forge.protocol import AccountSpec, GetCandles, OffsetUpdate, Reply, Subscribe, Tick
 from test_worker import SPEC, make
 
 

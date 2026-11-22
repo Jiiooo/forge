@@ -121,7 +121,7 @@ Forge memakai **satu folder terminal MT5 untuk satu akun**, dalam mode portable 
 
 Tidak punya drive D:? Pakai folder lain (misalnya `C:\MT5`). Untuk fitur "Tambah akun" dari UI, set juga variabel lingkungan pengguna lalu buka ulang PowerShell:
 ```
-setx TRADEDESK_TERMINALS_DIR "C:\MT5"
+setx FORGE_TERMINALS_DIR "C:\MT5"
 ```
 (Belum diuji di laptop tanpa drive D:.)
 
@@ -167,7 +167,7 @@ Baris pertama hanya menampilkan rencana; baris kedua membuat template (tanpa dat
 Password ini untuk masuk ke Forge (bukan password broker). Disimpan sebagai hash argon2 di database lokal.
 ```
 cd "D:\Project Program\trading-app\backend"
-.venv\Scripts\python -m tradedesk.auth set-password
+.venv\Scripts\python -m forge.auth set-password
 ```
 Ketik password dua kali. Berhasil bila tertulis "Password aplikasi tersimpan (hash argon2)".
 
@@ -180,7 +180,7 @@ Bila Anda akan memindahkan data dari laptop lama (langkah 10), langkah ini boleh
 ### 7a. Uji jalan manual
 ```
 cd "D:\Project Program\trading-app\backend"
-.venv\Scripts\python -m tradedesk.api
+.venv\Scripts\python -m forge.api
 ```
 Server menyalakan terminal MT5 tiap akun. Buka http://127.0.0.1:8000 di browser, login dengan password aplikasi. Badge akun harus menjadi **Terhubung** dan chart tampil. Hentikan server dengan **Ctrl+C** di PowerShell.
 
@@ -210,7 +210,7 @@ Forge hanya bisa dibuka dari HP lewat HTTPS Tailscale (server tidak pernah dibuk
    cd "D:\Project Program\trading-app\backend"
    powershell -ExecutionPolicy Bypass -File .\run-tailscale.ps1 -DryRun
    ```
-   Harus mencetak `TRADEDESK_PUBLIC_ORIGINS=https://<nama-laptop>.<tailnet>.ts.net`. Bila mencetak "Tailscale belum tersambung", sambungkan Tailscale dulu.
+   Harus mencetak `FORGE_PUBLIC_ORIGINS=https://<nama-laptop>.<tailnet>.ts.net`. Bila mencetak "Tailscale belum tersambung", sambungkan Tailscale dulu.
 4. Jalankan: tutup aplikasi lalu buka lagi lewat ikon Desktop (otomatis mode Tailscale bila tersambung), atau manual `powershell -ExecutionPolicy Bypass -File .\run-tailscale.ps1`.
 5. Di HP buka `https://<nama-laptop>.<tailnet>.ts.net`. Cara pasang PWA dan notifikasi ada di [panduan-pengguna.md bagian 12](panduan-pengguna.md#12-akses-dari-hp-dan-pwa).
 
@@ -226,7 +226,7 @@ powershell -ExecutionPolicy Bypass -File backend\install-autostart.ps1 -DryRun
 powershell -ExecutionPolicy Bypass -File backend\install-autostart.ps1
 ```
 Catatan:
-- Task `TradeDesk` menjalankan mode Tailscale, jadi **Tailscale wajib tersambung** (langkah 8). Tanpa Tailscale task gagal dan mencoba ulang tiap menit.
+- Task `Forge` menjalankan mode Tailscale, jadi **Tailscale wajib tersambung** (langkah 8). Tanpa Tailscale task gagal dan mencoba ulang tiap menit.
 - Laptop disetel tidak tidur saat dicolok listrik. Cabut dengan `install-autostart.ps1 -Uninstall`.
 - Bila autostart dipakai, menutup jendela ikon Desktop tidak mematikan server. Restart server dengan `backend\restart-server.ps1`.
 
@@ -234,13 +234,13 @@ Catatan:
 
 ## 10. Memindahkan data dari laptop lama
 
-Data (akun, gambar, template, Pine, alert, bot, jurnal, password aplikasi) ada di satu file database `backend\data\tradedesk.db`.
+Data (akun, gambar, template, Pine, alert, bot, jurnal, password aplikasi) ada di satu file database `backend\data\forge.db`.
 
 **Di laptop lama** (dari folder `backend`):
 ```
-.venv\Scripts\python -m tradedesk.backup now
+.venv\Scripts\python -m forge.backup now
 ```
-Tertulis "Backup dibuat: …\backend\data\backups\tradedesk-….db". Salin file itu ke laptop baru (flashdisk/cloud pribadi). Salin juga, bila ada:
+Tertulis "Backup dibuat: …\backend\data\backups\forge-….db". Salin file itu ke laptop baru (flashdisk/cloud pribadi). Salin juga, bila ada:
 - `backend\accounts.json`
 - folder `backend\data\journal-files\` (lampiran jurnal; `backup now` juga menyalinnya ke `backups\journal-files`)
 - `backend\data\vapid.pem` (kunci notifikasi push; tanpa ini, aktifkan ulang notifikasi di tiap perangkat)
@@ -248,7 +248,7 @@ Tertulis "Backup dibuat: …\backend\data\backups\tradedesk-….db". Salin file 
 **Di laptop baru** (setelah langkah 1–5, server **mati**):
 ```
 cd "D:\Project Program\trading-app\backend"
-.venv\Scripts\python -m tradedesk.backup restore D:\path\ke\tradedesk-xxxx.db
+.venv\Scripts\python -m forge.backup restore D:\path\ke\forge-xxxx.db
 ```
 Lampiran jurnal ikut dipulihkan dari folder `journal-files` di samping file backup (salin folder itu berdampingan dengan file `.db`). Lalu salin `accounts.json` ke `backend\` dan `vapid.pem` ke `backend\data\`.
 
@@ -273,7 +273,7 @@ npm run build
 ```
 Lalu buka lagi lewat ikon Desktop. Bila memakai autostart: `powershell -ExecutionPolicy Bypass -File backend\restart-server.ps1`.
 
-Perintah `pip install -e ".[dev]"` wajib dijalankan setiap update karena Tahap 10 menambah dependensi `tzdata` (zona waktu statistik jurnal di Windows); tanpa itu jurnal gagal menghitung per jam/hari. Database tidak tersentuh oleh `git pull`. Untuk berjaga-jaga, buat backup dulu (`python -m tradedesk.backup now`).
+Perintah `pip install -e ".[dev]"` wajib dijalankan setiap update karena Tahap 10 menambah dependensi `tzdata` (zona waktu statistik jurnal di Windows); tanpa itu jurnal gagal menghitung per jam/hari. Database tidak tersentuh oleh `git pull`. Untuk berjaga-jaga, buat backup dulu (`python -m forge.backup now`).
 
 ---
 
@@ -290,7 +290,7 @@ Perintah `pip install -e ".[dev]"` wajib dijalankan setiap update karena Tahap 1
 - [ ] Tab **Alert** → **Aktifkan notifikasi** → **Kirim uji** memunculkan notifikasi.
 - [ ] (Opsional) `D:\MT5\_template` ada, dan **Tambah akun** berhasil untuk akun demo.
 - [ ] (Opsional) HP membuka alamat `https://…ts.net` dan bisa login.
-- [ ] (Opsional) `python -m tradedesk.backup list` menampilkan backup otomatis.
+- [ ] (Opsional) `python -m forge.backup list` menampilkan backup otomatis.
 - [ ] Menutup jendela aplikasi mematikan server dan terminal MT5 (bila tanpa autostart).
 
 Bila ada yang gagal, lihat [panduan-pengguna.md bagian 14](panduan-pengguna.md#14-pemecahan-masalah) dan log `backend\data\logs\`.
@@ -308,12 +308,12 @@ npm ci
 powershell -ExecutionPolicy Bypass -File build-bundle.ps1
 ```
   Skrip membangun frontend, mengunduh Python embeddable 3.14.7 (hash dipaku), memasang dependensi ke `desktop\bundle\`, lalu menjalankan `npm run tauri build`.
-- **Data lama:** isi `%APPDATA%\TradeDesk\desktop.json` dengan `{"backend_dir": "<folder backend lama>"}` sebelum membuka aplikasi pertama kali; splash menawarkan **Salin data**. Tanpa itu pilih **Mulai kosong**: aplikasi meminta Anda membuat password, lalu memandu memasang/menyiapkan MetaTrader 5 dan menambah akun (panduan-pengguna bagian 17); tidak perlu PowerShell. Sebelum update, tutup aplikasi dulu (installer juga menutupnya otomatis).
+- **Data lama:** isi `%APPDATA%\Forge\desktop.json` dengan `{"backend_dir": "<folder backend lama>"}` sebelum membuka aplikasi pertama kali; splash menawarkan **Salin data**. Tanpa itu pilih **Mulai kosong**: aplikasi meminta Anda membuat password, lalu memandu memasang/menyiapkan MetaTrader 5 dan menambah akun (panduan-pengguna bagian 17); tidak perlu PowerShell. Sebelum update, tutup aplikasi dulu (installer juga menutupnya otomatis).
 
 Cara pakai dan pemecahan masalah: [panduan-pengguna.md bagian 17](panduan-pengguna.md#17-aplikasi-desktop). Frontend di-update cukup dengan `npm run build` (aplikasi memuat UI dari server); installer hanya perlu dibuild ulang bila kode di `desktop\` berubah.
 
 ## 14. Nama Forge (sejak 0.16.0)
 
-Aplikasi ini dulu bernama TradeDesk dan kini **Forge**. Folder program di laptop baru adalah `%LOCALAPPDATA%\Forge`, sedangkan **folder data tetap `%APPDATA%\TradeDesk`** (sengaja tidak dipindah supaya data lama tetap terbaca). Bila di laptop ada TradeDesk lama, installer Forge mencopotnya sendiri tanpa menyentuh data.
+Aplikasi ini dulu bernama TradeDesk dan kini **Forge**. Folder program di laptop baru adalah `%LOCALAPPDATA%\Forge` dan data ada di `%APPDATA%\Forge\data` (database `forge.db`). Sejak 0.17.0 data lama di `%APPDATA%\TradeDesk` **disalin otomatis sekali** saat Forge pertama kali dibuka (folder lama tidak dihapus; boleh dibuang sendiri kelak bila sudah yakin). Variabel lingkungan lama `TRADEDESK_*` masih dikenali; `FORGE_*` menang bila keduanya ada. Setelah update, **masuk (login) sekali lagi**. Bila di laptop ada TradeDesk lama, installer Forge mencopotnya sendiri tanpa menyentuh data.
 
 **Makna nama:** besi menjadi kuat karena dipanaskan dan ditempa berulang kali. Proyek ini dan cara trading Anda dibentuk dari kegagalan menjadi alat yang tajam.

@@ -1,5 +1,5 @@
 """Penggabungan quote per klien: maksimal satu pesan per simbol per flush (tiap 250 ms), tick terakhir menang."""
-from tradedesk.api import Client
+from forge.api import Client
 
 
 class DummyWS:
@@ -89,7 +89,7 @@ def drain_after(fn, c):
 
 
 def test_overflow_sends_resync_once_queue_has_room():
-    from tradedesk.api import CLIENT_QUEUE
+    from forge.api import CLIENT_QUEUE
 
     c = Client(DummyWS(), "tok")
     for i in range(CLIENT_QUEUE + 5):    # klien lambat: antrian meluap, event tertua terbuang

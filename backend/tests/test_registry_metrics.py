@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from tradedesk.metrics import MetricsLogger
-from tradedesk.protocol import AccountSpec, Heartbeat, State
-from tradedesk.registry import Registry, load_accounts_file
+from forge.metrics import MetricsLogger
+from forge.protocol import AccountSpec, Heartbeat, State
+from forge.registry import Registry, load_accounts_file
 
 SPEC = AccountSpec(id="ex1", broker="Exness", login=1001, server="Demo-Server", terminal_path=r"D:\MT5\a\terminal64.exe")
 

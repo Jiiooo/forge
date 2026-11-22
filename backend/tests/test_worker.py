@@ -1,7 +1,7 @@
 from fake_mt5 import FakeMT5
 
-from tradedesk.protocol import AccountSpec, Bar, GetCandles, GetSymbols, Reply, State, Subscribe, Tick, Unsubscribe
-from tradedesk.worker import WorkerCore
+from forge.protocol import AccountSpec, Bar, GetCandles, GetSymbols, Reply, State, Subscribe, Tick, Unsubscribe
+from forge.worker import WorkerCore
 
 SPEC = AccountSpec(id="ex1", broker="Exness", login=1001, server="Demo-Server", terminal_path=r"D:\MT5\ex1\terminal64.exe")
 

@@ -5,9 +5,9 @@ import sqlite3
 
 import pytest
 
-from tradedesk import alerts as al
-from tradedesk import indicators as ind
-from tradedesk.alerts import AlertError, AlertStore, level_at
+from forge import alerts as al
+from forge import indicators as ind
+from forge.alerts import AlertError, AlertStore, level_at
 from test_alerts import H, Rig, api, body, rig, tick  # noqa: F401  (fixture api/rig dipakai ulang)
 
 TF = 900_000                       # M15

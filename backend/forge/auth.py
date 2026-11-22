@@ -1,7 +1,7 @@
 """Login aplikasi (satu pengguna): hash argon2, sesi cookie, batas percobaan.
 
-Ini password APLIKASI TradeDesk, bukan password broker (yang tidak pernah disimpan).
-Set password:  python -m tradedesk.auth set-password   (dari folder backend/)
+Ini password APLIKASI Forge, bukan password broker (yang tidak pernah disimpan).
+Set password:  python -m forge.auth set-password   (dari folder backend/)
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from argon2.exceptions import InvalidHashError, VerificationError
 
 from .registry import Registry
 
-COOKIE = "td_session"
+COOKIE = "forge_session"
 SESSION_S = 7 * 24 * 3600
 EXTEND_AFTER_S = 24 * 3600        # perpanjang sesi bila sudah dipakai > 1 hari sejak perpanjangan terakhir
 MAX_FAILS = 5
@@ -138,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = sys.argv[1:] if argv is None else argv
     if args != ["set-password"]:
-        print("Pemakaian: python -m tradedesk.auth set-password")
+        print("Pemakaian: python -m forge.auth set-password")
         return 2
     pw = getpass.getpass("Password aplikasi baru (bukan password broker): ")
     if pw != getpass.getpass("Ulangi password: "):

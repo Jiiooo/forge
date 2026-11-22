@@ -15,7 +15,7 @@ export interface JournalFilterState {
 }
 
 export const DEFAULT_FILTER: JournalFilterState = { accounts: [], period: '30d', customFrom: '', customTo: '', symbol: '', source: '', tag: '', slWidened: false, slToBe: false }
-const KEY = 'td.journal.filter'
+const KEY = 'forge.journal.filter'
 
 export function loadFilter(): JournalFilterState {
   try {

@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from test_bots import H, NEW, api  # noqa: F401  (fixture api)
-from tradedesk.protocol import Reply
+from forge.protocol import Reply
 
 KEY = ("demo1", "XAUUSD", "M5")
 MA2 = {"type": "MT5_MA", "inputs": {"period": 2}, "buffer": "MA"}
@@ -87,4 +87,4 @@ def test_preview_akun_tidak_sehat_503(api):
 def test_preview_wajib_csrf_dan_sesi(api, tmp_path):
     client, _ = api
     assert client.post("/api/bots/preview", json=BODY).status_code == 403
-    assert client.post("/api/bots/preview", json=BODY, headers={"X-TradeDesk": "0"}).status_code == 403
+    assert client.post("/api/bots/preview", json=BODY, headers={"X-Forge": "0"}).status_code == 403

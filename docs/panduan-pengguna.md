@@ -51,7 +51,7 @@ Isi **Password aplikasi** lalu klik **Masuk**. Ini password aplikasi Forge yang 
 Lupa password aplikasi? Set ulang di PC (semua sesi lama otomatis keluar):
 ```
 cd backend
-.venv\Scripts\python -m tradedesk.auth set-password
+.venv\Scripts\python -m forge.auth set-password
 ```
 
 ### Keluar dan menutup
@@ -417,13 +417,13 @@ Berjalan, Berhenti, Dijeda, "Berhenti: rugi harian" (lanjut di hari broker baru)
 
 Akun real terkunci secara bawaan. Order real (manual maupun bot) hanya lolos bila **ketiga** kunci terbuka:
 
-1. **Kunci server:** variabel lingkungan `TRADEDESK_ALLOW_REAL=1` (persis `1`) saat server dinyalakan. Tanpa ini, server menolak semua order real apa pun yang ada di UI. Ini sengaja tidak diatur oleh skrip mana pun; Anda harus menyetelnya sendiri di jendela yang menjalankan server.
+1. **Kunci server:** variabel lingkungan `FORGE_ALLOW_REAL=1` (persis `1`) saat server dinyalakan. Tanpa ini, server menolak semua order real apa pun yang ada di UI. Ini sengaja tidak diatur oleh skrip mana pun; Anda harus menyetelnya sendiri di jendela yang menjalankan server.
 2. **Saklar akun:** tab **Akun** → **Izinkan trading real** pada akun real → masukkan ulang password aplikasi dan ketik id akun → konfirmasi. Saklar terikat ke login/server akun; bila identitas akun berubah, saklar harus dinyalakan ulang. Matikan dengan **Matikan trading real**.
 3. **Saklar bot** (khusus bot): di kartu bot, ketik id bot lalu **Izinkan bot di real**. Matikan dengan **Matikan bot di real**.
 
 Panel order dan cockpit menampilkan label merah "REAL — order memakai uang sungguhan" dan jendela konfirmasi bertuliskan "AKUN REAL". Bila kunci kurang, muncul "Order diblokir: kunci trading real belum lengkap".
 
-Cara paling aman menutup trading real: jalankan server tanpa `TRADEDESK_ALLOW_REAL` (cara bawaan ikon Desktop).
+Cara paling aman menutup trading real: jalankan server tanpa `FORGE_ALLOW_REAL` (cara bawaan ikon Desktop).
 
 ---
 
@@ -457,9 +457,9 @@ Panel order muncul sebagai lembar dari bawah dengan tiga tahap: tertutup (hanya 
 - Isi database: akun, gambar, template, indikator Pine, alert, bot, jurnal, sesi replay, password aplikasi (hash).
 - Perintah (dari folder `backend`):
 ```
-.venv\Scripts\python -m tradedesk.backup now
-.venv\Scripts\python -m tradedesk.backup list
-.venv\Scripts\python -m tradedesk.backup restore <file>
+.venv\Scripts\python -m forge.backup now
+.venv\Scripts\python -m forge.backup list
+.venv\Scripts\python -m forge.backup restore <file>
 ```
 - `restore` hanya jalan saat **server mati** (tutup jendela aplikasi atau matikan server dulu). Database lama disimpan ke `backups\pre-restore-*` sebelum ditimpa.
 - Salin folder `backend\data\backups` ke flashdisk/cloud pribadi secara berkala bila ingin aman dari kerusakan disk.
@@ -528,7 +528,7 @@ Pesan: "Tailscale belum tersambung (status: …)".
 - Klik ikon Tailscale di tray → **Connect**/login.
 - Bila tidak butuh HP, server tetap bisa jalan mode PC: ikon Desktop otomatis memakai mode PC bila Tailscale tidak tersambung.
 - "tailscale serve tidak selesai dalam 20 dtk" → aktifkan **Serve** dan **HTTPS Certificates** di admin console Tailscale (https://login.tailscale.com/admin/dns).
-- Autostart (task `TradeDesk`) **tidak** jatuh ke mode PC; ia gagal dan mencoba ulang tiap menit sampai Tailscale tersambung.
+- Autostart (task `Forge`) **tidak** jatuh ke mode PC; ia gagal dan mencoba ulang tiap menit sampai Tailscale tersambung.
 
 ### Status akun
 | Badge | Arti | Yang dilakukan |
@@ -565,15 +565,15 @@ Aplikasi desktop (Tauri/WebView2) membuka Forge di jendela sendiri dengan ikon d
 **Pasang (installer mandiri, Tahap 15).** Jalankan `Forge_0.16.0_x64-setup.exe` (±29 MB; hasil `desktop\build-bundle.ps1` di `desktop\src-tauri\target\release\bundle\nsis\`, atau salinan dari PC lama). Installer membawa runtime Python, backend, dan UI sendiri, jadi **tidak butuh repo atau venv**. Pemasangan per-user, **tanpa admin**, ±115 MB di `%LOCALAPPDATA%\Forge`, dan membuat shortcut **Forge** di Desktop dan Start Menu. Karena belum ditandatangani, Windows SmartScreen bisa menampilkan "unknown publisher": pilih **More info → Run anyway**. Terminal MT5 tetap dipasang dan dimasuki sendiri.
 > Shortcut baru memakai nama yang sama dengan shortcut launcher lama, jadi **menimpanya** di lokasi yang sama (dan ikut terhapus saat uninstall). Launcher lama bisa dipasang ulang kapan saja (lihat "Cadangan launcher lama").
 
-**Data aplikasi.** Di mode installer, database, akun, kunci push, dan backup ada di `%APPDATA%\TradeDesk\data` (di luar folder instalasi, jadi update dan copot tidak menyentuhnya). Backup otomatis di `%APPDATA%\TradeDesk\data\backups`.
+**Data aplikasi.** Di mode installer, database, akun, kunci push, dan backup ada di `%APPDATA%\Forge\data` (di luar folder instalasi, jadi update dan copot tidak menyentuhnya). Backup otomatis di `%APPDATA%\Forge\data\backups`.
 
 **Pertama kali dibuka.**
-- Bila `%APPDATA%\TradeDesk\desktop.json` punya `backend_dir` ke folder `backend` lama yang berisi `data\tradedesk.db`, dan data baru masih kosong, splash menawarkan **Salin data** (DB, akun, kunci push, metrik disalin; folder lama tidak diubah) atau **Mulai kosong**. Setelah Salin data, password lama tetap berlaku.
+- Bila `%APPDATA%\Forge\desktop.json` punya `backend_dir` ke folder `backend` lama yang berisi `data\forge.db` (atau `tradedesk.db` lama), dan data baru masih kosong, splash menawarkan **Salin data** (DB, akun, kunci push, metrik disalin; folder lama tidak diubah) atau **Mulai kosong**. Setelah Salin data, password lama tetap berlaku.
 - **Mulai kosong** (atau laptop baru tanpa data lama), semuanya dari dalam aplikasi, tanpa PowerShell:
   1. **Buat password.** Layar pertama meminta password baru dua kali (minimal 8 karakter). Ini password untuk membuka Forge, bukan password akun broker. Setelah disimpan Anda langsung masuk. Layar ini hanya muncul di PC itu sendiri dan hanya selama belum ada password; dari HP akan diminta membuka Forge di PC dulu.
   2. **Siapkan MetaTrader 5.** Di layar "Belum ada akun": bila MetaTrader 5 belum terpasang, pasang dari broker Anda (ada tautan unduh), lalu tekan **Periksa lagi**. Bila sudah terpasang, tekan **Siapkan** (aplikasi MetaTrader 5 Anda tidak diubah; Forge membuat salinannya sendiri).
   3. **Tambah akun.** Tombol menyala setelah langkah 2; ikuti dialog untuk login akun di terminal yang terbuka.
-  Tempat terminal Forge: `D:\MT5` bila folder itu sudah ada (pengguna lama), selain itu `%APPDATA%\TradeDesk\data\terminals`. Pilihan disimpan, tidak berpindah-pindah.
+  Tempat terminal Forge: `D:\MT5` bila folder itu sudah ada (pengguna lama), selain itu `%APPDATA%\Forge\data\terminals`. Pilihan disimpan, tidak berpindah-pindah.
 - Mode installer tidak lagi meminta memilih folder `backend`. Akses HP lewat Tailscale dari mode installer belum didukung (TODOS); untuk HP tetap jalankan `run-tailscale.ps1` dari repo.
 
 **Update.** Tutup aplikasi Forge sebelum menjalankan installer versi baru; bila masih terbuka, installer menutupnya otomatis (server dan terminal MT5 ikut mati) dan tidak membukanya lagi. Jalankan installer di atas yang lama: file program lama dihapus bersih, data tetap.
@@ -588,10 +588,13 @@ Aplikasi desktop (Tauri/WebView2) membuka Forge di jendela sendiri dengan ikon d
 
 **Cadangan launcher lama.** Bila aplikasi desktop bermasalah, pasang ikon lama: `powershell -ExecutionPolicy Bypass -File backend\install-desktop-shortcut.ps1` (membuka Edge/Chrome `--app`, lihat [autostart.md](autostart.md#7-launcher-desktop-t7)). Installer tidak menjalankannya otomatis.
 
-**Copot.** Settings → Apps → Forge → Uninstall (atau `%LOCALAPPDATA%ForgeNinstall.exe`). Hanya program yang dihapus; `%APPDATA%TradeDesk` (data, password) dibiarkan. Hapus sendiri bila memang ingin menghilangkan semuanya.
+**Copot.** Settings → Apps → Forge → Uninstall (atau `%LOCALAPPDATA%\Forge\uninstall.exe`). Hanya program yang dihapus; `%APPDATA%\Forge` (data, password) dibiarkan. Hapus sendiri bila memang ingin menghilangkan semuanya.
 
 ### Pindah nama: TradeDesk menjadi Forge (versi 0.16.0)
-Sejak versi 0.16.0 aplikasi ini bernama **Forge** dan memakai ikon baru (landasan tempa dengan lilin chart menyala). Yang berubah hanya nama tampilan. **Data, akun, password, dan pengaturan Anda tetap utuh**, karena folder datanya sengaja masih bernama `%APPDATA%\TradeDesk`. Saat Anda memasang Forge di atas TradeDesk lama, installer otomatis mencopot program TradeDesk lama (shortcut dan entri di Settings → Apps ikut hilang) dan memasang Forge ke `%LOCALAPPDATA%\Forge`. Data tidak disentuh. Setelah itu buka Forge dari Desktop atau Start Menu seperti biasa.
+Sejak versi 0.16.0 aplikasi ini bernama **Forge** dan memakai ikon baru (landasan tempa dengan lilin chart menyala). Yang berubah hanya nama tampilan. **Data, akun, password, dan pengaturan Anda tetap utuh**, karena folder datanya sengaja masih bernama `%APPDATA%\Forge`. Saat Anda memasang Forge di atas TradeDesk lama, installer otomatis mencopot program TradeDesk lama (shortcut dan entri di Settings → Apps ikut hilang) dan memasang Forge ke `%LOCALAPPDATA%\Forge`. Data tidak disentuh. Setelah itu buka Forge dari Desktop atau Start Menu seperti biasa.
+
+### Pindah nama internal: data dari TradeDesk ke Forge (versi 0.17.0)
+Sejak 0.17.0 semua nama internal juga Forge. Saat pertama dibuka, Forge **menyalin** data dari `%APPDATA%\TradeDesk` ke `%APPDATA%\Forge` (database, akun, backup, kunci push). Folder lama tidak dihapus dan tidak diubah, jadi aman dan boleh dihapus sendiri kelak. Bila salinan gagal, Forge tetap jalan memakai data lama dan mencatat sebabnya di log. Folder terminal MT5 tidak dipindah (alamatnya tetap seperti yang tersimpan). **Satu hal yang terasa: masuk (login) sekali lagi** setelah update, karena nama cookie berganti. Tema dan ukuran panel tersimpan di server, jadi ikut terbawa. Variabel lingkungan lama `TRADEDESK_*` masih dikenali.
 
 ### Makna nama
 Besi menjadi kuat karena dipanaskan dan ditempa berulang kali. Proyek ini, dan cara trading Anda, dibentuk dari kegagalan menjadi alat yang tajam. Itulah arti **Forge** (tempaan): setiap kerugian dan percobaan adalah palu yang membentuk disiplin.

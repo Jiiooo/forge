@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from tradedesk.strategies import Context, StrategyError, make, names
-from tradedesk.strategies.sma_cross import atr
+from forge.strategies import Context, StrategyError, make, names
+from forge.strategies.sma_cross import atr
 
 CTX = Context("demo1", "XAUUSD", "M5")
 P = {"fast": 2, "slow": 4, "atr": 3, "sl_atr": 1.0, "tp_atr": 2.0}

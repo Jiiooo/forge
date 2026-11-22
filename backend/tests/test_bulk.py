@@ -10,10 +10,10 @@ import pytest
 
 from fake_mt5 import FakeMT5
 from test_trade_api import H, PASSWORD, make_env, wait_ready  # noqa: F401
-from tradedesk import bulk
-from tradedesk.bots import BotStore
-from tradedesk.bulk import BulkError, BulkRunner, BulkStore, plan_pairs, select_targets
-from tradedesk.orders import CommandStore
+from forge import bulk
+from forge.bots import BotStore
+from forge.bulk import BulkError, BulkRunner, BulkStore, plan_pairs, select_targets
+from forge.orders import CommandStore
 
 
 def pos(ticket, side="buy", symbol="XAUUSD", volume=0.01, profit=0.0, swap=0.0, comment="", t=0):
@@ -366,7 +366,7 @@ def test_api_requires_csrf_and_session(env):
 
 # ---------- close_by di lapisan orders/worker ----------
 def test_close_by_request_validate_and_reconcile():
-    from tradedesk import orders
+    from forge import orders
     req = {"symbol": "XAUUSD", "ticket": 1, "ticket_by": 2, "volume": 0.03, "volume_by": 0.01}
     out = orders.build_request("abcd1234", "close_by", req, filling_mode=2, bid=1.0, ask=1.1, deviation=10)
     assert out["action"] == 10 and out["position"] == 1 and out["position_by"] == 2 and out["comment"] == "td:abcd1234"
@@ -385,7 +385,7 @@ def test_close_by_request_validate_and_reconcile():
 
 
 def test_worker_maps_stop_limit_and_margin_mode():
-    from tradedesk.worker import MARGIN_MODE, WorkerCore
+    from forge.worker import MARGIN_MODE, WorkerCore
     assert MARGIN_MODE[2] == "hedging" and MARGIN_MODE[0] == "netting"
     o = SimpleNamespace(ticket=1, symbol="X", type=6, volume_current=0.1, price_open=1.0, sl=0, tp=0, time_setup_msc=0,
                         comment="", magic=0)

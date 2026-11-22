@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import pytest
 
-from tradedesk import mt5ind
-from tradedesk.strategies import Context, Intent, StrategyError, make, names
-from tradedesk.strategies import indicator_rules as ir
+from forge import mt5ind
+from forge.strategies import Context, Intent, StrategyError, make, names
+from forge.strategies import indicator_rules as ir
 
 MA2 = {"type": "MT5_MA", "inputs": {"period": 2}, "buffer": "MA"}
 SL = {"kind": "price", "dist": 5}
@@ -134,7 +134,7 @@ def test_sell_entry_atr():
     bars = flat(last=[90.0])
     out = s.on_bar(ctx(), bars)
     assert len(out) == 1 and out[0].side == "sell"
-    from tradedesk.strategies.sma_cross import atr
+    from forge.strategies.sma_cross import atr
     a = atr(bars, 14)
     assert out[0].sl == pytest.approx(90.0 + 2 * a) and out[0].tp == pytest.approx(90.0 - 3 * a)
 

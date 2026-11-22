@@ -3,7 +3,7 @@
 Aturan keras (rencana Tahap 6, 6B):
 - Bot TIDAK memanggil MT5. Satu-satunya jalur order adalah `submit_command` bersama (validasi, `max_lot`,
   `trade_block_reason`, idempotensi, rekonsiliasi sama dengan order manual).
-- Akun non-demo → BLOCKED_REAL, 0 perintah, KECUALI kunci tiga lapis T7A-5 lengkap: `TRADEDESK_ALLOW_REAL` + saklar akun
+- Akun non-demo → BLOCKED_REAL, 0 perintah, KECUALI kunci tiga lapis T7A-5 lengkap: `FORGE_ALLOW_REAL` + saklar akun
   (keduanya lewat `sup.trade_block_reason is None`) + saklar bot `allow_real`. Bot real tidak pernah lanjut otomatis setelah restart.
 - Rem dicek di server sebelum SETIAP intent, urutan tetap: kill → demo → RUNNING → SL → lot → risiko → posisi → rugi harian.
 - Waktu "hari" = hari server broker (offset tersimpan di registry), bukan tanggal PC.
@@ -29,7 +29,7 @@ from .protocol import TIMEFRAMES, State
 from .supervisor import KEY_BLOCK_PREFIX
 from .strategies import Context, Intent, StrategyError, make, names as strategy_names
 
-log = logging.getLogger("tradedesk.bots")
+log = logging.getLogger("forge.bots")
 
 STOPPED, RUNNING, PAUSED = "STOPPED", "RUNNING", "PAUSED"
 PAUSED_UNCERTAIN, HALTED, BLOCKED_REAL = "PAUSED_UNCERTAIN", "HALTED_DAILY_LOSS", "BLOCKED_REAL"

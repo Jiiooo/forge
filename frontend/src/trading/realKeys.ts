@@ -16,7 +16,7 @@ export function tradeUnlocked(mode: string | null | undefined, keys: RealKeys | 
 export function missingKeys(keys: RealKeys | null | undefined): string[] {
   if (!keys) return ['status kunci belum dimuat']
   const out: string[] = []
-  if (!keys.server_allowed) out.push('kunci server (TRADEDESK_ALLOW_REAL)')
+  if (!keys.server_allowed) out.push('kunci server (FORGE_ALLOW_REAL)')
   if (!keys.account_enabled) out.push('kunci akun')
   else if (!keys.identity_ok) out.push('identitas akun berubah, nyalakan ulang kunci akun')
   return out

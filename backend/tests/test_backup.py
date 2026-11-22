@@ -9,11 +9,11 @@ from fastapi.testclient import TestClient
 
 from test_api import PASSWORD, InProcHandle
 from fake_mt5 import FakeMT5
-from tradedesk import backup
-from tradedesk.api import create_app
-from tradedesk.auth import Auth
-from tradedesk.config import Settings
-from tradedesk.registry import Registry
+from forge import backup
+from forge.api import create_app
+from forge.auth import Auth
+from forge.config import Settings
+from forge.registry import Registry
 
 NOW = 1_800_000_000.0
 
@@ -42,7 +42,7 @@ def test_backup_includes_uncheckpointed_wal(tmp_path):
     assert (tmp_path / "d.db-wal").stat().st_size > 0
     f = backup.make_backup(db, tmp_path / "bk", NOW)
     con.close()
-    assert f.name == "tradedesk-20270115-080000.db"
+    assert f.name == "forge-20270115-080000.db"
     assert _values(f) == ["a", "b"] and backup._integrity(f)
     assert not list((tmp_path / "bk").glob("*.tmp"))
 
@@ -51,11 +51,11 @@ def test_prune_keeps_newest_and_ignores_others(tmp_path):
     d = tmp_path / "bk"
     d.mkdir()
     for i in range(5):
-        (d / f"tradedesk-2027010{i}-000000.db").write_text("x")
+        (d / f"forge-2027010{i}-000000.db").write_text("x")
     (d / "catatan.txt").write_text("x")
     (d / "pre-restore-1").mkdir()
     gone = backup.prune(d, 2)
-    assert [p.name for p in backup.list_backups(d)] == ["tradedesk-20270103-000000.db", "tradedesk-20270104-000000.db"]
+    assert [p.name for p in backup.list_backups(d)] == ["forge-20270103-000000.db", "forge-20270104-000000.db"]
     assert len(gone) == 3 and (d / "catatan.txt").exists() and (d / "pre-restore-1").exists()
 
 
@@ -63,7 +63,7 @@ def test_due_logic(tmp_path):
     d = tmp_path / "bk"
     d.mkdir()
     assert backup.due(d, NOW)
-    f = d / "tradedesk-20270101-000000.db"
+    f = d / "forge-20270101-000000.db"
     f.write_text("x")
     os.utime(f, (NOW - 2 * 3600, NOW - 2 * 3600))
     assert not backup.due(d, NOW)
@@ -129,7 +129,7 @@ def test_restore_ok_makes_pre_restore(tmp_path):
 def test_restore_corrupt_source_rejected_before_overwrite(tmp_path):
     db = tmp_path / "td.db"
     _mkdb(db, ["aman"]).close()
-    bad = tmp_path / "bk" / "tradedesk-20270101-000000.db"
+    bad = tmp_path / "bk" / "forge-20270101-000000.db"
     bad.parent.mkdir()
     bad.write_bytes(b"ini bukan sqlite" * 100)
     with pytest.raises(backup.BackupError, match="integrity"):
@@ -153,7 +153,7 @@ def client(tmp_path):
     (tmp_path / "accounts.json").write_text(json.dumps(accounts), encoding="utf-8")
     dist = tmp_path / "dist"
     dist.mkdir()
-    (dist / "index.html").write_text("<html>TradeDesk</html>", encoding="utf-8")
+    (dist / "index.html").write_text("<html>Forge</html>", encoding="utf-8")
     settings = _settings(tmp_path)
     reg = Registry(settings.db_path)
     Auth(reg).set_password(PASSWORD)

@@ -1,7 +1,7 @@
 """Skema mt5ind dari shared/mt5_specs.json + kontrak compute (panjang keluaran, buffer, galat)."""
 import pytest
 
-from tradedesk.mt5ind import SPECS, _IMPL, compute, normalize_inputs, spec_of
+from forge.mt5ind import SPECS, _IMPL, compute, normalize_inputs, spec_of
 
 BARS = [{"o": 1 + 0.01 * t, "h": 1.5 + 0.01 * t + (t % 3) * 0.02, "l": 0.5 + 0.01 * t, "c": 1 + 0.01 * t + (t % 5) * 0.01, "v": 100 + t % 7}
         for t in range(120)]

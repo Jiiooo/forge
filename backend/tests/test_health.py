@@ -22,7 +22,7 @@ def test_health_body_has_no_account_data(local):
 
 
 def test_health_needs_no_cookie_or_csrf(local):
-    assert local.cookies.get("td_session") is None
+    assert local.cookies.get("forge_session") is None
     assert local.get("/api/health").status_code == 200
 
 

@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from tradedesk import datacopy
+from forge import datacopy
 
 
 def _tree_hash(root):
@@ -19,7 +19,7 @@ def _tree_hash(root):
 def src(tmp_path):
     s = tmp_path / "repo" / "backend"
     (s / "data").mkdir(parents=True)
-    con = sqlite3.connect(s / "data" / "tradedesk.db")
+    con = sqlite3.connect(s / "data" / "forge.db")
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("CREATE TABLE t(v TEXT)")
     con.executemany("INSERT INTO t VALUES(?)", [("a",), ("b",)])
@@ -38,8 +38,8 @@ def test_success_copies_everything(src, tmp_path):
     dst = tmp_path / "new" / "data"
     before = _tree_hash(src)
     done = datacopy.copy_data(src, dst)
-    assert set(done) == {"tradedesk.db", "vapid.pem", "accounts.json", "metrics"}
-    con = sqlite3.connect(dst / "tradedesk.db")
+    assert set(done) == {"forge.db", "vapid.pem", "accounts.json", "metrics"}
+    con = sqlite3.connect(dst / "forge.db")
     assert con.execute("SELECT v FROM t ORDER BY v").fetchall() == [("a",), ("b",)]
     con.close()
     assert (dst / "vapid.pem").read_text() == "PEM"
@@ -54,13 +54,13 @@ def test_optional_files_missing_ok(src, tmp_path):
     (src / "data" / "vapid.pem").unlink()
     (src / "accounts.json").unlink()
     done = datacopy.copy_data(src, tmp_path / "d")
-    assert set(done) == {"tradedesk.db", "metrics"}
+    assert set(done) == {"forge.db", "metrics"}
 
 
 def test_existing_destination_refused_untouched(src, tmp_path):
     dst = tmp_path / "d"
     dst.mkdir()
-    (dst / "tradedesk.db").write_bytes(b"punya pengguna")
+    (dst / "forge.db").write_bytes(b"punya pengguna")
     before = _tree_hash(dst)
     with pytest.raises(datacopy.CopyError):
         datacopy.copy_data(src, dst)
@@ -71,16 +71,16 @@ def test_missing_source_db(tmp_path):
     (tmp_path / "s").mkdir()
     with pytest.raises(datacopy.CopyError):
         datacopy.copy_data(tmp_path / "s", tmp_path / "d")
-    assert not (tmp_path / "d" / "tradedesk.db").exists()
+    assert not (tmp_path / "d" / "forge.db").exists()
 
 
 def test_corrupt_source_leaves_no_db(src, tmp_path):
-    (src / "data" / "tradedesk.db").write_bytes(b"bukan sqlite" * 500)
+    (src / "data" / "forge.db").write_bytes(b"bukan sqlite" * 500)
     dst = tmp_path / "d"
     before = _tree_hash(src)
     with pytest.raises(datacopy.CopyError):
         datacopy.copy_data(src, dst)
-    assert not (dst / "tradedesk.db").exists()
+    assert not (dst / "forge.db").exists()
     assert not (dst / datacopy.TMP_NAME).exists()
     assert not (dst / "vapid.pem").exists()
     assert _tree_hash(src) == before
@@ -119,7 +119,7 @@ def test_cli_lines(src, tmp_path, capsys):
 
 
 def test_live_wal_source_is_consistent(src, tmp_path):
-    w = sqlite3.connect(src / "data" / "tradedesk.db")
+    w = sqlite3.connect(src / "data" / "forge.db")
     w.execute("PRAGMA wal_autocheckpoint=0")
     w.execute("INSERT INTO t VALUES('live')")
     w.commit()  # masih di -wal, server "jalan"
@@ -127,6 +127,13 @@ def test_live_wal_source_is_consistent(src, tmp_path):
         datacopy.copy_data(src, tmp_path / "d")
     finally:
         w.close()
-    con = sqlite3.connect(tmp_path / "d" / "tradedesk.db")
+    con = sqlite3.connect(tmp_path / "d" / "forge.db")
     assert ("live",) in con.execute("SELECT v FROM t").fetchall()
     con.close()
+
+
+def test_legacy_db_name_is_read(src, tmp_path):
+    (src / "data" / "forge.db").rename(src / "data" / "tradedesk.db")
+    dst = tmp_path / "d"
+    done = datacopy.copy_data(src, dst)
+    assert "forge.db" in done and (dst / "forge.db").is_file()

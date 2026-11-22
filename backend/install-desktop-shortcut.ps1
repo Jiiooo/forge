@@ -1,12 +1,12 @@
 # Membuat shortcut "Forge" di Desktop dan Start Menu yang menjalankan launcher (launch-desktop.ps1):
 # membuka Forge menyalakan server + terminal MT5, menutup jendelanya mematikan semuanya.
-# Ikon dibuat dari frontend/public/icon-512.png -> backend/tradedesk.ico (PNG tertanam, Windows Vista+).
+# Ikon dibuat dari frontend/public/icon-512.png -> backend/forge.ico (PNG tertanam, Windows Vista+).
 param([switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 $backend = $PSScriptRoot
 $launcher = Join-Path $backend 'launch-desktop.ps1'
 $png = Join-Path $backend '..\frontend\public\icon-512.png'
-$ico = Join-Path $backend 'tradedesk.ico'
+$ico = Join-Path $backend 'forge.ico'
 if (-not (Test-Path $launcher)) { Write-Error "launch-desktop.ps1 tidak ditemukan"; exit 1 }
 
 # Bangun .ico: header ICONDIR + 1 entri yang menunjuk ke data PNG 256x256 (ukuran 0 = 256).

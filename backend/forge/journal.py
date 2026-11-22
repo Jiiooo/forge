@@ -2,7 +2,7 @@
 
 - Semua panggilan MT5 lewat worker (`Supervisor.history` / `history_orders`); modul ini tidak mengimpor jalur kirim order.
 - E10-1: potongan <= 7 hari, jeda 200 ms, dilewati bila akun punya perintah QUEUED/SENDING.
-- E10-2: SL awal = commands (order pembuka TradeDesk) > history_orders_get > null; sumbernya di `sl_source`.
+- E10-2: SL awal = commands (order pembuka Forge) > history_orders_get > null; sumbernya di `sl_source`.
 - E10-6: `delete_for_account` dipanggil saat akun dihapus.
 - E10-7: deal INOUT memecah trade; kunci trade (account_id, position_id, seq).
 """
@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-log = logging.getLogger("tradedesk.journal")
+log = logging.getLogger("forge.journal")
 DAY_MS = 86_400_000
 CHUNK_MS = 7 * DAY_MS
 CHUNK_PAUSE_S = 0.2
@@ -89,7 +89,7 @@ SCHEMA = (
 
 # ---------- builder (fungsi murni) ----------
 def trade_source(magic: int, comment: str, bot_of: Callable[[str], str | None] = lambda c: None) -> str:
-    """0 = manual; magic TradeDesk + comment td:<client_id> milik bot -> bot:<id>; TradeDesk lain = manual; sisanya 'lain'."""
+    """0 = manual; magic Forge + comment td:<client_id> milik bot -> bot:<id>; Forge lain = manual; sisanya 'lain'."""
     if not magic:
         return "manual"
     if magic == TRADEDESK_MAGIC:
@@ -242,7 +242,11 @@ class JournalStore:
             "SELECT * FROM journal_sltp WHERE account_id=? AND position_id=? "
             "AND (time_ms>=? OR (source='awal' AND time_ms>=?)) AND time_ms<=? ORDER BY time_ms, id",
             (acc, pid, open_ms or 0, max(0, (open_ms or 0) - (BASELINE_SKEW_MS if seq == 0 else 0)), close_ms if close_ms is not None else 2**62))
-        return _rows(cur)
+        rows = _rows(cur)
+        for r in rows:   # T16-1: sumber lama 'tradedesk' dibaca sebagai 'forge'
+            if r.get("source") == "tradedesk":
+                r["source"] = "forge"
+        return rows
 
     def _flags_locked(self, acc, pid, seq, side, open_ms, close_ms, open_price) -> tuple[int, int]:
         return sltp_flags(side, open_price, self._sltp_rows_locked(acc, pid, open_ms, close_ms, seq))

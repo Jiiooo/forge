@@ -1,6 +1,6 @@
 """Uji nyata T7A-2 (a-e). Hanya menyentuh folder t7a2-check buatan skrip ini; t7a0-spike hanya ditutup, tidak dihapus.
 
-Jalankan: backend/.venv/Scripts/python backend/scripts/t7a2_check.py  (TRADEDESK_TERMINALS_DIR bawaan D:\\MT5)
+Jalankan: backend/.venv/Scripts/python backend/scripts/t7a2_check.py  (FORGE_TERMINALS_DIR bawaan D:\\MT5)
 """
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tradedesk import probe, terminals  # noqa: E402
-from tradedesk.config import Settings  # noqa: E402
-from tradedesk.mt5gw import RealGateway  # noqa: E402
+from forge import probe, terminals  # noqa: E402
+from forge.config import Settings  # noqa: E402
+from forge.mt5gw import RealGateway  # noqa: E402
 
 ROOT = Settings().terminals_dir or Path(r"D:\MT5")
 NEW_ID = "t7a2-check"

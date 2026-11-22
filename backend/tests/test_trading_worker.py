@@ -5,12 +5,12 @@ from __future__ import annotations
 import pytest
 from fake_mt5 import FakeMT5
 
-from tradedesk import orders as o
-from tradedesk.orders import CommandStore
-from tradedesk.protocol import (
+from forge import orders as o
+from forge.orders import CommandStore
+from forge.protocol import (
     AccountSnapshot, CommandUpdate, ExecuteCommand, Heartbeat, Orders, Positions, Reconcile, State,
 )
-from tradedesk.worker import BUSY_GRACE_S, WorkerCore
+from forge.worker import BUSY_GRACE_S, WorkerCore
 from test_worker import SPEC, Clock
 
 BUY = {"symbol": "XAUUSD", "side": "buy", "type": "market", "volume": 0.1, "sl": 4100.0, "tp": 4300.0}
@@ -221,7 +221,7 @@ def test_crash_hook_only_after_sending(tmp_path, monkeypatch):
     def fake_exit(code):
         raise SystemExit(code)
 
-    monkeypatch.setattr("tradedesk.worker.os._exit", fake_exit)
+    monkeypatch.setattr("forge.worker.os._exit", fake_exit)
     with pytest.raises(SystemExit):
         core.handle(ExecuteCommand(queue_cmd(store, clock)))
     assert status(store) == "SENDING" and getattr(fake, "sent", []) == []

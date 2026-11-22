@@ -33,7 +33,7 @@ STABLE_RESET_S = 600
 STOP_STATES = {State.IDENTITY_MISMATCH, State.NEEDS_LOGIN}  # dari worker: jangan restart otomatis
 SYMBOLS_CACHE_S = 600
 KEY_BLOCK_PREFIX = "Order diblokir untuk akun"   # T7A-5: alasan penolakan karena kunci real (bukan keadaan sementara)
-REAL_SERVER_LOCKED = "Trading real belum diizinkan di server (TRADEDESK_ALLOW_REAL)"
+REAL_SERVER_LOCKED = "Trading real belum diizinkan di server (FORGE_ALLOW_REAL)"
 
 
 class WorkerHandle(Protocol):

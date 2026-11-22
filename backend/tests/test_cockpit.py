@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-import tradedesk.api as api_mod
+import forge.api as api_mod
 from test_trade_api import H, PASSWORD, make_env
 
 
@@ -77,7 +77,7 @@ def test_real_account_is_blocked(env):
 
 def test_unhealthy_account_is_blocked(env):
     client, _ = env
-    from tradedesk.protocol import State
+    from forge.protocol import State
     app_sup = client.app.state.sup
     app_sup.accounts["d2"].state = State.RESTARTING
     r = rows(preview(client))["d2"]
@@ -143,7 +143,7 @@ def test_preview_creates_no_commands(env):
 def test_preview_requires_session_and_csrf(env, tmp_path):
     client, _ = env
     assert client.post("/api/cockpit/preview", json=IDEA).status_code == 403
-    assert client.post("/api/cockpit/preview", json=IDEA, headers={"X-TradeDesk": "0"}).status_code == 403
+    assert client.post("/api/cockpit/preview", json=IDEA, headers={"X-Forge": "0"}).status_code == 403
     client.cookies.clear()
     assert client.post("/api/cockpit/preview", json=IDEA, headers=H).status_code == 401
     assert client.get("/api/cockpit/open-risk").status_code == 401

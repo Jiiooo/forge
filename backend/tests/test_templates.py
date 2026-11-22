@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from tradedesk import templates_store as t
-from tradedesk.templates_store import TemplateConflict, TemplateError, TemplateStore
+from forge import templates_store as t
+from forge.templates_store import TemplateConflict, TemplateError, TemplateStore
 from test_drawings import H, api, make_app  # noqa: F401  (fixture `api`)
 from test_trade_api import PASSWORD
 

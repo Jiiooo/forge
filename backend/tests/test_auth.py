@@ -1,7 +1,7 @@
 import pytest
 
-from tradedesk.auth import FAIL_WINDOW_S, SESSION_S, Auth, LoginError, token_hash
-from tradedesk.registry import Registry
+from forge.auth import FAIL_WINDOW_S, SESSION_S, Auth, LoginError, token_hash
+from forge.registry import Registry
 
 
 class Clock:

@@ -2,7 +2,7 @@
   "productName": "Forge",
   "mainBinaryName": "Forge",
   "version": "0.16.0",
-  "identifier": "id.tradedesk.desktop",
+  "identifier": "id.forge.desktop",
   "build": {
     "frontendDist": "../ui"
   },

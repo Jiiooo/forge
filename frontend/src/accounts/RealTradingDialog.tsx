@@ -21,7 +21,7 @@ export function RealTradingDialog({ account, onClose, onDone }: { account: Accou
       <p className="blocked" role="alert">Order sungguhan memakai uang Anda. Kesalahan tidak bisa dibatalkan.</p>
       <p className="small">Akun <b>{account.broker} {account.login}</b> ({account.server}). Izin terikat ke login dan server ini; bila berubah, izin mati.</p>
       {account.real_trading && !account.real_trading.server_allowed && (
-        <p className="warn small">Server masih terkunci (TRADEDESK_ALLOW_REAL belum disetel). Izin akun tersimpan, tetapi order tetap ditolak sampai env disetel.</p>
+        <p className="warn small">Server masih terkunci (FORGE_ALLOW_REAL belum disetel). Izin akun tersimpan, tetapi order tetap ditolak sampai env disetel.</p>
       )}
       <label className="field">Ketik <b>{account.id}</b> untuk konfirmasi
         <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Ketik id akun" autoFocus />

@@ -1,7 +1,7 @@
-# Pasang autostart TradeDesk di PC ini (T6-1, Tahap 6A). Jalankan sebagai Administrator (kecuali -DryRun).
+# Pasang autostart Forge di PC ini (T6-1, Tahap 6A). Jalankan sebagai Administrator (kecuali -DryRun).
 #   powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1 [-DryRun] [-Uninstall]
 #   -DryRun     cetak semua task/perintah/nilai daya tanpa mengubah apa pun (tanpa admin)
-#   -Uninstall  hapus task TradeDesk (dan sisa task lama watchdog/lock) dan kembalikan timeout tidur/hibernasi AC dari autostart-power-backup.json
+#   -Uninstall  hapus task Forge dan TradeDesk lama (dan sisa task lama watchdog/lock) dan kembalikan timeout tidur/hibernasi AC dari autostart-power-backup.json
 # Task berjalan di sesi desktop pengguna (BUKAN service) karena terminal MT5 butuh desktop. Panduan: docs\autostart.md
 param([switch]$DryRun, [switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
@@ -9,7 +9,7 @@ $backend = $PSScriptRoot
 $user = "$env:USERDOMAIN\$env:USERNAME"
 $ps = 'conhost.exe'  # --headless: tanpa jendela konsol yang berkedip
 $backupFile = Join-Path $backend 'autostart-power-backup.json'
-$tasks = @('TradeDesk', 'TradeDesk-watchdog', 'TradeDesk-lock')
+$tasks = @('Forge', 'TradeDesk', 'TradeDesk-watchdog', 'TradeDesk-lock')   # TradeDesk* = nama lama sebelum 0.17.0
 
 function Say([string]$m) { if ($DryRun) { Write-Host "[DryRun] $m" } else { Write-Host $m } }
 
@@ -48,8 +48,8 @@ $runTs = Join-Path $backend 'run-tailscale.ps1'
 $actMain = "--headless powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File `"$runTs`""
 
 Say "pengguna task: $user (logon interaktif, run only when user is logged on, bukan service)"
-Say "task TradeDesk          : at logon $user | $ps $actMain | working dir $backend | restart tiap 1 menit x999 | tanpa batas waktu | IgnoreNew"
-Say "task TradeDesk-watchdog dan TradeDesk-lock tidak dipasang lagi (dihapus bila ada). Pengecekan server kini dilakukan launcher desktop selama jendela TradeDesk terbuka."
+Say "task Forge              : at logon $user | $ps $actMain | working dir $backend | restart tiap 1 menit x999 | tanpa batas waktu | IgnoreNew"
+Say "task TradeDesk-watchdog dan TradeDesk-lock tidak dipasang lagi (dihapus bila ada). Pengecekan server kini dilakukan launcher desktop selama jendela Forge terbuka."
 Say "daya AC: standby-timeout-ac 0 dan hibernate-timeout-ac 0 (nilai lama dicatat ke $backupFile; tidak ditimpa bila sudah ada)"
 
 if ($DryRun) { Write-Host '[DryRun] selesai: tidak ada yang diubah.'; return }
@@ -60,11 +60,11 @@ $zero = New-TimeSpan -Seconds 0
 
 $setMain = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
     -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit $zero -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName 'TradeDesk' -Force -Principal $prin -Trigger $trg -Settings $setMain `
+Register-ScheduledTask -TaskName 'Forge' -Force -Principal $prin -Trigger $trg -Settings $setMain `
     -Action (New-ScheduledTaskAction -Execute $ps -Argument $actMain -WorkingDirectory $backend) | Out-Null
 
-# Keputusan pengguna 2026-11-06: watchdog hanya saat TradeDesk dibuka (launch-desktop.ps1), tanpa kunci layar otomatis.
-foreach ($t in @('TradeDesk-watchdog', 'TradeDesk-lock')) { Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue }
+# Keputusan pengguna 2026-11-06: watchdog hanya saat Forge dibuka (launch-desktop.ps1), tanpa kunci layar otomatis.
+foreach ($t in @('TradeDesk', 'TradeDesk-watchdog', 'TradeDesk-lock')) { Unregister-ScheduledTask -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue }
 
 if (-not (Test-Path $backupFile)) {
     $old = [ordered]@{ standby_timeout_ac = (Get-AcMinutes 'STANDBYIDLE'); hibernate_timeout_ac = (Get-AcMinutes 'HIBERNATEIDLE') }
@@ -73,4 +73,4 @@ if (-not (Test-Path $backupFile)) {
 }
 & powercfg.exe /change standby-timeout-ac 0
 & powercfg.exe /change hibernate-timeout-ac 0
-Write-Host 'Terpasang: TradeDesk. Cek di Task Scheduler. Uji: restart PC (docs\autostart.md).'
+Write-Host 'Terpasang: Forge (task TradeDesk lama dihapus). Cek di Task Scheduler. Uji: restart PC (docs\autostart.md).'

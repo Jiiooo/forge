@@ -10,7 +10,7 @@ import { isRealMode, missingKeys, tradeUnlocked } from './realKeys'
 import type { DraftKind, DraftLine } from './DraftLines'
 import { decimalsOf, fmt, money, parseNum, roundLot, validateDraft, type Draft } from './validate'
 
-const RISK_KEY = 'td.order.risk'
+const RISK_KEY = 'forge.order.risk'
 interface RiskPrefs { mode: '%' | 'money'; basis: RiskBasis; auto: boolean }
 function loadPrefs(): RiskPrefs {
   const d: RiskPrefs = { mode: '%', basis: 'balance', auto: false }

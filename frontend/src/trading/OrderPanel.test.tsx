@@ -252,7 +252,7 @@ describe('OrderPanel risiko + lot otomatis (T14A-2)', () => {
     const sw = screen.getByLabelText(/Lot otomatis/) as HTMLInputElement
     expect(sw.checked).toBe(false)
     fireEvent.click(sw)
-    expect(JSON.parse(localStorage.getItem('td.order.risk')!).auto).toBe(true)
+    expect(JSON.parse(localStorage.getItem('forge.order.risk')!).auto).toBe(true)
     fireEvent.change(screen.getByLabelText('SL'), { target: { value: '4170' } })
     await waitFor(() => expect(lot()).toBe('0.2'), { timeout: 2000 })
     expect(screen.getByText('dari risiko')).toBeTruthy()

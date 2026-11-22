@@ -1,6 +1,6 @@
 """T15-2: salin data lama (folder backend repo) ke folder data baru. Menyalin, tidak memindah; sumber tidak ditulis.
 
-CLI: python -m tradedesk.datacopy <src_backend_dir> <dst_data_dir>  -> satu baris `COPY ok ...` / `COPY error <pesan>`.
+CLI: python -m forge.datacopy <src_backend_dir> <dst_data_dir>  -> satu baris `COPY ok ...` / `COPY error <pesan>`.
 """
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ import sqlite3
 import sys
 from pathlib import Path
 
-DB_NAME = "tradedesk.db"
-TMP_NAME = ".tradedesk.db.copying"
+DB_NAME = "forge.db"
+LEGACY_DB_NAME = "tradedesk.db"   # nama sebelum 0.17.0; hanya dibaca
+TMP_NAME = ".forge.db.copying"
 
 
 class CopyError(Exception):
@@ -55,6 +56,8 @@ def copy_data(src_backend: Path, dst_data: Path) -> list[str]:
     """Kembalikan daftar item yang disalin. Gagal di titik mana pun -> tidak ada yang tersisa di tujuan."""
     src_backend, dst_data = Path(src_backend), Path(dst_data)
     src_db = src_backend / "data" / DB_NAME
+    if not src_db.is_file():
+        src_db = src_backend / "data" / LEGACY_DB_NAME
     final_db = dst_data / DB_NAME
     if not src_db.is_file():
         raise CopyError(f"DB sumber tidak ada: {src_db}")
@@ -98,7 +101,7 @@ def copy_data(src_backend: Path, dst_data: Path) -> list[str]:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        print("COPY error pemakaian: python -m tradedesk.datacopy <src_backend_dir> <dst_data_dir>")
+        print("COPY error pemakaian: python -m forge.datacopy <src_backend_dir> <dst_data_dir>")
         return 2
     try:
         done = copy_data(Path(argv[0]), Path(argv[1]))

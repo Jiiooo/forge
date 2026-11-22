@@ -19,11 +19,11 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tradedesk import alerts as al                      # noqa: E402
-from tradedesk import mt5ind                            # noqa: E402
-from tradedesk.alerts import AlertChecker, AlertStore   # noqa: E402
-from tradedesk.bar_history import HIST_KEEP, MT5_WINDOW, TF_MS, BarHistory   # noqa: E402
-from tradedesk.strategies import Context, make          # noqa: E402
+from forge import alerts as al                      # noqa: E402
+from forge import mt5ind                            # noqa: E402
+from forge.alerts import AlertChecker, AlertStore   # noqa: E402
+from forge.bar_history import HIST_KEEP, MT5_WINDOW, TF_MS, BarHistory   # noqa: E402
+from forge.strategies import Context, make          # noqa: E402
 
 ACCOUNTS = ("ex1", "ex2")
 TFS = ("M5", "M15", "H1")

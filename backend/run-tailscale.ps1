@@ -1,4 +1,4 @@
-# Jalankan TradeDesk untuk dibuka dari HP lewat Tailscale, HANYA via HTTPS (keputusan D5).
+# Jalankan Forge untuk dibuka dari HP lewat Tailscale, HANYA via HTTPS (keputusan D5).
 # Server bind 127.0.0.1; `tailscale serve` meneruskan https://<magicdns> ke 127.0.0.1:8000.
 # Pemakaian (dari folder backend):  powershell -ExecutionPolicy Bypass -File .\run-tailscale.ps1 [-DryRun] [-AllowHttp]
 #   -DryRun     cetak perintah dan env tanpa menjalankan apa pun
@@ -8,7 +8,7 @@ param([switch]$DryRun, [switch]$AllowHttp)
 $ErrorActionPreference = 'Stop'
 $ts = 'C:\Program Files\Tailscale\tailscale.exe'
 function Fail-Tailscale([string]$state) {
-    throw "Tailscale belum tersambung (status: $state). Sambungkan Tailscale dari ikon tray, atau jalankan server mode PC: .venv\Scripts\python -m tradedesk.api"
+    throw "Tailscale belum tersambung (status: $state). Sambungkan Tailscale dari ikon tray, atau jalankan server mode PC: .venv\Scripts\python -m forge.api"
 }
 $ip = $null; $status = $null
 if (-not (Test-Path $ts)) { Fail-Tailscale 'tidak terpasang' }
@@ -35,17 +35,17 @@ if ($AllowHttp) {
 
 if ($DryRun) {
     Write-Host '[DryRun] Tidak ada yang dijalankan.'
-    Write-Host "TRADEDESK_HOST=$hostEnv"
-    Write-Host ("TRADEDESK_ALLOW_REMOTE=" + $(if ($allowRemote) { $allowRemote } else { '(tidak diset)' }))
-    Write-Host "TRADEDESK_PUBLIC_ORIGINS=$origins"
+    Write-Host "FORGE_HOST=$hostEnv"
+    Write-Host ("FORGE_ALLOW_REMOTE=" + $(if ($allowRemote) { $allowRemote } else { '(tidak diset)' }))
+    Write-Host "FORGE_PUBLIC_ORIGINS=$origins"
     if (-not $AllowHttp) { Write-Host "Perintah: tailscale serve --bg --https=443 http://127.0.0.1:8000  (batas waktu 20 dtk)" }
-    Write-Host "Perintah: .\.venv\Scripts\python.exe -m tradedesk.api"
+    Write-Host "Perintah: .\.venv\Scripts\python.exe -m forge.api"
     return
 }
 
-$env:TRADEDESK_HOST = $hostEnv
-if ($allowRemote) { $env:TRADEDESK_ALLOW_REMOTE = $allowRemote } else { Remove-Item Env:TRADEDESK_ALLOW_REMOTE -ErrorAction SilentlyContinue }
-$env:TRADEDESK_PUBLIC_ORIGINS = $origins
+$env:FORGE_HOST = $hostEnv
+if ($allowRemote) { $env:FORGE_ALLOW_REMOTE = $allowRemote } else { Remove-Item Env:FORGE_ALLOW_REMOTE -ErrorAction SilentlyContinue }
+$env:FORGE_PUBLIC_ORIGINS = $origins
 
 if (-not $AllowHttp) {
     # Tanpa batas waktu, `tailscale serve --bg` menunggu selamanya bila Serve belum aktif di tailnet.
@@ -65,4 +65,4 @@ if (-not $AllowHttp) {
     Write-Host "Forge (HTTP darurat): http://${dns}:8000  (atau http://${ip}:8000)"
 }
 Set-Location $PSScriptRoot
-& .\.venv\Scripts\python.exe -m tradedesk.api
+& .\.venv\Scripts\python.exe -m forge.api

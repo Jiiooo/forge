@@ -2,8 +2,8 @@ from pathlib import Path
 
 from fake_mt5 import FakeMT5
 
-from tradedesk import probe
-from tradedesk.probe import ProbeCore
+from forge import probe
+from forge.probe import ProbeCore
 
 PATH = r"D:\MT5\new\terminal64.exe"
 

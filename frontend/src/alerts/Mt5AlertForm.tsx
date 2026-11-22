@@ -8,7 +8,7 @@ import type { IndicatorInstance, IndicatorSpec, Inputs, InputValue } from '../in
 import { ALERT_TFS, colorName, MAX_MESSAGE, mt5BufferText } from './alertLines'
 import { Button } from '../components/Button'
 
-/** Sama dengan ABSOLUTE_LEVEL_TYPES / ABSOLUTE_MSG di backend/tradedesk/alerts.py (R6). */
+/** Sama dengan ABSOLUTE_LEVEL_TYPES / ABSOLUTE_MSG di backend/forge/alerts.py (R6). */
 const ABSOLUTE_TYPES = ['MT5_AD', 'MT5_OBV']
 export const ABSOLUTE_MSG = 'Level AD/OBV bergantung bar pertama; gunakan perpotongan atau perubahan arah'
 

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tradedesk.bar_history import BarHistory, HistoryError
+from forge.bar_history import BarHistory, HistoryError
 
 KEY = ("ex1", "XAUUSD", "M1")
 STEP = 60_000

@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 from fake_mt5 import FakeMT5
 
-from tradedesk.protocol import GetTickProfile, Heartbeat, Reply
-from tradedesk.worker import MAX_TICKS, WorkerCore, aggregate_profile, poc_value_area
+from forge.protocol import GetTickProfile, Heartbeat, Reply
+from forge.worker import MAX_TICKS, WorkerCore, aggregate_profile, poc_value_area
 from test_trade_api import H, PASSWORD, make_env, wait_ready  # noqa: F401
 from test_worker import SPEC, Clock
 
@@ -182,8 +182,8 @@ async def test_tick_profile_request_outlives_default_timeout(monkeypatch):
     import asyncio
 
     from test_supervisor import FakeHandle
-    from tradedesk import supervisor as sv
-    from tradedesk.protocol import State
+    from forge import supervisor as sv
+    from forge.protocol import State
 
     monkeypatch.setattr(sv, "TICK_BUSY_S", -4.6)   # timeout tick_profile = 0.4 dtk; default di bawah = 0.1 dtk
 

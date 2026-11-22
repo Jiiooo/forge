@@ -5,11 +5,11 @@ import time
 
 import pytest
 
-from tradedesk import alerts as al
-from tradedesk.alerts import AlertChecker, AlertConflict, AlertError, AlertStore
+from forge import alerts as al
+from forge.alerts import AlertChecker, AlertConflict, AlertError, AlertStore
 from test_drawings import PASSWORD, make_app
 
-H = {"X-TradeDesk": "1"}
+H = {"X-Forge": "1"}
 
 
 class Rig:

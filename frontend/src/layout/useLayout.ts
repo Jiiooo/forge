@@ -1,12 +1,12 @@
 // Layout aktif dari server (Tahap 10, T13C-1): muat/migrasi, autosave stabil (E10-4), muat ulang dari perangkat lain.
-// Layout aktif per perangkat: localStorage `td.activeLayout` → `defaultLayoutId` di ui_settings → layout pertama (E10-3).
+// Layout aktif per perangkat: localStorage `forge.activeLayout` → `defaultLayoutId` di ui_settings → layout pertama (E10-3).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, live, type LayoutMeta, type ServerLayout } from '../api'
 import type { UiPrefs } from '../store'
 import { migrateFromPrefs, normalizeLayoutDoc, serializeDoc, type LayoutDoc } from './layoutDoc'
 
 export const AUTOSAVE_MS = 1500
-const ACTIVE_KEY = 'td.activeLayout'
+const ACTIVE_KEY = 'forge.activeLayout'
 const MAIN_NAME = 'Utama'
 
 function readActive(): string | null {

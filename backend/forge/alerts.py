@@ -22,7 +22,7 @@ from typing import Any, Callable
 from . import indicators, mt5ind
 from .bar_history import HIST_KEEP, MT5_WINDOW, TF_MS, BarHistory
 
-log = logging.getLogger("tradedesk.alerts")
+log = logging.getLogger("forge.alerts")
 
 MAX_ACTIVE_PER_ACCOUNT = 200
 MAX_MESSAGE = 200

@@ -1,6 +1,6 @@
 import pytest
 
-from tradedesk.config import BindError, Settings
+from forge.config import BindError, Settings
 
 
 def test_loopback_always_allowed():

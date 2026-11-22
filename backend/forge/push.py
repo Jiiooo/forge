@@ -13,11 +13,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
-log = logging.getLogger("tradedesk.push")
+log = logging.getLogger("forge.push")
 
 MAX_SUBSCRIPTIONS = 20
 SEND_TIMEOUT_S = 10
-DEFAULT_SUBJECT = "mailto:tradedesk@localhost"
+DEFAULT_SUBJECT = "mailto:forge@localhost"
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS push_subscriptions (
               endpoint TEXT PRIMARY KEY,

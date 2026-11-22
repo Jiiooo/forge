@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from tradedesk import terminals
-from tradedesk.terminals import TerminalError, UnsafeDeleteError
+from forge import terminals
+from forge.terminals import TerminalError, UnsafeDeleteError
 
 
 def make_template(root, login="", server="", accounts_dat=False, utf16=True):

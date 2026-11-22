@@ -5,10 +5,10 @@ import time
 
 import pytest
 
-from tradedesk import replay_store as rs
+from forge import replay_store as rs
 from test_drawings import PASSWORD, make_app
 
-H = {"X-TradeDesk": "1"}
+H = {"X-Forge": "1"}
 TRADE = {"id": "t1", "side": "buy", "lot": 0.1, "open": 100.0, "close": 101.0, "pl": 10.0, "reason": "manual"}
 
 

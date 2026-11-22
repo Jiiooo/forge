@@ -6,13 +6,13 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from fake_mt5 import FakeMT5
-from tradedesk.api import create_app
-from tradedesk.auth import Auth
-from tradedesk.config import Settings
-from tradedesk.registry import Registry
-from tradedesk.worker import WorkerCore
+from forge.api import create_app
+from forge.auth import Auth
+from forge.config import Settings
+from forge.registry import Registry
+from forge.worker import WorkerCore
 
-HX = {"X-TradeDesk": "1"}
+HX = {"X-Forge": "1"}
 ORIGIN = "http://127.0.0.1:8000"
 PASSWORD = "rahasia-aman"
 
@@ -45,7 +45,7 @@ def env(tmp_path):
     (tmp_path / "accounts.json").write_text(json.dumps(accounts), encoding="utf-8")
     dist = tmp_path / "dist"
     dist.mkdir()
-    (dist / "index.html").write_text("<html>TradeDesk</html>", encoding="utf-8")
+    (dist / "index.html").write_text("<html>Forge</html>", encoding="utf-8")
     settings = Settings(host="127.0.0.1", port=8000, db_path=tmp_path / "td.db", accounts_file=tmp_path / "accounts.json",
                         metrics_dir=tmp_path / "metrics", frontend_dist=dist)
     reg = Registry(settings.db_path)
@@ -86,7 +86,7 @@ def test_login_sets_httponly_strict_cookie(env):
     client, _ = env
     r = login(client)
     cookie = r.headers["set-cookie"].lower()
-    assert "td_session=" in cookie and "httponly" in cookie and "samesite=strict" in cookie
+    assert "forge_session=" in cookie and "httponly" in cookie and "samesite=strict" in cookie
     assert client.get("/api/me").status_code == 200
     assert client.post("/api/login", json={"password": "salah"}).status_code == 401
 
@@ -94,14 +94,14 @@ def test_login_sets_httponly_strict_cookie(env):
 def test_logout_ends_session(env):
     client, _ = env
     login(client)
-    assert client.post("/api/logout", json={}, headers={"X-TradeDesk": "1"}).status_code == 200
+    assert client.post("/api/logout", json={}, headers={"X-Forge": "1"}).status_code == 200
     assert client.get("/api/me").status_code == 401
 
 
 def test_frontend_served_without_session(env):
     client, _ = env
     r = client.get("/")
-    assert r.status_code == 200 and "TradeDesk" in r.text
+    assert r.status_code == 200 and "Forge" in r.text
 
 
 def test_no_cors_headers(env):
@@ -165,7 +165,7 @@ def test_ws_requires_session_and_origin(env):
         with client.websocket_connect("/api/ws", headers={"origin": ORIGIN}) as ws:  # belum login
             ws.receive_json()
     login(client)
-    cookie = f"td_session={client.cookies['td_session']}"
+    cookie = f"forge_session={client.cookies['forge_session']}"
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect("/api/ws", headers={"origin": "https://evil.example", "cookie": cookie}) as ws:
             ws.receive_json()
@@ -175,7 +175,7 @@ def test_ws_health_bars_and_coalesced_quotes(env):
     client, handles = env
     login(client)
     # Browser mengirim cookie sesi pada handshake WS ke origin yang sama; TestClient perlu diberi eksplisit.
-    cookie = f"td_session={client.cookies['td_session']}"
+    cookie = f"forge_session={client.cookies['forge_session']}"
     with client.websocket_connect("/api/ws", headers={"origin": ORIGIN, "cookie": cookie}) as ws:
         assert {ws.receive_json()["type"], ws.receive_json()["type"]} == {"health"}
         ws.send_json({"type": "subscribe", "account_id": "ex1", "symbol": "XAUUSD", "tf": "M1"})

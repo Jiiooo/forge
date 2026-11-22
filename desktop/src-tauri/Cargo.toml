@@ -1,5 +1,5 @@
 [package]
-name = "tradedesk-desktop"
+name = "forge-desktop"
 version = "0.16.0"
 edition = "2021"
 

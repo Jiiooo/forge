@@ -21,7 +21,7 @@ from .bots import BLOCKED_REAL, STOPPED
 from .probe import CANCELLED, FAILED, IDENTIFIED, TIMED_OUT, WAITING_LOGIN, ProbeEvent, run_probe
 from .protocol import AccountSpec, State
 
-log = logging.getLogger("tradedesk.account_admin")
+log = logging.getLogger("forge.account_admin")
 
 COPYING, ADDED, REJECTED_DUPLICATE = "COPYING", "ADDED", "REJECTED_DUPLICATE"
 ACTIVE_STATES = (COPYING, WAITING_LOGIN, IDENTIFIED)

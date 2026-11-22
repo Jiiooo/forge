@@ -7,7 +7,7 @@ import pytest
 
 from test_drawings import H, api  # noqa: F401  (fixture `api`)
 from test_journal import ACC, deal, put_cmd
-from tradedesk.journal import JournalStore, sltp_flags
+from forge.journal import JournalStore, sltp_flags
 
 
 @pytest.fixture

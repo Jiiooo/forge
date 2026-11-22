@@ -10,16 +10,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_mt5 import FakeMT5
-from tradedesk.api import create_app
-from tradedesk.auth import Auth
-from tradedesk.config import Settings
-from tradedesk.orders import CommandStore, Outcome
-from tradedesk.registry import Registry
-from tradedesk.worker import WorkerCore
+from forge.api import create_app
+from forge.auth import Auth
+from forge.config import Settings
+from forge.orders import CommandStore, Outcome
+from forge.registry import Registry
+from forge.worker import WorkerCore
 
 ORIGIN = "http://127.0.0.1:8000"
 PASSWORD = "rahasia-aman"
-H = {"X-TradeDesk": "1"}
+H = {"X-Forge": "1"}
 BUY = {"symbol": "XAUUSD", "side": "buy", "type": "market", "volume": 0.1, "sl": 4100.0, "tp": 4300.0}
 
 
@@ -98,7 +98,7 @@ def test_trade_routes_require_session(tmp_path, method, path):
         assert client.request(method.upper(), path, json={}, headers=H).status_code == 401
 
 
-@pytest.mark.parametrize("headers", [{}, {"X-TradeDesk": "0"}])
+@pytest.mark.parametrize("headers", [{}, {"X-Forge": "0"}])
 def test_mutating_routes_require_csrf_header(env, headers):
     client, handles = env
     assert post_cmd(client, headers=headers).status_code == 403

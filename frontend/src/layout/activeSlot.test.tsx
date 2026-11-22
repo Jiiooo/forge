@@ -63,18 +63,18 @@ describe('slot aktif (T13A-1)', () => {
     act(() => result.current.setActiveSlotId('s2'))
     expect(result.current.activeSlotId).toBe('s2')
     expect(update).not.toHaveBeenCalled()
-    expect(localStorage.getItem('td.activeSlot.lay1')).toBe('s2')
+    expect(localStorage.getItem('forge.activeSlot.lay1')).toBe('s2')
   })
 
   it('id slot tak dikenal → cadangan slot pertama', () => {
-    localStorage.setItem('td.activeSlot.lay1', 's9')
+    localStorage.setItem('forge.activeSlot.lay1', 's9')
     const { result } = renderHook(() => useActiveSlot(mkLayout().l))
     expect(result.current.activeSlotId).toBe('s1')
   })
 
   it('setSymbol hanya mengubah slot aktif', () => {
     const m = mkLayout()
-    localStorage.setItem('td.activeSlot.lay1', 's2')
+    localStorage.setItem('forge.activeSlot.lay1', 's2')
     const { result } = renderHook(() => useActiveSlot(m.l))
     act(() => result.current.setSymbol('GBPUSD'))
     const d = m.get()

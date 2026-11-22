@@ -1,7 +1,7 @@
 import pytest
 
-from tradedesk.protocol import AccountSpec, Heartbeat, State, Subscribe
-from tradedesk.supervisor import AccountSupervisor, BACKOFF_S
+from forge.protocol import AccountSpec, Heartbeat, State, Subscribe
+from forge.supervisor import AccountSupervisor, BACKOFF_S
 
 SPEC = AccountSpec(id="ex1", broker="Exness", login=1001, server="Demo-Server", terminal_path="t.exe")
 
@@ -132,7 +132,7 @@ def test_degraded_while_alive_does_not_restart():
 def test_resubscribe_after_restart():
     import asyncio
 
-    from tradedesk.supervisor import Supervisor
+    from forge.supervisor import Supervisor
 
     handles: list[FakeHandle] = []
 
@@ -182,8 +182,8 @@ def test_busy_grace_is_capped_and_cleared_by_normal_heartbeat():
 
 
 def make_trading_supervisor(tmp_path):
-    from tradedesk.orders import CommandStore
-    from tradedesk.supervisor import Supervisor
+    from forge.orders import CommandStore
+    from forge.supervisor import Supervisor
 
     handles: list[FakeHandle] = []
 
@@ -200,7 +200,7 @@ def make_trading_supervisor(tmp_path):
 
 
 def test_restart_marks_queued_not_executed_and_reconciles_sending(tmp_path):
-    from tradedesk.protocol import Reconcile
+    from forge.protocol import Reconcile
 
     sup, store, handles, events, now = make_trading_supervisor(tmp_path)
     req = {"symbol": "XAUUSD", "side": "buy", "type": "market", "volume": 0.1}
@@ -215,7 +215,7 @@ def test_restart_marks_queued_not_executed_and_reconciles_sending(tmp_path):
 
 
 def test_sweep_expires_old_queued_commands(tmp_path):
-    from tradedesk.orders import EXPIRY_MS
+    from forge.orders import EXPIRY_MS
 
     sup, store, handles, events, now = make_trading_supervisor(tmp_path)
     sup.accounts["ex1"].start()
@@ -239,7 +239,7 @@ def test_trade_block_reason_first_layer(tmp_path, trade_mode, blocked):
 
 
 def test_trade_blocked_when_not_healthy_or_unknown_account(tmp_path):
-    from tradedesk.protocol import ExecuteCommand
+    from forge.protocol import ExecuteCommand
 
     sup, store, handles, events, now = make_trading_supervisor(tmp_path)
     assert "tidak dikenal" in sup.trade_block_reason("nope")
@@ -268,8 +268,8 @@ def test_trade_mode_forgotten_after_restart(tmp_path):
 # ---------- T7A-3: tambah / lepas akun saat jalan ----------
 import asyncio
 
-from tradedesk.protocol import Reply
-from tradedesk.supervisor import Supervisor
+from forge.protocol import Reply
+from forge.supervisor import Supervisor
 
 
 def make_sup(ids=("a1", "a2")):

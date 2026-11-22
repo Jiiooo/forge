@@ -20,14 +20,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tradedesk.config import Settings  # noqa: E402
-from tradedesk.protocol import AccountSpec, State, Subscribe  # noqa: E402
-from tradedesk.registry import load_accounts_file  # noqa: E402
+from forge.config import Settings  # noqa: E402
+from forge.protocol import AccountSpec, State, Subscribe  # noqa: E402
+from forge.registry import load_accounts_file  # noqa: E402
 
 
 def check(spec: AccountSpec, out) -> None:
-    from tradedesk.mt5gw import RealGateway
-    from tradedesk.worker import WorkerCore
+    from forge.mt5gw import RealGateway
+    from forge.worker import WorkerCore
 
     gw = RealGateway()
     core = WorkerCore(spec, gw, lambda e: None)

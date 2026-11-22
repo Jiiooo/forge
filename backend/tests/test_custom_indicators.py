@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from tradedesk import custom_indicators as c
-from tradedesk.custom_indicators import CustomIndicatorStore, IndicatorConflict, IndicatorError
+from forge import custom_indicators as c
+from forge.custom_indicators import CustomIndicatorStore, IndicatorConflict, IndicatorError
 from test_drawings import H, api, make_app  # noqa: F401  (fixture `api`)
 from test_trade_api import PASSWORD
 

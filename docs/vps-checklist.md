@@ -22,7 +22,7 @@ Perkiraan untuk VPS (dengan margin; tiap akun tambahan ≈ +1 worker python + 1 
 - [ ] Pasang Python 3.14, Node (hanya bila perlu build ulang), dan **Tailscale** (login ke tailnet yang sama; pakai HTTPS lewat `tailscale serve`, jangan buka port ke internet).
 - [ ] Salin `backend/` (tanpa `.venv`, buat ulang venv + `pip install -e .`), `frontend/dist`, `accounts.json`, dan folder terminal MT5 portable.
 - [ ] Login ke tiap akun demo di terminal (sekali, centang "Save password"). Password broker tidak pernah disalin ke aplikasi.
-- [ ] Hentikan server di PC lama dulu. Pulihkan DB dari backup: `python -m tradedesk.backup restore <file>` (hanya saat server mati; backup ada di `data\backups`).
+- [ ] Hentikan server di PC lama dulu. Pulihkan DB dari backup: `python -m forge.backup restore <file>` (hanya saat server mati; backup ada di `data\backups`).
 - [ ] Jalankan `/cso` (audit keamanan) sebelum pindah (TODOS).
 
 ## 3. Autostart
@@ -33,7 +33,7 @@ Perkiraan untuk VPS (dengan margin; tiap akun tambahan ≈ +1 worker python + 1 
 ## 4. Bot ikut pindah
 - Bot (tabel `bots` di DB) ikut terpulihkan bersama DB. **Nyalakan saklar "Matikan semua bot" selama pindah** dan hanya Mulai lagi setelah G2 VPS lulus dan data akun tampak benar.
 - Setelah restart, bot yang tadinya RUNNING menjadi PAUSED (aturan D2); tekan Mulai manual.
-- Tetap demo-only: `TRADEDESK_ALLOW_REAL` jangan disetel di VPS.
+- Tetap demo-only: `FORGE_ALLOW_REAL` jangan disetel di VPS.
 
 ## 5. Setelah pindah
 - [ ] Alert server dan data tetap jalan saat PC pribadi mati (tujuan utama VPS).

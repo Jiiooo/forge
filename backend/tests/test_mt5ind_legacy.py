@@ -2,8 +2,8 @@
 Nilai bar tutup terakhir dibandingkan untuk n = 9, 14, 50 di 6 file emas. Selisih dibatasi 1e-9 x max(1, |nilai|)."""
 import pytest
 
-from tradedesk import indicators
-from tradedesk.mt5ind import compute
+from forge import indicators
+from forge.mt5ind import compute
 
 from test_mt5ind_golden import FILES
 

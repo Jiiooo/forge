@@ -116,7 +116,7 @@ describe('manajer layout (hook)', () => {
     await act(() => hook.result.current.switchTo('B'))
     expect(hook.result.current.id).toBe('B')
     expect(m.putLayout).not.toHaveBeenCalled()
-    expect(localStorage.getItem('td.activeLayout')).toBe('B')
+    expect(localStorage.getItem('forge.activeLayout')).toBe('B')
   })
 })
 

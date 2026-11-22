@@ -8,16 +8,16 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from tradedesk import drawings as d
-from tradedesk.api import Client, create_app
-from tradedesk.auth import Auth
-from tradedesk.config import Settings
-from tradedesk.drawings import DrawingConflict, DrawingError, DrawingStore
-from tradedesk.registry import Registry
+from forge import drawings as d
+from forge.api import Client, create_app
+from forge.auth import Auth
+from forge.config import Settings
+from forge.drawings import DrawingConflict, DrawingError, DrawingStore
+from forge.registry import Registry
 from test_quotes import DummyWS, drain
 from test_trade_api import ORIGIN, PASSWORD, TradingHandle
 
-H = {"X-TradeDesk": "1"}
+H = {"X-Forge": "1"}
 FIB = {"tool": "fibret", "points": [{"t": 1_792_000_000_000, "p": 4100.0}, {"t": 1_792_003_600_000, "p": 4200.0}],
        "style": {"color": "#2962ff", "levels": [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]}}
 
@@ -102,7 +102,7 @@ def make_app(tmp_path, offsets: dict[str, int | None]):
                         metrics_dir=tmp_path / "metrics", frontend_dist=tmp_path / "nodist")
     reg = Registry(settings.db_path)
     Auth(reg).set_password(PASSWORD)
-    from tradedesk.registry import load_accounts_file
+    from forge.registry import load_accounts_file
     for spec in load_accounts_file(settings.accounts_file):
         reg.upsert(spec)
         if offsets[spec.id] is not None:

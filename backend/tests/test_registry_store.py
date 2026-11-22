@@ -1,6 +1,6 @@
 import threading
 
-from tradedesk.registry import Registry
+from forge.registry import Registry
 
 
 def test_settings_roundtrip_and_corrupt_fallback(tmp_path):

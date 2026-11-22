@@ -7,13 +7,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_mt5 import FakeMT5
-from tradedesk import terminals
-from tradedesk.api import create_app
-from tradedesk.auth import Auth
-from tradedesk.config import Settings
-from tradedesk.registry import Registry
+from forge import terminals
+from forge.api import create_app
+from forge.auth import Auth
+from forge.config import Settings
+from forge.registry import Registry
 
-HX = {"X-TradeDesk": "1"}
+HX = {"X-Forge": "1"}
 ORIGIN = "http://127.0.0.1:8000"
 PW = "rahasia-aman-1"
 
@@ -37,7 +37,7 @@ def test_state_and_setup_flow(tmp_path):
         assert c.get("/api/auth/state").json() == {"has_password": False, "can_setup": True}
         assert c.post("/api/login", json={"password": PW}).status_code == 503
         r = c.post("/api/auth/setup", json={"password": PW}, headers=HX)
-        assert r.status_code == 200 and "td_session" in r.cookies
+        assert r.status_code == 200 and "forge_session" in r.cookies
         assert c.get("/api/me").status_code == 200            # langsung masuk
         assert c.get("/api/auth/state").json() == {"has_password": True, "can_setup": False}
         assert c.post("/api/login", json={"password": PW}).status_code == 200
@@ -75,7 +75,7 @@ def test_setup_refused_foreign_origin(tmp_path):
 
 def test_setup_csrf_and_validation(tmp_path):
     with client_for(make_settings(tmp_path, terminals_dir=tmp_path / "t")) as c:
-        assert c.post("/api/auth/setup", json={"password": PW}).status_code == 403          # tanpa X-TradeDesk
+        assert c.post("/api/auth/setup", json={"password": PW}).status_code == 403          # tanpa X-Forge
         assert c.post("/api/auth/setup", content=b"x", headers={**HX, "content-type": "text/plain"}).status_code == 403
         r = c.post("/api/auth/setup", json={"password": "pendek"}, headers=HX)
         assert r.status_code == 422

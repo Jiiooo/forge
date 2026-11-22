@@ -8,12 +8,12 @@ import pytest
 
 from fake_mt5 import FakeMT5
 from test_drawings import make_app
-from tradedesk import sltp as sltp_mod
-from tradedesk.bots import BotStore
-from tradedesk.journal import JournalStore
-from tradedesk.orders import CommandStore
-from tradedesk.sltp import SltpTracker, command_lookup_from_db
-from tradedesk.worker import WorkerCore
+from forge import sltp as sltp_mod
+from forge.bots import BotStore
+from forge.journal import JournalStore
+from forge.orders import CommandStore
+from forge.sltp import SltpTracker, command_lookup_from_db
+from forge.worker import WorkerCore
 
 ACC = "ex1"
 OPEN_MS = 1_800_000_000_000
@@ -143,7 +143,7 @@ def test_cap_500_rows_overwrites_last_and_marks_compacted(env):
 
 
 # ---------- atribusi (D5) ----------
-def test_attribution_tradedesk_bot_and_luar(env):
+def test_attribution_forge_bot_and_luar(env):
     env.tr.on_positions(ACC, [pos(sl=4000.0, tp=4100.0)])
     now = env.clock.t = OPEN_MS + 30_000
     add_command(env, "cmd00001", 1, 4010.0, 4100.0, now - 2000)
@@ -153,7 +153,7 @@ def test_attribution_tradedesk_bot_and_luar(env):
     env.tr.on_positions(ACC, [pos(sl=4030.0, tp=4100.0)])    # tanpa perintah = dari luar
     r = rows(env)
     assert [(x["source"], x["client_id"]) for x in r[1:]] == [
-        ("tradedesk", "cmd00001"), ("bot", "cmd00002"), ("luar", None)]
+        ("forge", "cmd00001"), ("bot", "cmd00002"), ("luar", None)]
 
 
 def test_attribution_ignores_stale_wrong_values_failed_and_other_account(env):

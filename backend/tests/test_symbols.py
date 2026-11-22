@@ -1,4 +1,4 @@
-from tradedesk.symbols import canonical_for, core_name, propose
+from forge.symbols import canonical_for, core_name, propose
 
 
 def row(name, base="", profit=""):

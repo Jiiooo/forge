@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from test_bots import SMALL, Env, env, intent_result, run  # noqa: F401  (fixture env)
 
-from tradedesk.api import CommandRejected
-from tradedesk.strategies import Context, Intent
+from forge.api import CommandRejected
+from forge.strategies import Context, Intent
 
 CLOSE_BUY = Intent(action="close", side="buy", sl=None)
 
@@ -43,7 +43,7 @@ def test_close_tetap_jalan_saat_posisi_maks_dan_halt(env):
     # ... tetapi close jalan
     run(env.runner.handle_intent(b["id"], CLOSE_BUY))
     assert env.submitted[-1][2] == "close"
-    from tradedesk.bots import HALTED
+    from forge.bots import HALTED
     env.store.set_state(b["id"], HALTED, "rugi harian")
     n = len(env.submitted)
     run(env.runner.handle_intent(b["id"], CLOSE_BUY))
@@ -79,7 +79,7 @@ def test_open_lama_tidak_berubah(env):
 
 
 def test_evaluate_mencatat_konflik_dan_menjalankan_close(env):
-    from tradedesk.strategies import indicator_rules  # noqa: F401
+    from forge.strategies import indicator_rules  # noqa: F401
     b = env.store.create("indicator_rules", "demo1", "XAUUSD", "M5", {
         "entry_buy": [{"type": "MT5_MA", "inputs": {"period": 2}, "buffer": "MA", "op": "above_value", "value": 50}],
         "entry_sell": [{"type": "MT5_MA", "inputs": {"period": 2}, "buffer": "MA", "op": "below_value", "value": 500}],

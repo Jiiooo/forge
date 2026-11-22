@@ -1,6 +1,6 @@
 // Service worker Forge: Web Push (Tahap 4 T5) + cache kerangka aplikasi saja (Tahap 5 D6 = A).
 // /api/*, WebSocket, non-GET, dan origin lain TIDAK PERNAH dicegat atau di-cache.
-const CACHE = 'td-shell-v1'
+const CACHE = 'forge-shell-v1'
 const INDEX = '/index.html'
 const STATIC = ['/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/favicon.svg']
 const OFFLINE_HTML = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forge</title></head>'
@@ -11,7 +11,7 @@ const OFFLINE_HTML = '<!doctype html><html lang="id"><head><meta charset="utf-8"
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const keys = await caches.keys()
-  await Promise.all(keys.filter((k) => k.startsWith('td-shell-') && k !== CACHE).map((k) => caches.delete(k)))
+  await Promise.all(keys.filter((k) => (k.startsWith('td-shell-') || k.startsWith('forge-shell-')) && k !== CACHE).map((k) => caches.delete(k)))
   await self.clients.claim()
 })()))
 

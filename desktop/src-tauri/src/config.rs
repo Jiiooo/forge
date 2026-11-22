@@ -1,4 +1,4 @@
-//! `desktop.json` (`%APPDATA%\TradeDesk\desktop.json`) dan resolusi folder backend (D8).
+//! `desktop.json` (`%APPDATA%\Forge\desktop.json`) dan resolusi folder backend (D8).
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
@@ -20,13 +20,65 @@ impl DesktopConfig {
     }
 }
 
-// Nama folder data SENGAJA tetap "TradeDesk" (aplikasi bernama Forge sejak 0.16.0) agar data, akun, dan login lama tetap terbaca.
-/// Lokasi file config: env `TRADEDESK_DESKTOP_CONFIG` (khusus uji) atau `%APPDATA%\TradeDesk\desktop.json`.
+/// Lokasi file config: env `FORGE_DESKTOP_CONFIG` / `TRADEDESK_DESKTOP_CONFIG` lama (khusus uji) atau `%APPDATA%\Forge\desktop.json`.
 pub fn config_path(env_override: Option<String>, appdata: Option<String>) -> Option<PathBuf> {
     if let Some(p) = env_override.filter(|p| !p.is_empty()) {
         return Some(PathBuf::from(p));
     }
-    appdata.map(|a| Path::new(&a).join("TradeDesk").join("desktop.json"))
+    appdata.map(|a| Path::new(&a).join("Forge").join("desktop.json"))
+}
+
+/// T16-1: bila `Forge\desktop.json` belum ada tetapi `TradeDesk\desktop.json` lama ada, SALIN (folder lama tidak diubah).
+/// Hanya untuk lokasi bawaan di APPDATA. Gagal = abaikan (aplikasi jalan dengan config kosong).
+pub fn migrate_legacy_config(new_cfg: &Path, appdata: &str) -> bool {
+    let old = Path::new(appdata).join("TradeDesk").join("desktop.json");
+    if new_cfg.exists() || !old.is_file() {
+        return false;
+    }
+    match new_cfg.parent() {
+        Some(dir) if std::fs::create_dir_all(dir).is_ok() => std::fs::copy(&old, new_cfg).is_ok(),
+        _ => false,
+    }
+}
+
+/// T16-1: ada data TradeDesk lama di `%APPDATA%\TradeDesk\data`? Server menyalinnya sendiri ke Forge saat start.
+pub fn legacy_appdata_data(appdata: Option<&str>) -> bool {
+    appdata.map_or(false, |a| Path::new(a).join("TradeDesk").join("data").join("tradedesk.db").is_file())
+}
+
+const WEBVIEW_SKIP: [&str; 6] = ["Cache", "Code Cache", "GPUCache", "DawnCache", "GrShaderCache", "ShaderCache"];
+
+fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for e in std::fs::read_dir(src)? {
+        let e = e?;
+        let name = e.file_name();
+        let to = dst.join(&name);
+        if e.file_type()?.is_dir() {
+            if WEBVIEW_SKIP.iter().any(|s| name.to_string_lossy().eq_ignore_ascii_case(s)) {
+                continue;
+            }
+            let _ = copy_tree(&e.path(), &to);
+        } else if name != "lockfile" {
+            let _ = std::fs::copy(e.path(), &to);
+        }
+    }
+    Ok(())
+}
+
+/// T16-1: identifier Tauri berubah (`id.tradedesk.desktop` -> `id.forge.desktop`). Salin folder WebView2 lama
+/// (localStorage: tema, ukuran panel) bila yang baru belum ada. Sumber tidak diubah; gagal = hapus salinan setengah jadi, abaikan.
+pub fn migrate_webview(localappdata: &str) -> bool {
+    let old = Path::new(localappdata).join("id.tradedesk.desktop").join("EBWebView");
+    let new = Path::new(localappdata).join("id.forge.desktop").join("EBWebView");
+    if new.exists() || !old.is_dir() {
+        return false;
+    }
+    if copy_tree(&old, &new).is_err() {
+        let _ = std::fs::remove_dir_all(&new);
+        return false;
+    }
+    true
 }
 
 /// File tidak ada = config kosong (default). File ada tapi rusak = galat.
@@ -51,7 +103,7 @@ pub enum Mode {
     Repo,
 }
 
-/// Folder data mode bundel = `data` di samping `desktop.json` (`%APPDATA%\TradeDesk\data`).
+/// Folder data mode bundel = `data` di samping `desktop.json` (`%APPDATA%\Forge\data`).
 pub fn data_dir(cfg_path: Option<&Path>) -> Option<PathBuf> {
     cfg_path.and_then(|p| p.parent()).map(|p| p.join("data"))
 }
@@ -67,13 +119,14 @@ pub enum ImportDecision {
 }
 
 /// D3 (T15-2): tawarkan salin hanya bila data baru belum punya DB, tidak ada penanda `.no-import`,
-/// dan `backend_dir` di desktop.json berisi `data/tradedesk.db`.
-pub fn import_decision(data_dir: &Path, cfg: &DesktopConfig) -> ImportDecision {
-    if data_dir.join("tradedesk.db").exists() || data_dir.join(NO_IMPORT_MARK).exists() {
+/// dan `backend_dir` di desktop.json berisi `data/forge.db` (atau `tradedesk.db` lama). Data TradeDesk di APPDATA ditangani server.
+pub fn import_decision(data_dir: &Path, cfg: &DesktopConfig, legacy_appdata: bool) -> ImportDecision {
+    if legacy_appdata || data_dir.join("forge.db").exists() || data_dir.join("tradedesk.db").exists() || data_dir.join(NO_IMPORT_MARK).exists() {
         return ImportDecision::Proceed;
     }
+    let has_db = |d: &Path| d.join("data").join("forge.db").is_file() || d.join("data").join("tradedesk.db").is_file();
     match cfg.backend_dir.as_deref().filter(|d| !d.is_empty()) {
-        Some(d) if Path::new(d).join("data").join("tradedesk.db").is_file() => ImportDecision::Offer(PathBuf::from(d)),
+        Some(d) if has_db(Path::new(d)) => ImportDecision::Offer(PathBuf::from(d)),
         _ => ImportDecision::Proceed,
     }
 }
@@ -169,7 +222,7 @@ mod tests {
     #[test]
     fn config_path_prefers_env() {
         assert_eq!(config_path(Some("C:/a.json".into()), Some("C:/AppData".into())), Some(PathBuf::from("C:/a.json")));
-        assert_eq!(config_path(None, Some("C:/AppData".into())), Some(Path::new("C:/AppData").join("TradeDesk").join("desktop.json")));
+        assert_eq!(config_path(None, Some("C:/AppData".into())), Some(Path::new("C:/AppData").join("Forge").join("desktop.json")));
         assert_eq!(config_path(Some(String::new()), None), None);
     }
 
@@ -250,8 +303,8 @@ mod tests {
 
     #[test]
     fn data_dir_sits_next_to_desktop_json() {
-        let p = Path::new("C:/Users/x/AppData/Roaming").join("TradeDesk").join("desktop.json");
-        assert_eq!(data_dir(Some(&p)), Some(Path::new("C:/Users/x/AppData/Roaming").join("TradeDesk").join("data")));
+        let p = Path::new("C:/Users/x/AppData/Roaming").join("Forge").join("desktop.json");
+        assert_eq!(data_dir(Some(&p)), Some(Path::new("C:/Users/x/AppData/Roaming").join("Forge").join("data")));
         assert_eq!(data_dir(None), None);
     }
 
@@ -267,16 +320,16 @@ mod tests {
         let data = tmp("imp-data");
         let repo = tmp("imp-repo");
         let cfg = DesktopConfig { backend_dir: Some(repo.to_string_lossy().into()), port: None };
-        assert_eq!(import_decision(&data, &cfg), ImportDecision::Proceed); // sumber tanpa DB
+        assert_eq!(import_decision(&data, &cfg, false), ImportDecision::Proceed); // sumber tanpa DB
         fs::create_dir_all(repo.join("data")).unwrap();
-        fs::write(repo.join("data").join("tradedesk.db"), "x").unwrap();
-        assert_eq!(import_decision(&data, &cfg), ImportDecision::Offer(repo.clone())); // tawarkan
-        assert_eq!(import_decision(&data, &DesktopConfig::default()), ImportDecision::Proceed); // tanpa backend_dir
+        fs::write(repo.join("data").join("forge.db"), "x").unwrap();
+        assert_eq!(import_decision(&data, &cfg, false), ImportDecision::Offer(repo.clone())); // tawarkan
+        assert_eq!(import_decision(&data, &DesktopConfig::default(), false), ImportDecision::Proceed); // tanpa backend_dir
         fs::write(data.join(NO_IMPORT_MARK), "").unwrap();
-        assert_eq!(import_decision(&data, &cfg), ImportDecision::Proceed); // mulai kosong
+        assert_eq!(import_decision(&data, &cfg, false), ImportDecision::Proceed); // mulai kosong
         fs::remove_file(data.join(NO_IMPORT_MARK)).unwrap();
-        fs::write(data.join("tradedesk.db"), "y").unwrap();
-        assert_eq!(import_decision(&data, &cfg), ImportDecision::Proceed); // tujuan sudah ada
+        fs::write(data.join("forge.db"), "y").unwrap();
+        assert_eq!(import_decision(&data, &cfg, false), ImportDecision::Proceed); // tujuan sudah ada
     }
 
     #[test]
@@ -296,5 +349,40 @@ mod tests {
         assert!(c.backend_dir.is_some());
         fs::write(&cfgf, "[1]").unwrap();
         assert!(save_backend_dir(&cfgf, &d).is_err());
+    }
+
+    #[test]
+    fn legacy_config_and_webview_are_copied_not_moved() {
+        let d = std::env::temp_dir().join(format!("forge-mig-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        let appdata = d.join("Roaming");
+        fs::create_dir_all(appdata.join("TradeDesk")).unwrap();
+        fs::write(appdata.join("TradeDesk").join("desktop.json"), "{\"port\":8123}").unwrap();
+        let new_cfg = appdata.join("Forge").join("desktop.json");
+        assert!(migrate_legacy_config(&new_cfg, appdata.to_str().unwrap()));
+        assert_eq!(fs::read_to_string(&new_cfg).unwrap(), "{\"port\":8123}");
+        assert!(appdata.join("TradeDesk").join("desktop.json").exists()); // lama utuh
+        fs::write(&new_cfg, "baru").unwrap();
+        assert!(!migrate_legacy_config(&new_cfg, appdata.to_str().unwrap())); // tidak menimpa
+        assert_eq!(fs::read_to_string(&new_cfg).unwrap(), "baru");
+
+        assert!(!legacy_appdata_data(appdata.to_str()));
+        fs::create_dir_all(appdata.join("TradeDesk").join("data")).unwrap();
+        fs::write(appdata.join("TradeDesk").join("data").join("tradedesk.db"), "x").unwrap();
+        assert!(legacy_appdata_data(appdata.to_str()));
+
+        let local = d.join("Local");
+        let ebw = local.join("id.tradedesk.desktop").join("EBWebView");
+        fs::create_dir_all(ebw.join("Default").join("Local Storage")).unwrap();
+        fs::create_dir_all(ebw.join("Default").join("Cache")).unwrap();
+        fs::write(ebw.join("Default").join("Local Storage").join("ls"), "tema").unwrap();
+        fs::write(ebw.join("Default").join("Cache").join("c"), "cache").unwrap();
+        assert!(migrate_webview(local.to_str().unwrap()));
+        let nw = local.join("id.forge.desktop").join("EBWebView").join("Default");
+        assert_eq!(fs::read_to_string(nw.join("Local Storage").join("ls")).unwrap(), "tema");
+        assert!(!nw.join("Cache").exists());
+        assert!(ebw.join("Default").join("Cache").join("c").exists());
+        assert!(!migrate_webview(local.to_str().unwrap())); // sudah ada
+        let _ = fs::remove_dir_all(&d);
     }
 }

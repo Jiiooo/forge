@@ -180,7 +180,7 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 
 ### Tahap 7: sebelum order real pertama (SELESAI di Tahap 13, 2026-11-17; sisa: checklist pengguna di tahap-13-cso-plan.md §10)
 
-**What:** Jalankan `/cso --code` penuh (bukan `--paths` sebagian seperti di T7A-5) dan `/review` atas jalur kunci tiga lapis. Setelah itu baru pengguna sendiri menyetel `TRADEDESK_ALLOW_REAL=1` dan menyalakan saklar akun.
+**What:** Jalankan `/cso --code` penuh (bukan `--paths` sebagian seperti di T7A-5) dan `/review` atas jalur kunci tiga lapis. Setelah itu baru pengguna sendiri menyetel `FORGE_ALLOW_REAL=1` dan menyalakan saklar akun.
 
 **Why:** Review T7A-5 menjalankan /cso partial. Counter gagal reauth per IP di belakang tailscale efektif satu bucket 127.0.0.1.
 
@@ -269,7 +269,7 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 
 ## T15-QA temuan installer 0.15.0 (2026-11-20)
 - **B1 (TINGGI laptop baru): SELESAI di fe03d17.** "Mulai kosong" buntu karena layar "Belum ada akun" tanpa tombol; kini ada tombol Tambah akun (`EmptyAccounts`).
-- **B2: SEBAGIAN.** fe03d17 hanya menetralkan teks 503 login; mode installer tetap tanpa layar buat password pertama, jadi "Mulai kosong" masih butuh CLI `runtime\python.exe -I -m tradedesk.auth set-password`. **Sisa:** layar "Buat password aplikasi" di login (hanya saat DB belum punya password, hanya dari PC ini bukan Tailscale/HP, panjang minimum sama dengan CLI).
+- **B2: SEBAGIAN.** fe03d17 hanya menetralkan teks 503 login; mode installer tetap tanpa layar buat password pertama, jadi "Mulai kosong" masih butuh CLI `runtime\python.exe -I -m forge.auth set-password`. **Sisa:** layar "Buat password aplikasi" di login (hanya saat DB belum punya password, hanya dari PC ini bukan Tailscale/HP, panjang minimum sama dengan CLI).
 - **B3: SELESAI di fe03d17 (hanya dokumentasi).** Panduan §17 dan instalasi §13 kini menyuruh menutup aplikasi sebelum update; installer `/S` tetap menutup aplikasi diam-diam.
 - Lihat docs/tasks/t15-qa.md (Laporan).
 

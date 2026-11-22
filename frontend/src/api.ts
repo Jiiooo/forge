@@ -1,5 +1,5 @@
-// Klien REST + WebSocket TradeDesk. Satu origin: semua lewat /api (Vite dev memproksi ke backend).
-// Tahap 2: perintah trading wajib header X-TradeDesk (CSRF); server memblokir akun selain demo.
+// Klien REST + WebSocket Forge. Satu origin: semua lewat /api (Vite dev memproksi ke backend).
+// Tahap 2: perintah trading wajib header X-Forge (CSRF); server memblokir akun selain demo.
 
 export type AccountState =
   | 'STARTING' | 'HEALTHY' | 'DEGRADED' | 'RESTARTING' | 'IDENTITY_MISMATCH' | 'NEEDS_LOGIN' | 'FAILED'
@@ -225,7 +225,7 @@ async function netFetch(input: string, init: RequestInit): Promise<Response> {
 async function req<T>(method: string, path: string, body?: unknown, trade = false, keepalive = false): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (trade) headers['X-TradeDesk'] = '1'
+  if (trade) headers['X-Forge'] = '1'
   const r = await netFetch('/api' + path, {
     method,
     credentials: 'same-origin',
@@ -297,7 +297,7 @@ function uploadJournalFile(account: string, position: number, seq: number, blob:
     x.open('POST', `/api/journal/files/${encodeURIComponent(account)}/${position}?seq=${seq}`)
     x.withCredentials = true
     x.setRequestHeader('Content-Type', blob.type || 'image/png')
-    x.setRequestHeader('X-TradeDesk', '1')
+    x.setRequestHeader('X-Forge', '1')
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(Math.round((e.loaded * 100) / e.total)) }
     x.onerror = () => reject(new Error(SERVER_DOWN_MSG))
     x.onload = () => {
@@ -351,7 +351,7 @@ export const api = {
   /** Password pertama (hanya dari PC ini, hanya bila belum ada password). Sukses = langsung masuk. */
   async setupPassword(password: string): Promise<void> {
     const r = await netFetch('/api/auth/setup', {
-      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-TradeDesk': '1' },
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Forge': '1' },
       body: JSON.stringify({ password }),
     })
     if (!r.ok) {

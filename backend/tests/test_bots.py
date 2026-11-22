@@ -7,13 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from tradedesk.api import CommandRejected
-from tradedesk.bots import (BLOCKED_REAL, HALTED, PAUSED, PAUSED_UNCERTAIN, RUNNING, STOPPED, BotError, BotRunner, BotStore,
+from forge.api import CommandRejected
+from forge.bots import (BLOCKED_REAL, HALTED, PAUSED, PAUSED_UNCERTAIN, RUNNING, STOPPED, BotError, BotRunner, BotStore,
                             broker_day, broker_day_start_ms, new_client_id)
-from tradedesk.orders import CommandStore, Outcome
-from tradedesk.protocol import Reply, State
-from tradedesk.registry import Registry
-from tradedesk.strategies import Intent
+from forge.orders import CommandStore, Outcome
+from forge.protocol import Reply, State
+from forge.registry import Registry
+from forge.strategies import Intent
 
 T0 = 1_800_000_000_000          # UTC ms tetap untuk tes
 INFO = {"bid": 100.0, "ask": 100.1, "volume_min": 0.01, "volume_max": 100.0, "volume_step": 0.01, "point": 0.01}
@@ -237,7 +237,7 @@ def seed_hist(env):
 
 @pytest.mark.parametrize("mode", ["error", "slow"])
 def test_strategi_error_atau_lambat_3x_paused(env, monkeypatch, mode):
-    import tradedesk.bots as bots_mod
+    import forge.bots as bots_mod
     monkeypatch.setattr(bots_mod, "make", lambda name, params: Boom(mode))
     env.runner.strategy_timeout_s = 0.05
     b = env.bot()
@@ -252,7 +252,7 @@ def test_strategi_error_atau_lambat_3x_paused(env, monkeypatch, mode):
 
 
 def test_sukses_mengatur_ulang_hitungan_gagal(env, monkeypatch):
-    import tradedesk.bots as bots_mod
+    import forge.bots as bots_mod
     modes = iter(["error", "error", "ok", "error", "error"])
 
     class Flaky(Boom):
@@ -277,7 +277,7 @@ def test_data_kurang_tanpa_intent(env):
 
 
 def test_bar_tutup_memicu_strategi_dan_intent_sampai_submit(env, monkeypatch):
-    import tradedesk.bots as bots_mod
+    import forge.bots as bots_mod
 
     class Always(Boom):
         def on_bar(self, ctx, bars):
@@ -519,7 +519,7 @@ def test_delete_ditolak_bila_ada_posisi_terbuka(env):
 
 
 def test_event_dibatasi(env, monkeypatch):
-    import tradedesk.bots as bots_mod
+    import forge.bots as bots_mod
     monkeypatch.setattr(bots_mod, "EVENT_KEEP", 20)
     b = env.bot()
     for i in range(50):
@@ -574,7 +574,7 @@ def test_route_bot_wajib_sesi(tmp_path, method, path):
 def test_route_bot_mengubah_wajib_csrf(api, method, path):
     client, _ = api
     assert client.request(method.upper(), path, json=NEW).status_code == 403
-    assert client.request(method.upper(), path, json=NEW, headers={"X-TradeDesk": "0"}).status_code == 403
+    assert client.request(method.upper(), path, json=NEW, headers={"X-Forge": "0"}).status_code == 403
     assert client.get("/api/bots").json()["bots"] == []
 
 

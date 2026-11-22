@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import asyncio
 
-from tradedesk import alerts as al
-from tradedesk import indicators, mt5ind
-from tradedesk.bar_history import HIST_KEEP, MT5_WINDOW
+from forge import alerts as al
+from forge import indicators, mt5ind
+from forge.bar_history import HIST_KEEP, MT5_WINDOW
 from test_alerts_mt5 import KEY, STEP, Fake, Rig, rig, run, series  # noqa: F401
 from test_bots import Boom, env, seed_hist  # noqa: F401
 import test_bots
@@ -75,7 +75,7 @@ def test_mt5_compute_receives_at_most_2000_bars(rig, monkeypatch):
 
 
 def test_bot_evaluate_receives_at_most_2000_bars(env, monkeypatch):
-    import tradedesk.bots as bots_mod
+    import forge.bots as bots_mod
     got = []
 
     class Spy(Boom):

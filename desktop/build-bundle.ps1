@@ -45,8 +45,8 @@ if ($LASTEXITCODE) { throw 'pip gagal' }
 # Kode + launcher + frontend + shared.
 $be = Join-Path $out 'backend'
 New-Item -ItemType Directory -Force $be | Out-Null
-Copy-Item (Join-Path $repo 'backend\tradedesk') $be -Recurse
-foreach ($f in 'launch-desktop.ps1', 'run-tailscale.ps1', 'tradedesk.ico') { Copy-Item (Join-Path $repo "backend\$f") $be }
+Copy-Item (Join-Path $repo 'backend\forge') $be -Recurse
+foreach ($f in 'launch-desktop.ps1', 'run-tailscale.ps1', 'forge.ico') { Copy-Item (Join-Path $repo "backend\$f") $be }
 New-Item -ItemType Directory -Force (Join-Path $out 'frontend') | Out-Null
 Copy-Item (Join-Path $repo 'frontend\dist') (Join-Path $out 'frontend\dist') -Recurse
 New-Item -ItemType Directory -Force (Join-Path $out 'shared') | Out-Null

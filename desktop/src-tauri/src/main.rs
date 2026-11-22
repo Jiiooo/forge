@@ -124,7 +124,13 @@ fn log_tail(data: &std::path::Path, port: u16, n: usize) -> String {
 
 fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
     let my_gen = sh.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    let cfg_path = config::config_path(std::env::var("TRADEDESK_DESKTOP_CONFIG").ok(), std::env::var("APPDATA").ok());
+    let env_cfg = std::env::var("FORGE_DESKTOP_CONFIG").ok().or_else(|| std::env::var("TRADEDESK_DESKTOP_CONFIG").ok());
+    let appdata = std::env::var("APPDATA").ok();
+    let cfg_path = config::config_path(env_cfg.clone(), appdata.clone());
+    // T16-1: desktop.json lama (%APPDATA%\TradeDesk) disalin ke Forge sekali; hanya untuk lokasi bawaan.
+    if let (None, Some(p), Some(a)) = (env_cfg.as_ref().filter(|e| !e.is_empty()), cfg_path.as_deref(), appdata.as_deref()) {
+        config::migrate_legacy_config(p, a);
+    }
     *sh.cfg_path.lock().unwrap() = cfg_path.clone();
     let cfg = match config::load(cfg_path.as_deref()) {
         Ok(c) => c,
@@ -149,7 +155,7 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
     let data_line = format!("Data: {}", data_dir.display());
     // T15-2: data baru belum ada + data repo lama ada -> tanya dulu di splash (salin, bukan pindah).
     if mode == config::Mode::Bundle {
-        if let config::ImportDecision::Offer(src) = config::import_decision(&data_dir, &cfg) {
+        if let config::ImportDecision::Offer(src) = config::import_decision(&data_dir, &cfg, config::legacy_appdata_data(appdata.as_deref())) {
             *sh.pending_import.lock().unwrap() = Some((src.clone(), backend.clone(), data_dir.clone()));
             let text = format!("Data lama ditemukan di:\n{}\n\nSalin ke folder data aplikasi? Folder lama tidak diubah.", src.display());
             return show_ui(&app, &sh, Ui { text, is_error: false, detail: data_line, can_choose: false, offer: true });
@@ -303,7 +309,7 @@ fn run_datacopy(src: &std::path::Path, backend: &std::path::Path, data: &std::pa
     let py = backend.parent().map(|r| r.join("runtime").join("python.exe")).ok_or("lokasi runtime tidak diketahui")?;
     let job = job::Job::new_kill_on_close()?;
     let mut child = Command::new(&py)
-        .args(["-I", "-m", "tradedesk.datacopy"])
+        .args(["-I", "-m", "forge.datacopy"])
         .arg(src)
         .arg(data)
         .current_dir(backend)
@@ -422,6 +428,10 @@ fn open_external(h: &tauri::AppHandle, u: &tauri::Url) {
 }
 
 fn main() {
+    // T16-1: identifier baru -> folder WebView2 baru; salin yang lama (tema, ukuran panel) sebelum WebView dibuat.
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        config::migrate_webview(&local);
+    }
     let allowed = Arc::new(RwLock::new(Vec::<String>::new()));
     let shared = Arc::new(Shared {
         launcher: Mutex::new(None),
@@ -474,7 +484,7 @@ fn main() {
                 .on_navigation(move |u| {
                     // Hanya build debug (cfg dibuang di rilis): uji izin dengan membuka origin non-sah yang disebut env.
                     #[cfg(debug_assertions)]
-                    if let Ok(extra) = std::env::var("TRADEDESK_TEST_NAV_EXTRA") {
+                    if let Ok(extra) = std::env::var("FORGE_TEST_NAV_EXTRA").or_else(|_| std::env::var("TRADEDESK_TEST_NAV_EXTRA")) {
                         if origin::origin_of_str(&extra) == origin::origin_key(u) {
                             return true;
                         }

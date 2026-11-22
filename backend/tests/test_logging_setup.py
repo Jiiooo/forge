@@ -2,7 +2,7 @@ import logging
 import re
 from datetime import date
 
-from tradedesk import logging_setup as ls
+from forge import logging_setup as ls
 
 
 def test_file_name_and_timestamped_line(tmp_path):

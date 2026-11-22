@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from test_trade_api import BUY, env, wait_ready  # noqa: F401  (fixture env)
-from tradedesk.api import CommandRejected
+from forge.api import CommandRejected
 
 
 def submit(client, acc, cid, kind="open", req=None):

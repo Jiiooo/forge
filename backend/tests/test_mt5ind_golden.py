@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tradedesk.mt5ind import SPECS, compute
+from forge.mt5ind import SPECS, compute
 
 GOLDEN = Path(__file__).resolve().parents[2] / "frontend" / "src" / "indicators" / "mt5" / "__golden__"
 TOL = 1e-9

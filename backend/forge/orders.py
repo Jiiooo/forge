@@ -36,7 +36,7 @@ ORDER_STATE_CANCELED, ORDER_STATE_FILLED, ORDER_STATE_PARTIAL, ORDER_STATE_REJEC
 DEAL_TYPE_BUY, DEAL_TYPE_SELL = 0, 1
 DEAL_ENTRY_IN, DEAL_ENTRY_OUT = 0, 1
 
-TRADEDESK_MAGIC = 26_101_600   # semua order TradeDesk; order manual dari terminal bermagic 0
+TRADEDESK_MAGIC = 26_101_600   # semua order Forge; order manual dari terminal bermagic 0
 COMMENT_PREFIX = "td:"
 CLIENT_ID_RE = re.compile(r"^[a-z0-9]{8}$")
 EXPIRY_MS = 10_000                       # QUEUED lebih lama dari ini tidak pernah dikirim
@@ -399,7 +399,7 @@ class CommandStore:
                            "ORDER BY created_at", (account_id, *st))
 
     def linked_tickets(self, account_id: str, exclude: str) -> set[int]:
-        """Tiket order/deal/posisi yang sudah tertaut ke perintah TradeDesk lain (langkah 3 mengeluarkannya)."""
+        """Tiket order/deal/posisi yang sudah tertaut ke perintah Forge lain (langkah 3 mengeluarkannya)."""
         with self.lock:
             rows = self.conn.execute(
                 """SELECT order_ticket, deal_ticket, position_ticket FROM commands
@@ -590,7 +590,7 @@ def _fallback_candidates(row: dict, req: dict, kind: str, sent_ms: int, offset_s
                          active: list, positions: list, linked: set[int]) -> list[dict]:
     """Langkah 3: simbol + arah sama, volume ≤ diminta (R3-7), waktu ±2 menit dalam UTC dengan field per jenis (R3-6).
 
-    Dikeluarkan: tiket yang tertaut ke perintah lain, magic bukan TradeDesk (order manual), dan comment td:<id lain>.
+    Dikeluarkan: tiket yang tertaut ke perintah lain, magic bukan Forge (order manual), dan comment td:<id lain>.
     """
     want = float(req.get("volume") or 0)
     own = comment_for(row["client_id"])

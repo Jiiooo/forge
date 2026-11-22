@@ -1,13 +1,13 @@
-# Watchdog TradeDesk (T6-1): dipanggil Task Scheduler tiap 5 menit.
-# GET /api/health (10 dtk). Gagal berturut-turut >= Threshold -> hentikan proses server (cari `-m tradedesk.api`) lalu
-# mulai ulang task "TradeDesk". Sukses -> hitungan direset. Log: <folder log>\watchdog.log.
+# Watchdog Forge (T6-1): dipanggil Task Scheduler tiap 5 menit.
+# GET /api/health (10 dtk). Gagal berturut-turut >= Threshold -> hentikan proses server (cari `-m forge.api`) lalu
+# mulai ulang task "Forge". Sukses -> hitungan direset. Log: <folder log>\watchdog.log.
 # Pemakaian:  powershell -ExecutionPolicy Bypass -File .\watchdog.ps1 [-Port 8000] [-Threshold 3] [-DryRun]
 #   -DryRun  cetak tindakan tanpa mematikan/menjalankan apa pun dan tanpa menulis file (hitungan gagal tidak disimpan)
 param([int]$Port = 8000, [int]$Threshold = 3, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 
-$dbPath = if ($env:TRADEDESK_DB) { $env:TRADEDESK_DB } else { Join-Path $PSScriptRoot 'data\tradedesk.db' }
-$logDir = if ($env:TRADEDESK_LOG_DIR) { $env:TRADEDESK_LOG_DIR } else { Join-Path (Split-Path $dbPath -Parent) 'logs' }
+$dbPath = if ($env:FORGE_DB) { $env:FORGE_DB } else { Join-Path $PSScriptRoot 'data\forge.db' }
+$logDir = if ($env:FORGE_LOG_DIR) { $env:FORGE_LOG_DIR } else { Join-Path (Split-Path $dbPath -Parent) 'logs' }
 $stateFile = Join-Path $logDir 'watchdog-state.json'
 $logFile = Join-Path $logDir 'watchdog.log'
 
@@ -52,10 +52,10 @@ if ($fails -lt $Threshold) {
     exit 0
 }
 
-# Hanya server yang memegang port ini DAN command line-nya memuat "-m tradedesk.api" (bukan semua python, bukan server
+# Hanya server yang memegang port ini DAN command line-nya memuat "-m forge.api" (bukan semua python, bukan server
 # di port lain). Launcher venv membuat induk python bercommand line sama: naik ke induk teratas yang cocok, lalu
 # taskkill /T (worker MT5 ikut mati).
-$all = @(Get-CimInstance Win32_Process -Filter "Name LIKE 'python%'" | Where-Object { $_.CommandLine -match '-m\s+tradedesk\.api' })
+$all = @(Get-CimInstance Win32_Process -Filter "Name LIKE 'python%'" | Where-Object { $_.CommandLine -match '-m\s+(forge|tradedesk)\.api' })
 $listen = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
 $targets = @()
 foreach ($procId in $listen) {
@@ -75,11 +75,11 @@ foreach ($p in $targets) {
 }
 # run-tailscale.ps1 keluar dengan kode 0 saat python dimatikan, jadi "restart on failure" tidak terpicu:
 # mulai ulang task secara eksplisit (kebijakan IgnoreNew mencegah instance ganda).
-if ($DryRun) { Write-Host '[DryRun] akan Start-ScheduledTask TradeDesk dan mereset hitungan gagal' }
+if ($DryRun) { Write-Host '[DryRun] akan Start-ScheduledTask Forge dan mereset hitungan gagal' }
 else {
     Start-Sleep -Seconds 3
-    try { Start-ScheduledTask -TaskName 'TradeDesk'; Write-Log 'task TradeDesk dimulai ulang' }
-    catch { Write-Log "gagal memulai task TradeDesk: $($_.Exception.Message)" }
+    try { Start-ScheduledTask -TaskName $(if (Get-ScheduledTask -TaskName 'Forge' -ErrorAction SilentlyContinue) { 'Forge' } else { 'TradeDesk' }); Write-Log 'task Forge dimulai ulang' }
+    catch { Write-Log "gagal memulai task Forge: $($_.Exception.Message)" }
     Set-Content -Path $stateFile -Value '{"fails":0}' -Encoding UTF8
 }
 exit 0

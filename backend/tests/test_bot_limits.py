@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from test_bots import BUY, SMALL, Env, T0, run  # noqa: F401
-from tradedesk.bots import BLOCKED_REAL, HALTED, PAUSED, RUNNING
-from tradedesk.strategies import Intent
+from forge.bots import BLOCKED_REAL, HALTED, PAUSED, RUNNING
+from forge.strategies import Intent
 
 
 @pytest.fixture

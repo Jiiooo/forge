@@ -16,13 +16,13 @@ from fastapi.testclient import TestClient
 from fake_mt5 import FakeMT5
 from test_bots import SMALL, Env, FakeAcc, run
 from test_trade_api import BUY, ORIGIN, PASSWORD, H, TradingHandle, post_cmd, wait_ready
-from tradedesk.api import create_app
-from tradedesk.auth import Auth
-from tradedesk.bots import BLOCKED_REAL, PAUSED, RUNNING, STOPPED, BotError
-from tradedesk.config import Settings
-from tradedesk.protocol import Heartbeat, State
-from tradedesk.registry import Registry
-from tradedesk.supervisor import KEY_BLOCK_PREFIX, REAL_SERVER_LOCKED
+from forge.api import create_app
+from forge.auth import Auth
+from forge.bots import BLOCKED_REAL, PAUSED, RUNNING, STOPPED, BotError
+from forge.config import Settings
+from forge.protocol import Heartbeat, State
+from forge.registry import Registry
+from forge.supervisor import KEY_BLOCK_PREFIX, REAL_SERVER_LOCKED
 
 MODES = {"demo1": 0, "cont1": 1, "real1": 2}     # nilai trade_mode FakeMT5: 0 demo, 1 contest, 2 real
 
@@ -203,7 +203,7 @@ def test_route_validasi_dan_csrf(tmp_path):
     try:
         url = "/api/accounts/real1/real-trading"
         good = {"enable": True, "confirm_id": "real1", "password": PASSWORD}
-        assert client.post(url, json=good).status_code == 403                      # tanpa X-TradeDesk
+        assert client.post(url, json=good).status_code == 403                      # tanpa X-Forge
         assert client.post(url, json={**good, "confirm_id": "real2"}, headers=H).status_code == 422
         assert client.post(url, json={**good, "password": ""}, headers=H).status_code == 422
         assert client.post(url, json={"confirm_id": "real1", "password": PASSWORD}, headers=H).status_code == 422
@@ -426,7 +426,7 @@ def test_route_bot_real_end_to_end(tmp_path):
 # ---------- lapis worker (tambahan 2026-10-28) ----------
 from test_trading_worker import make as make_worker, queue_cmd as worker_queue  # noqa: E402
 from test_worker import SPEC as WSPEC  # noqa: E402
-from tradedesk.protocol import ExecuteCommand  # noqa: E402
+from forge.protocol import ExecuteCommand  # noqa: E402
 
 
 def worker_case(tmp_path, monkeypatch, *, mode, env, key, terminal_login=None):
@@ -581,7 +581,7 @@ def test_logout_dan_calc_butuh_csrf(tmp_path):
 
 # ---------- T16B (F-C04): save_sync menolak kolom tak dikenal ----------
 def test_journal_save_sync_kolom_tak_dikenal(tmp_path):
-    from tradedesk.journal import JournalStore
+    from forge.journal import JournalStore
     store = JournalStore(tmp_path / "j.db")
     store.save_sync("demo1", last_ms=1)
     with pytest.raises(ValueError):

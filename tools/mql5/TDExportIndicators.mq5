@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
 //| TDExportIndicators.mq5                                           |
-//| TradeDesk T7B-0 (gerbang G2): ekspor OHLCV + semua buffer 38     |
+//| Forge T7B-0 (gerbang G2): ekspor OHLCV + semua buffer 38     |
 //| indikator bawaan MT5 ke CSV acuan. BACA-SAJA: tidak ada fungsi   |
 //| trading, tidak mengubah chart/setelan.                           |
 //| Hasil: MQL5\Files\tdexport\<SIMBOL>_<TF>_<default|alt>.csv       |

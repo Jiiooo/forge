@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from tradedesk.protocol import AccountSpec
-from tradedesk.registry import Registry
+from forge.protocol import AccountSpec
+from forge.registry import Registry
 
 
 def spec(i, path=None, login=None, server="Exness-MT5Trial7"):
@@ -134,7 +134,7 @@ def test_meniru_accounts_json_pengguna_dua_akun(tmp_path):
         {"id": "exness-demo-1", "broker": "Exness", "login": 111, "server": "Exness-MT5Trial7", "terminal_path": "D:\\MT5\\one\\terminal64.exe"},
         {"id": "exness-demo-2", "broker": "Exness", "login": 222, "server": "Exness-MT5Trial7", "terminal_path": "D:\\MT5\\two\\terminal64.exe"},
     ]), encoding="utf-8")
-    from tradedesk.registry import load_accounts_file
+    from forge.registry import load_accounts_file
     reg = Registry(tmp_path / "t.db")
     file_specs = load_accounts_file(f)
     assert reg.sync_accounts_file(file_specs) == file_specs

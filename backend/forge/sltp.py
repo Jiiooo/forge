@@ -10,7 +10,7 @@ import sqlite3
 import time
 from typing import Any, Callable
 
-log = logging.getLogger("tradedesk.sltp")
+log = logging.getLogger("forge.sltp")
 
 EXACT_WINDOW_MS = 10_000      # R1: baseline pasti bila posisi terlihat <= 10 dtk setelah dibuka
 ATTRIB_WINDOW_MS = 10_000     # D5: perintah modify_sltp selesai <= 10 dtk sebelum pengamatan
@@ -98,7 +98,7 @@ class SltpTracker:
             return "luar", None
         for c in cands:
             if _close(c["sl"], sl, None) and _close(c["tp"], tp, None):
-                return ("bot" if c.get("bot") else "tradedesk"), c["client_id"]
+                return ("bot" if c.get("bot") else "forge"), c["client_id"]
         return "luar", None
 
     # ---- masukan ----

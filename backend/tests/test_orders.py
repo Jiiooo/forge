@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 from fake_mt5 import FakeMT5
 
-from tradedesk import orders as o
-from tradedesk.orders import CommandStore, ConflictError, Outcome, ValidationError
+from forge import orders as o
+from forge.orders import CommandStore, ConflictError, Outcome, ValidationError
 
 NOW = 1_792_000_000_000          # UTC ms
 OFF = 7200                       # offset server broker (detik)

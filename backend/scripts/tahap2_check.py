@@ -1,8 +1,8 @@
-"""Uji nyata Tahap 2 lewat API TradeDesk yang sedang berjalan, HANYA di akun demo.
+"""Uji nyata Tahap 2 lewat API Forge yang sedang berjalan, HANYA di akun demo.
 
 Jalankan dari folder backend/ saat server berjalan (127.0.0.1:8000):
-    set TRADEDESK_URL=http://127.0.0.1:8000
-    set TRADEDESK_TEST_PASSWORD=<password aplikasi>
+    set FORGE_URL=http://127.0.0.1:8000
+    set FORGE_TEST_PASSWORD=<password aplikasi>
     .venv\\Scripts\\python scripts\\tahap2_check.py --account exness-demo-1 --symbol BTCUSD --closed-symbol XAUUSD
 
 Langkah (setiap order bervolume minimum, SL/TP jauh dari harga):
@@ -11,7 +11,7 @@ Langkah (setiap order bervolume minimum, SL/TP jauh dari harga):
   3. tutup sebagian (volume_min) lalu tutup sisanya → FILLED, posisi hilang;
   4. pasang BUY LIMIT jauh di bawah harga → PLACED, ubah harganya → DONE, batalkan → DONE;
   5. (opsional) market order di simbol yang pasarnya tutup → REJECTED dengan alasan;
-  6. client_id sama dengan isi berbeda → 409; tanpa header X-TradeDesk → 403.
+  6. client_id sama dengan isi berbeda → 409; tanpa header X-Forge → 403.
 Skrip menolak jalan bila akun bukan demo. Password tidak disimpan; dibaca dari variabel lingkungan.
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ class Api:
     def call(self, method: str, path: str, body: dict | None = None, trade: bool = False) -> tuple[int, object]:
         headers = {"Content-Type": "application/json"} if body is not None else {}
         if trade:
-            headers["X-TradeDesk"] = "1"
+            headers["X-Forge"] = "1"
         req = urllib.request.Request(self.base + "/api" + path, method=method, headers=headers,
                                      data=json.dumps(body).encode() if body is not None else None)
         try:
@@ -106,10 +106,10 @@ def main() -> int:
     ap.add_argument("--symbol", required=True)
     ap.add_argument("--closed-symbol", default="")
     a = ap.parse_args()
-    api = Api(os.environ.get("TRADEDESK_URL", "http://127.0.0.1:8000"))
-    pw = os.environ.get("TRADEDESK_TEST_PASSWORD")
+    api = Api(os.environ.get("FORGE_URL") or os.environ.get("TRADEDESK_URL", "http://127.0.0.1:8000"))
+    pw = os.environ.get("FORGE_TEST_PASSWORD") or os.environ.get("TRADEDESK_TEST_PASSWORD")
     if not pw:
-        print("Set TRADEDESK_TEST_PASSWORD dulu (password aplikasi, bukan password broker).")
+        print("Set FORGE_TEST_PASSWORD dulu (password aplikasi, bukan password broker).")
         return 2
     if api.call("POST", "/login", {"password": pw})[0] != 200:
         print("Login gagal")
@@ -175,8 +175,8 @@ def main() -> int:
     c = cid()
     body = {"client_id": c, "account_id": a.account, "kind": "open",
             "request": {"symbol": a.symbol, "side": "buy", "type": "limit", "volume": vmin, "price": lim}}
-    code, _ = api.call("POST", "/commands", body)  # tanpa X-TradeDesk
-    check("6. tanpa header X-TradeDesk → 403", code == 403, f"HTTP {code}")
+    code, _ = api.call("POST", "/commands", body)  # tanpa X-Forge
+    check("6. tanpa header X-Forge → 403", code == 403, f"HTTP {code}")
     code, _ = api.call("POST", "/commands", body, trade=True)
     t_new = wait_final(api, a.account, c)
     code2, _ = api.call("POST", "/commands", {**body, "request": {**body["request"], "price": round(lim * 0.99, digits)}}, trade=True)

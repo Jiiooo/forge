@@ -1,4 +1,4 @@
-// Slot chart aktif per perangkat (T13A-1, E10-3): id slot di localStorage `td.activeSlot.<layoutId>`, TIDAK ke server.
+// Slot chart aktif per perangkat (T13A-1, E10-3): id slot di localStorage `forge.activeSlot.<layoutId>`, TIDAK ke server.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Tf } from '../api'
 import type { ChartType, IndicatorInstance } from '../store'
@@ -6,7 +6,7 @@ import type { ChartSettings } from '../chart/chartSettings'
 import { slotIndex, updateSlot, type ChartSlot } from './layoutDoc'
 import type { LayoutState } from './useLayout'
 
-const key = (layoutId: string) => `td.activeSlot.${layoutId}`
+const key = (layoutId: string) => `forge.activeSlot.${layoutId}`
 function read(layoutId: string | null): string | null {
   if (!layoutId) return null
   try { return localStorage.getItem(key(layoutId)) } catch { return null }

@@ -9,15 +9,15 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from tradedesk import push
-from tradedesk.api import create_app
-from tradedesk.auth import Auth
-from tradedesk.config import Settings
-from tradedesk.push import PushError, PushGone, PushStore, Pusher
-from tradedesk.registry import Registry, load_accounts_file
+from forge import push
+from forge.api import create_app
+from forge.auth import Auth
+from forge.config import Settings
+from forge.push import PushError, PushGone, PushStore, Pusher
+from forge.registry import Registry, load_accounts_file
 from test_trade_api import PASSWORD, TradingHandle
 
-H = {"X-TradeDesk": "1"}
+H = {"X-Forge": "1"}
 DNS = "https://pc.tail1234.ts.net"
 
 
@@ -246,7 +246,7 @@ def test_https_magicdns_origin_login_csrf_and_ws(tmp_path):
     with client:
         assert client.post("/api/login", json={"password": PASSWORD}, headers={"Origin": DNS}).status_code == 200
         assert client.post("/api/push/subscriptions", json=sub_body(), headers={**H, "Origin": DNS}).status_code == 200
-        cookie = f"td_session={client.cookies['td_session']}"
+        cookie = f"forge_session={client.cookies['forge_session']}"
         with client.websocket_connect("/api/ws", headers={"origin": DNS, "cookie": cookie}) as ws:
             assert ws.receive_json()["type"] == "health"
         with pytest.raises(WebSocketDisconnect):
@@ -258,7 +258,7 @@ def test_https_origin_rejected_when_not_in_public_origins(tmp_path):
     client = make_client(tmp_path)
     with client:
         client.post("/api/login", json={"password": PASSWORD})
-        cookie = f"td_session={client.cookies['td_session']}"
+        cookie = f"forge_session={client.cookies['forge_session']}"
         with pytest.raises(WebSocketDisconnect):
             with client.websocket_connect("/api/ws", headers={"origin": DNS, "cookie": cookie}) as ws:
                 ws.receive_json()
