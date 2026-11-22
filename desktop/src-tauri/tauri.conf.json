@@ -1,6 +1,6 @@
 {
   "productName": "TradeDesk",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "identifier": "id.tradedesk.desktop",
   "build": {
     "frontendDist": "../ui"
