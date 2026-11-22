@@ -50,12 +50,15 @@ def test_only_legacy_is_copied_and_old_kept(tmp_path):
     (old / "accounts.json").write_text("[]")
     (old / "metrics").mkdir()
     (old / "metrics" / "a.csv").write_text("x")
+    (old / "journal-files").mkdir()
+    (old / "journal-files" / "s.png").write_text("lampiran")
     (old / "terminals").mkdir()
     (old / "terminals" / "t.bin").write_text("jangan disalin")
     s2, msg = migrate.prepare(s, env_)
     assert s2 is s and msg.startswith("ok")
     assert _val(new / "forge.db") == "lama"
     assert (new / "accounts.json").exists() and (new / "metrics" / "a.csv").exists()
+    assert (new / "journal-files" / "s.png").read_text() == "lampiran"
     assert (new / migrate.MARK).exists()
     assert not (new / "terminals").exists()
     assert (old / "tradedesk.db").exists() and (old / "accounts.json").exists()   # lama utuh

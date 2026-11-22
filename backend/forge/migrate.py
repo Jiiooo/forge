@@ -21,7 +21,7 @@ from .datacopy import CopyError, DB_NAME, LEGACY_DB_NAME, TMP_NAME, _copy_db, _r
 
 log = logging.getLogger("forge.migrate")
 MARK = ".migrated-from-tradedesk"
-_ITEMS = (("accounts.json", False), ("vapid.pem", False), ("metrics", True), ("backups", True))
+_ITEMS = (("accounts.json", False), ("vapid.pem", False), ("metrics", True), ("backups", True), ("journal-files", True))
 
 
 def find_legacy_db(db_path: Path, environ=None) -> Path | None:

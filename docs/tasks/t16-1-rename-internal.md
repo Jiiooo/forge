@@ -54,3 +54,9 @@ Dikerjakan 2026-11-22 (Sonnet). Tidak menyentuh DB/data/instalasi pengguna, `D:\
 **Catatan untuk reviewer**: (1) versi 0.17.0 belum dibuild/dinaikkan (sesuai tugas). (2) Cargo.lock ikut berubah (nama crate). (3) State window Tauri (`%APPDATA%\id.tradedesk.desktop`, ukuran/posisi jendela) tidak disalin; hanya hilang ingatan posisi jendela sekali. (4) `launch-desktop.ps1` memanggil migrate hanya bila server belum jalan; server sendiri juga memanggilnya, jadi aman. (5) Installer belum diuji ulang di sandbox (tidak diminta; build ulang dilakukan setelah T16-2).
 
 ## Review (diisi perancang)
+
+Opus `/review`, 2026-11-22: **LULUS setelah 1 perbaikan.**
+- Temuan: migrasi tidak menyalin `journal-files/` (lampiran jurnal), sehingga lampiran lama hilang dari tampilan setelah pindah ke `%APPDATA%\Forge`. Diperbaiki Opus: `journal-files` ditambah ke `_ITEMS`, dan tes `test_only_legacy_is_copied_and_old_kept` memeriksanya.
+- Order/akun: `TRADEDESK_MAGIC` dan comment `td:` tidak berubah. Rekonsiliasi dan jurnal mengenali deal lama (bukti `tahap2_check` 15/15 + 49 deal lama). Kunci real: env `FORGE_ALLOW_REAL` dengan fallback lama; perilaku sama, `test_real_keys.py` lulus.
+- Migrasi selalu menyalin, tidak menimpa `forge.db` yang ada, `forge.db` baru muncul paling akhir, gagal → memakai data lama. Folder terminal tidak dipindah.
+- Diterima: posisi/ukuran jendela terlupa sekali, login ulang sekali.
