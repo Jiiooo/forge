@@ -57,3 +57,5 @@ Dikerjakan 2026-11-22 (Sonnet). Versi 0.16.0, installer `Forge_0.16.0_x64-setup.
 **Sisa:** shortcut Forge di Desktop/Start Menu tidak terbentuk pada pemasangan `/S` (perilaku Tauri); uji pemasangan biasa oleh pengguna.
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-22: **LULUS.** Hanya nama tampilan yang berubah; identifier, folder data `%APPDATA%\TradeDesk`, paket, env, dan cookie tetap, jadi data, sesi, dan localStorage tidak berpindah. Hook pre-install menjalankan uninstaller lama `/S` hanya bila `uninstall.exe` ada. Pembacaan skrip Tauri meyakinkan: halaman centang "hapus data" tidak muncul pada `/S`, dan data yang dihapus Tauri hanya folder berbasis identifier, bukan `%APPDATA%\TradeDesk`. Uji hook di folder palsu lulus. Sisa (uji oleh pengguna): pasang `Forge_0.16.0_x64-setup.exe` normal, cek shortcut Forge muncul, shortcut TradeDesk hilang, login dan akun tetap ada.
