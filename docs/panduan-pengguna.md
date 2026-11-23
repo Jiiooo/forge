@@ -79,6 +79,7 @@ Di layar lebar 821-1400 px, tulisan di tombol Indikator, Alert, dan Replay disem
 ### Menu Pengaturan (roda gigi)
 - **Tema:** Sistem (mengikuti perangkat), Gelap, atau Terang. Pilihan disimpan di server, jadi berlaku juga di HP.
 - **Timer candle:** centang untuk menampilkan hitung mundur penutupan candle di bawah label harga terakhir. Warna label mengikuti arah candle (hijau naik, merah turun). Timer **hilang otomatis** saat replay, saat opsi dimatikan, dan saat pasar tutup atau data terlambat lebih dari 2 menit. Matikan lewat menu yang sama (hilangnya langsung terlihat).
+- **Mode hemat untuk laptop ringan** (hanya di aplikasi Forge untuk komputer): centang bila laptop terasa berat atau RAM-nya kecil (di bawah 8 GB, Forge menawarkannya sendiri sekali saat dibuka). Isinya: gerakan layar dimatikan, maksimal 2 chart (pilihan 3 dan 4 chart disembunyikan; chart ke-3 dan ke-4 hanya disimpan sementara dan kembali bila Mode hemat dimatikan lalu grid dipilih lagi), dan harga diperbarui tiap 0,25 detik (bukan 0,2 detik). **Tutup lalu buka Forge lagi** supaya jeda harga berlaku; sisanya langsung. Bisa dimatikan kapan saja dengan cara yang sama. Saat jendela Forge diminimalkan, Forge juga otomatis menahan pemakaian memorinya (tanpa pengaturan apa pun).
 - **Peta simbol** dan **Keluar**.
 
 ### Menu klik kanan chart

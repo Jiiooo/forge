@@ -273,3 +273,7 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - **B3: SELESAI di fe03d17 (hanya dokumentasi).** Panduan §17 dan instalasi §13 kini menyuruh menutup aplikasi sebelum update; installer `/S` tetap menutup aplikasi diam-diam.
 - Lihat docs/tasks/t15-qa.md (Laporan).
 
+## T16-2 sisa (2026-11-23)
+- Ukur efek `MemoryUsageTargetLevel` (jendela diminimalkan) dan Mode hemat di laptop spek rendah sungguhan; uji HP untuk dialog tawaran Mode hemat.
+- Bila chart berkedip/blank di laptop pengguna: hapus `WEBVIEW_LEAN_ARGS` (`--in-process-gpu --enable-low-end-device-mode`) di `desktop/src-tauri/src/config.rs`.
+- Opsional: impor malas `mt5ind`/bots di server (±3 MB) dan batas bar per chart; tidak dikerjakan karena tidak sepadan.

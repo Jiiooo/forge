@@ -5,21 +5,16 @@ import { usePrefs, DEFAULT_PREFS, type UiPrefs } from './store'
 import { useLayout } from './layout/useLayout'
 import { useActiveSlot } from './layout/useActiveSlot'
 import { syncState } from './layout/syncBus'
-import { overlayPrefs, setGrid, splitUpdate, type ChartSlot, type GridKind, type LayoutSync } from './layout/layoutDoc'
+import { GRID_CELLS, overlayPrefs, setGrid, splitUpdate, type ChartSlot, type GridKind, type LayoutSync } from './layout/layoutDoc'
 import { ChartGrid, GridPicker } from './layout/ChartGrid'
 import { LayoutMenu, LayoutConflictBanner } from './layout/LayoutMenu'
 import { PaneData } from './layout/PaneData'
 import { useSlotHotkeys } from './layout/useSlotHotkeys'
 import { useApplyTheme, useResolvedTheme } from './theme'
-import { IndicatorDialog } from './components/IndicatorDialog'
 import { MobileNav, type MobileView } from './components/MobileNav'
 import { StatusPanel } from './components/StatusPanel'
-import { AddAccountDialog } from './accounts/AddAccountDialog'
 import { EmptyAccounts } from './accounts/EmptyAccounts'
-import { DeleteAccountDialog } from './accounts/DeleteAccountDialog'
-import { RealTradingDialog } from './accounts/RealTradingDialog'
 import { isRealMode, tradeUnlocked } from './trading/realKeys'
-import { SymbolMap } from './components/SymbolMap'
 import { SymbolSearch } from './components/SymbolSearch'
 import { Topbar } from './components/Topbar'
 import { Watchlist } from './components/Watchlist'
@@ -42,17 +37,12 @@ import { POSITION_TOOLS } from './drawing/positionDraft'
 import { useDrawings } from './drawing/useDrawings'
 import { DEFAULT_DRAWING, type DrawingPrefs } from './store'
 import { useTrading } from './trading/useTrading'
-import { AlertDialog } from './alerts/AlertDialog'
 import { scriptIdOf } from './pine/scripts'
 import type { IndicatorInstance } from './indicators/mt5/types'
-import { DrawingAlertDialog } from './alerts/DrawingAlertDialog'
 import { AlertLines } from './alerts/AlertChartLines'
-import { AlertsTab, NotifyPanel } from './alerts/AlertsTab'
 import { useAlerts } from './alerts/useAlerts'
 import type { AlertLine } from './alerts/alertLines'
 import { ApiError } from './api'
-import { JournalTab } from './replay/JournalTab'
-import { BotsTab } from './bots/BotsTab'
 import { KillSwitch } from './bots/KillSwitch'
 import { ReplayBar } from './replay/ReplayBar'
 import { ReplayLines } from './replay/ReplayLines'
@@ -60,19 +50,35 @@ import { DraftLines, type DraftKind, type DraftLine } from './trading/DraftLines
 import { useReplay } from './replay/useReplay'
 import { ChartMenu } from './chart/ChartMenu'
 import { resetChartView } from './chart/chartMenuLogic'
-import { ChartSettingsDialog } from './chart/ChartSettingsDialog'
 import type { ChartSettings } from './chart/chartSettings'
 import { useFocusMode } from './layout/useFocusMode'
 import type { OrderPrefill } from './trading/OrderPanel'
-import { JournalPage } from './journal/JournalPage'
-import { AttachDialog } from './journal/AttachDialog'
 import { openInChartPrefs } from './journal/openChart'
 import type { JournalTrade } from './api'
 import { Button } from './components/Button'
 import { Modal } from './components/Modal'
 import { ReplayTradeMarks } from './replay/ReplayTradeMarks'
 import { startMs, tfForDuration, type TradeDeal, type SltpRow } from './replay/replayTrade'
+import { AddAccountDialog } from './accounts/AddAccountDialog'
+import { lazyView } from './lazyView'
+import { ECO_MAX_CHARTS, useEco } from './eco/useEco'
+import { EcoOffer } from './eco/EcoOffer'
 import './App.css'
+
+// T16-2: layar yang jarang dibuka dimuat saat pertama dipakai (potongan kode terpisah).
+const DeleteAccountDialog = lazyView(() => import('./accounts/DeleteAccountDialog').then((m) => ({ default: m.DeleteAccountDialog })))
+const RealTradingDialog = lazyView(() => import('./accounts/RealTradingDialog').then((m) => ({ default: m.RealTradingDialog })))
+const SymbolMap = lazyView(() => import('./components/SymbolMap').then((m) => ({ default: m.SymbolMap })))
+const IndicatorDialog = lazyView(() => import('./components/IndicatorDialog').then((m) => ({ default: m.IndicatorDialog })))
+const AlertDialog = lazyView(() => import('./alerts/AlertDialog').then((m) => ({ default: m.AlertDialog })))
+const DrawingAlertDialog = lazyView(() => import('./alerts/DrawingAlertDialog').then((m) => ({ default: m.DrawingAlertDialog })))
+const JournalTab = lazyView(() => import('./replay/JournalTab').then((m) => ({ default: m.JournalTab })))
+const BotsTab = lazyView(() => import('./bots/BotsTab').then((m) => ({ default: m.BotsTab })))
+const ChartSettingsDialog = lazyView(() => import('./chart/ChartSettingsDialog').then((m) => ({ default: m.ChartSettingsDialog })))
+const JournalPage = lazyView(() => import('./journal/JournalPage').then((m) => ({ default: m.JournalPage })))
+const AttachDialog = lazyView(() => import('./journal/AttachDialog').then((m) => ({ default: m.AttachDialog })))
+const AlertsTab = lazyView(() => import('./alerts/AlertsTab').then((m) => ({ default: m.AlertsTab })))
+const NotifyPanel = lazyView(() => import('./alerts/AlertsTab').then((m) => ({ default: m.NotifyPanel })))
 
 export default function App() {
   const [auth, setAuth] = useState<'checking' | 'in' | 'out'>('checking')
@@ -116,6 +122,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
     updateRaw((r) => { const d = getDoc(); return d ? splitUpdate(r, d, f, activeRef.current).prefs : r })
   }, [layoutFailed, updateLayout, updateRaw, getDoc, hasSym])
   useApplyTheme(prefs?.theme ?? DEFAULT_PREFS.theme)
+  const { eco, setOn: setEcoOn, dismissOffer: dismissEcoOffer } = useEco(true)   // T16-2: Mode hemat
+  const ecoOn = eco.available && eco.on
   const [rows, setRows] = useState<SymbolRow[]>([])
   const [watch, setWatch] = useState<string[]>([])
   const [dialog, setDialog] = useState<Dialog>(null)
@@ -321,6 +329,12 @@ function Main({ onLogout }: { onLogout: () => void }) {
     syncState.time = !!syncCfg?.time && syncGrid !== '1'
     syncState.replaying = replaying
   }, [syncCfg?.crosshair, syncCfg?.time, syncGrid, replaying])
+  useEffect(() => {   // Mode hemat: maksimal 2 chart (slot lain diparkir, kembali saat Mode hemat dimatikan lalu grid dipilih lagi)
+    if (!ecoOn || layoutFailed || !layout.doc || GRID_CELLS[layout.doc.grid] <= ECO_MAX_CHARTS) return
+    const r = setGrid(getDoc() ?? layout.doc, '2v', activeRef.current)
+    updateLayout(() => r.doc)
+    if (r.activeId !== activeRef.current) selectSlot(r.activeId)
+  }, [ecoOn, layoutFailed, layout.doc?.grid])   // eslint-disable-line react-hooks/exhaustive-deps
   const syncAccKey = (syncDoc?.slots ?? []).map((s) => s.account ?? '').join('|')
   useEffect(() => {
     if (!syncCfg?.symbol || !accounts?.length) return
@@ -483,7 +497,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
                       onSetDefault={() => { if (layout.id) updateRaw((r) => ({ ...r, defaultLayoutId: layout.id! })) }}
                       onAutosave={(on) => layout.update((d) => ({ ...d, autosave: on }))} />
         ) : undefined}
-        gridPicker={!layoutFailed && doc ? <GridPicker grid={gridKind} onPick={changeGrid} sync={doc.sync} onSync={changeSync} /> : undefined}
+        eco={eco.available ? { on: eco.on, restart: eco.on !== eco.applied, onToggle: (on) => { void setEcoOn(on).catch(() => setError('Mode hemat belum bisa diubah. Coba lagi.')) } } : undefined}
+        gridPicker={!layoutFailed && doc ? <GridPicker grid={gridKind} onPick={changeGrid} sync={doc.sync} onSync={changeSync} maxCells={ecoOn ? ECO_MAX_CHARTS : 4} /> : undefined}
       />
       <KillSwitch />
       </div>
@@ -568,6 +583,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
           Replay yang sedang berjalan ditutup dan posisi simulasinya di-Flat, lalu replay trade #{rtConfirm.position_id} dimulai.
         </Modal>
       )}
+      {eco.available && eco.offer && <EcoOffer ramGb={eco.ram_gb} onYes={() => { void setEcoOn(true).catch(() => setError('Mode hemat belum bisa dinyalakan. Coba lagi.')) }} onLater={() => { void dismissEcoOffer() }} />}
       {attachBlob && <AttachDialog accountId={accountId} symbol={per.symbol} blob={attachBlob} onClose={() => setAttachBlob(null)} />}
       {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} <X size={12} aria-hidden /></div>}
       {dialog === 'alert' && (

@@ -176,6 +176,15 @@ fn start(app: tauri::AppHandle, sh: Arc<Shared>) {
     if mode == config::Mode::Bundle {
         cmd.arg("-DataDir").arg(&data_dir);
     }
+    // T16-2: server membaca/menulis Mode hemat di desktop.json yang sama; Mode hemat = jeda harga 250 ms.
+    if let Some(p) = cfg_path.as_deref() {
+        cmd.env("FORGE_DESKTOP_JSON", p);
+    }
+    if cfg.eco() {
+        cmd.env("FORGE_ECO", "1").env("FORGE_POLL_MS", "250");
+    } else {
+        cmd.env_remove("FORGE_ECO");
+    }
     let mut child = match cmd
         .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::piped())
@@ -421,6 +430,25 @@ fn install_permission_handler(win: &tauri::WebviewWindow, allowed: Arc<RwLock<Ve
     });
 }
 
+/// T16-2: saat jendela diminimalkan, minta WebView2 menahan memori (Low); dikembalikan Normal saat dipulihkan.
+fn set_memory_target(win: &tauri::WebviewWindow, low: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::*;
+    let _ = win.with_webview(move |wv| unsafe {
+        let Ok(core) = wv.controller().CoreWebView2() else { return };
+        if let Ok(c19) = windows_core::Interface::cast::<ICoreWebView2_19>(&core) {
+            let level = if low { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+            let _ = c19.SetMemoryUsageTargetLevel(level);
+        }
+    });
+}
+
+/// Mode hemat dibaca dari desktop.json sebelum jendela dibuat (argumen WebView2 hanya bisa dipasang saat dibuat).
+fn read_eco() -> bool {
+    let env_cfg = std::env::var("FORGE_DESKTOP_CONFIG").ok().or_else(|| std::env::var("TRADEDESK_DESKTOP_CONFIG").ok());
+    let path = config::config_path(env_cfg, std::env::var("APPDATA").ok());
+    config::load(path.as_deref()).map(|c| c.eco()).unwrap_or(false)
+}
+
 fn open_external(h: &tauri::AppHandle, u: &tauri::Url) {
     if matches!(u.scheme(), "http" | "https") {
         let _ = h.opener().open_url(u.as_str(), None::<&str>);
@@ -446,6 +474,8 @@ fn main() {
         pending_import: Mutex::new(None),
     });
     let (sh_setup, sh_close, sh_load) = (shared.clone(), shared.clone(), shared.clone());
+    let mem_low = AtomicBool::new(false);
+    let eco = read_eco();
     use tauri_plugin_window_state::StateFlags;
     tauri::Builder::default()
         // Instance kedua: fokuskan jendela yang ada lalu keluar (tanpa menyalakan launcher kedua).
@@ -480,6 +510,7 @@ fn main() {
             let win = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Forge")
                 .inner_size(1600.0, 900.0)
+                .additional_browser_args(&config::webview_args(eco))
                 // Navigasi (§6): hanya halaman lokal dan origin sah; link http(s) luar dibuka di browser default dari Rust.
                 .on_navigation(move |u| {
                     // Hanya build debug (cfg dibuang di rilis): uji izin dengan membuka origin non-sah yang disebut env.
@@ -516,6 +547,16 @@ fn main() {
             if let WindowEvent::CloseRequested { api, .. } = ev {
                 api.prevent_close();
                 shutdown(w.app_handle().clone(), sh_close.clone());
+            }
+            // T16-2: diminimalkan = memori WebView2 ditahan; dipulihkan = normal lagi (hanya saat statusnya berubah).
+            if matches!(ev, WindowEvent::Resized(_) | WindowEvent::Focused(_)) {
+                if let Ok(min) = w.is_minimized() {
+                    if mem_low.swap(min, Ordering::SeqCst) != min {
+                        if let Some(win) = w.app_handle().get_webview_window("main") {
+                            set_memory_target(&win, min);
+                        }
+                    }
+                }
             }
         })
         .run(tauri::generate_context!())

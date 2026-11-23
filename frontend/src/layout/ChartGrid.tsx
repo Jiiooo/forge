@@ -4,7 +4,7 @@ import { Columns2, LayoutGrid, PanelLeft, PanelRight, Rows2, Square, type Lucide
 import { Splitter } from '../components/Splitter'
 import { LAYOUT_LIMITS } from '../store'
 import { usePanelSize, type LayoutStore } from './usePanelSize'
-import { GRIDS, type ChartSlot, type GridKind, type LayoutSync } from './layoutDoc'
+import { GRIDS, GRID_CELLS, type ChartSlot, type GridKind, type LayoutSync } from './layoutDoc'
 
 export interface PaneInfo { title: string; account: string; aria: string; hint?: string }
 
@@ -38,8 +38,9 @@ export const GRID_META: Record<GridKind, { icon: LucideIcon; label: string }> = 
 
 const SYNC_LABELS: [keyof LayoutSync, string][] = [['crosshair', 'Crosshair'], ['symbol', 'Simbol'], ['tf', 'Interval'], ['time', 'Waktu']]
 
-export function GridPicker({ grid, onPick, sync, onSync }: {
+export function GridPicker({ grid, onPick, sync, onSync, maxCells = 4 }: {
   grid: GridKind; onPick: (g: GridKind) => void; sync?: LayoutSync; onSync?: (k: keyof LayoutSync, v: boolean) => void
+  maxCells?: number              // Mode hemat membatasi jumlah chart (T16-2)
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -60,7 +61,7 @@ export function GridPicker({ grid, onPick, sync, onSync }: {
       </button>
       {open && (
         <div className="grid-pop" style={{ left: pos.x, top: pos.y }} role="menu" aria-label="Pilih tata letak chart">
-          {GRIDS.map((g) => {
+          {GRIDS.filter((g) => GRID_CELLS[g] <= maxCells).map((g) => {
             const I = GRID_META[g].icon
             return (
               <button key={g} role="menuitemradio" aria-checked={g === grid} aria-label={GRID_META[g].label} title={GRID_META[g].label}

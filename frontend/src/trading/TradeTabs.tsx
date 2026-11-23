@@ -5,13 +5,16 @@ import {
 } from '../api'
 import { Layers, X } from 'lucide-react'
 import { useLongPress } from '../chart/useLongPress'
-import { CockpitPanel } from '../cockpit/CockpitPanel'
-import { BulkDialog } from './BulkDialog'
+import { lazyView } from '../lazyView'
 import { BulkMenu } from './BulkMenu'
 import { bulkMenuItems, bulkTargets, type BulkSpec } from './bulk'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { TradingState } from './useTrading'
 import { checkSlTp, fmt, money, parseNum, roundLot } from './validate'
+
+// T16-2: panel Risk dan dialog Bulk dimuat saat pertama dibuka.
+const CockpitPanel = lazyView(() => import('../cockpit/CockpitPanel').then((m) => ({ default: m.CockpitPanel })))
+const BulkDialog = lazyView(() => import('./BulkDialog').then((m) => ({ default: m.BulkDialog })))
 
 export type TradeTab = 'positions' | 'orders' | 'history' | 'journal' | 'alerts' | 'drawings' | 'cockpit' | 'accounts'
 

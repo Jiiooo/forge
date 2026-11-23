@@ -701,3 +701,7 @@ body.resizing canvas, body.resizing iframe { pointer-events: none !important; }
 .pane-hint { margin-left: auto; font-size: 11px; color: var(--warn, #f0b429); }
 .lot-auto { opacity: .85; font-style: italic; }
 .lot-from-risk { margin-left: 6px; }
+
+/* Mode hemat (T16-2): catatan di menu dan animasi mati */
+.menu-note { padding: 0 var(--sp-2) var(--sp-2); font-size: var(--fs-xs); line-height: 1.35; max-width: 240px; }
+html[data-eco] *, html[data-eco] *::before, html[data-eco] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

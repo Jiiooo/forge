@@ -27,6 +27,9 @@ export interface RealKeys { server_allowed: boolean; account_enabled: boolean; i
 // ---- T7A-3: tambah / hapus akun ----
 export type PendingState =
   | 'COPYING' | 'WAITING_LOGIN' | 'IDENTIFIED' | 'ADDED' | 'CANCELLED' | 'TIMED_OUT' | 'FAILED' | 'REJECTED_DUPLICATE'
+/** Mode hemat (T16-2): `on` pilihan sekarang, `applied` yang dipakai aplikasi yang sedang berjalan. */
+export interface EcoState { available: boolean; on: boolean; applied: boolean; offer: boolean; ram_gb: number | null }
+
 export interface PendingIdentity { login: number; server: string; company: string; name: string; trade_mode: string; currency: string }
 export interface PendingAccount { id: string; state: PendingState; attempts: number; detail: string; identity?: PendingIdentity }
 export interface DeleteResult { ok: boolean; folder_deleted: boolean; folder_detail: string; from_file: boolean }
@@ -382,6 +385,8 @@ export const api = {
     req<{ rows: MapRow[] }>('PUT', `/symbol-map/${q(id)}`, { rows }, true),
   watchlist: (id: string) => req<{ symbols: string[] }>('GET', `/watchlist/${q(id)}`),
   putWatchlist: (id: string, symbols: string[]) => req<{ symbols: string[] }>('PUT', `/watchlist/${q(id)}`, { symbols }, true),
+  eco: () => req<EcoState>('GET', '/eco'),
+  putEco: (v: { on?: boolean; asked?: boolean }) => req<EcoState>('PUT', '/eco', v, true),
   uiSettings: () => req<Record<string, unknown>>('GET', '/settings/ui'),
   putUiSettings: (v: unknown) => req<unknown>('PUT', '/settings/ui', v, true),
   cockpitPreview: (idea: CockpitIdea) => req<{ idea: CockpitIdea; accounts: CockpitRow[] }>('POST', '/cockpit/preview', idea, true),

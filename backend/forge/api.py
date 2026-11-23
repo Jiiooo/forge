@@ -52,6 +52,7 @@ from .replay_store import ReplayConflict, ReplayError, ReplayStore, validate as 
 from .push import PushError, PushStore, Pusher, validate_subscription
 from .logging_setup import setup_logging
 from .protocol import AccountSpec, State, TIMEFRAMES
+from . import eco
 from .registry import Registry, load_accounts_file
 from .supervisor import REAL_SERVER_LOCKED, Supervisor
 from .symbols import propose
@@ -911,6 +912,22 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
             raise HTTPException(413, "Preferensi terlalu besar")
         st["registry"].set_setting("ui", body)
         return body
+
+    @api.get("/eco")
+    def get_eco() -> dict:
+        return eco.status()
+
+    @api.put("/eco", dependencies=[Depends(require_csrf)])
+    def put_eco(body: dict = Body(...)) -> dict:
+        on, asked = body.get("on"), body.get("asked")
+        if on is not None and not isinstance(on, bool) or asked is not None and not isinstance(asked, bool):
+            raise HTTPException(422, "on dan asked wajib true/false")
+        try:
+            return eco.update(on, asked)
+        except FileNotFoundError:
+            raise HTTPException(404, "Mode hemat hanya ada di aplikasi Forge untuk komputer")
+        except OSError:
+            raise HTTPException(500, "Pengaturan tidak bisa disimpan. Coba lagi.")
 
     @api.get("/candles")
     async def candles(account_id: str, symbol: str, tf: str,

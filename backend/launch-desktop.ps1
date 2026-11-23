@@ -264,6 +264,13 @@ function Start-Server {
     $cmd = "`$Host.UI.RawUI.WindowTitle='Forge server'; Set-Location '$backend'; $inner 2>&1 | ForEach-Object { `"`$_`" } | Tee-Object -FilePath '$logFile'"
     $env:FORGE_PORT = "$Port"
     Say "Menyalakan server (mode $mode)..."
+    if ($Headless -and $mode -ne 'tailscale') {
+        # T16-2: tanpa PowerShell kedua pembungkus server (hemat ±100 MB RAM): cmd hanya mengalihkan keluaran ke berkas log.
+        $cl = "/c `"`"$py`" $($pyFlags)-m forge.api > `"$logFile`" 2>&1`""
+        $p = Start-Process -FilePath 'cmd.exe' -PassThru -WindowStyle Hidden -WorkingDirectory $backend -ArgumentList $cl
+        $null = $p.Handle
+        return $p
+    }
     $ws = if ($Headless) { 'Hidden' } else { 'Minimized' }
     $p = Start-Process -FilePath 'powershell.exe' -PassThru -WindowStyle $ws `
         -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd)

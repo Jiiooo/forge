@@ -9,6 +9,8 @@ pub const LAUNCHER: &str = "launch-desktop.ps1";
 pub struct DesktopConfig {
     pub backend_dir: Option<String>,
     pub port: Option<u16>,
+    /// Mode hemat (T16-2): jeda harga 250 ms (maks 2 chart dan tanpa animasi diatur UI). Ditulis server (`/api/eco`), dibaca saat aplikasi dibuka.
+    pub eco: Option<bool>,
 }
 
 impl DesktopConfig {
@@ -17,6 +19,9 @@ impl DesktopConfig {
     }
     pub fn port(&self) -> u16 {
         self.port.unwrap_or(DEFAULT_PORT)
+    }
+    pub fn eco(&self) -> bool {
+        self.eco.unwrap_or(false)
     }
 }
 
@@ -106,6 +111,18 @@ pub enum Mode {
 /// Folder data mode bundel = `data` di samping `desktop.json` (`%APPDATA%\Forge\data`).
 pub fn data_dir(cfg_path: Option<&Path>) -> Option<PathBuf> {
     cfg_path.and_then(|p| p.parent()).map(|p| p.join("data"))
+}
+
+/// Argumen dasar WebView2 (bawaan Tauri/wry); `additional_browser_args` menggantinya, jadi harus ikut ditulis ulang.
+const WEBVIEW_BASE_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+/// T16-2 (terbukti ukur, lihat tahap-16 laporan): GPU digabung ke proses browser dan mode perangkat ringan Chromium
+/// menurunkan private working set WebView2 dari ±212 ke ±120 MB. Flag lain yang diuji tidak berpengaruh dan dibuang.
+const WEBVIEW_LEAN_ARGS: &str = "--in-process-gpu --enable-low-end-device-mode";
+
+/// Argumen WebView2 untuk Forge. Sengaja sama di Mode hemat: `--disable-gpu` DIUKUR menaikkan RAM
+/// (WebView2 jadi menggambar lewat CPU: WS 494 MB vs 248 MB), jadi tidak dipakai.
+pub fn webview_args(_eco: bool) -> String {
+    format!("{WEBVIEW_BASE_ARGS} {WEBVIEW_LEAN_ARGS}")
 }
 
 pub const NO_IMPORT_MARK: &str = ".no-import";
@@ -238,7 +255,7 @@ mod tests {
     #[test]
     fn backend_dir_from_config_must_contain_launcher() {
         let d = tmp("cfgdir");
-        let cfg = DesktopConfig { backend_dir: Some(d.to_string_lossy().into()), port: None };
+        let cfg = DesktopConfig { backend_dir: Some(d.to_string_lossy().into()), port: None, eco: None };
         assert!(resolve_backend_dir(&cfg, None).is_err());
         fs::write(d.join(LAUNCHER), "").unwrap();
         assert_eq!(resolve_backend_dir(&cfg, None).unwrap(), d);
@@ -273,7 +290,7 @@ mod tests {
         let res = make_res("bundle", true);
         let other = tmp("bundle-cfg");
         fs::write(other.join(LAUNCHER), "").unwrap();
-        let cfg = DesktopConfig { backend_dir: Some(other.to_string_lossy().into()), port: None };
+        let cfg = DesktopConfig { backend_dir: Some(other.to_string_lossy().into()), port: None, eco: None };
         let (b, m) = resolve_backend(&cfg, Some(&res), None).unwrap();
         assert_eq!((b, m), (res.join("backend"), Mode::Bundle));
     }
@@ -283,7 +300,7 @@ mod tests {
         let res = make_res("nopy", false);
         let other = tmp("nopy-cfg");
         fs::write(other.join(LAUNCHER), "").unwrap();
-        let cfg = DesktopConfig { backend_dir: Some(other.to_string_lossy().into()), port: None };
+        let cfg = DesktopConfig { backend_dir: Some(other.to_string_lossy().into()), port: None, eco: None };
         assert_eq!(resolve_backend(&cfg, Some(&res), None).unwrap(), (other, Mode::Repo));
         assert!(resolve_backend(&DesktopConfig::default(), Some(&res), None).is_err());
     }
@@ -295,7 +312,7 @@ mod tests {
         fs::write(root.join("backend").join(LAUNCHER), "").unwrap();
         let cfgdir = tmp("repo-order-cfg");
         fs::write(cfgdir.join(LAUNCHER), "").unwrap();
-        let cfg = DesktopConfig { backend_dir: Some(cfgdir.to_string_lossy().into()), port: None };
+        let cfg = DesktopConfig { backend_dir: Some(cfgdir.to_string_lossy().into()), port: None, eco: None };
         assert_eq!(resolve_backend(&cfg, None, Some(&root.join("desktop"))).unwrap(), (cfgdir, Mode::Repo));
         let (b, m) = resolve_backend(&DesktopConfig::default(), None, Some(&root.join("desktop"))).unwrap();
         assert_eq!((b, m), (root.join("backend"), Mode::Repo));
@@ -319,7 +336,7 @@ mod tests {
     fn import_decision_cases() {
         let data = tmp("imp-data");
         let repo = tmp("imp-repo");
-        let cfg = DesktopConfig { backend_dir: Some(repo.to_string_lossy().into()), port: None };
+        let cfg = DesktopConfig { backend_dir: Some(repo.to_string_lossy().into()), port: None, eco: None };
         assert_eq!(import_decision(&data, &cfg, false), ImportDecision::Proceed); // sumber tanpa DB
         fs::create_dir_all(repo.join("data")).unwrap();
         fs::write(repo.join("data").join("forge.db"), "x").unwrap();
@@ -384,5 +401,15 @@ mod tests {
         assert!(ebw.join("Default").join("Cache").join("c").exists());
         assert!(!migrate_webview(local.to_str().unwrap())); // sudah ada
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn eco_flag_and_webview_args() {
+        assert!(!DesktopConfig::parse("{}").unwrap().eco());
+        assert!(DesktopConfig::parse(r#"{"eco":true,"eco_asked":true,"port":8782}"#).unwrap().eco());
+        assert!(!webview_args(false).contains("--disable-gpu"));
+        assert!(!webview_args(true).contains("--disable-gpu")); // terukur lebih boros RAM
+        assert!(webview_args(false).contains("--in-process-gpu") && webview_args(false).contains("--enable-low-end-device-mode"));
+        assert!(webview_args(false).contains("msSmartScreenProtection")); // argumen bawaan Tauri tidak hilang
     }
 }

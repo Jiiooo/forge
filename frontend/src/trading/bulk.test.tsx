@@ -147,7 +147,7 @@ describe('TradeTabs + Bulk', () => {
     render(<TradeTabs accountId="ex1" state={state()} digits={() => 2} display={(s) => s} canTrade={over.canTrade ?? true}
                       bulkLock={over.bulkLock} chartSymbol="XAUUSD" accountsPanel={<div />} />)
 
-  it('klik kanan baris membuka menu dengan jumlah; pilihan membuka dialog tanpa mengirim', () => {
+  it('klik kanan baris membuka menu dengan jumlah; pilihan membuka dialog tanpa mengirim', async () => {
     const bulk = vi.spyOn(api, 'bulk')
     tabs()
     const row = screen.getByText('EURUSD').closest('tr')!
@@ -155,7 +155,7 @@ describe('TradeTabs + Bulk', () => {
     expect(screen.getByRole('menu', { name: 'Bulk Operations' })).toBeTruthy()
     fireEvent.click(screen.getByText('Simbol EURUSD'))
     fireEvent.click(screen.getByText('Tutup posisi EURUSD (1)'))
-    expect(screen.getByText('Tutup 1 posisi')).toBeTruthy()
+    expect(await screen.findByText('Tutup 1 posisi')).toBeTruthy() // dialog dimuat malas (T16-2)
     expect(bulk).not.toHaveBeenCalled()
   })
 

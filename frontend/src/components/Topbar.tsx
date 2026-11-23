@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { TIMEFRAMES, type Account, type Health, type Tf } from '../api'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Fullscreen, Shrink, SlidersHorizontal, BookOpen } from 'lucide-react'
+import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Leaf, Fullscreen, Shrink, SlidersHorizontal, BookOpen } from 'lucide-react'
 import type { ChartType, ThemePref } from '../store'
 import { ChartTypeFavs, ChartTypeMenu } from '../chart/ChartTypeMenu'
 import { SnapshotMenu, type SnapshotInfo } from '../chart/SnapshotMenu'
@@ -14,10 +14,11 @@ const DOT: Record<string, string> = {
 const THEME_ITEMS: [ThemePref, string, typeof Sun][] = [['system', 'Sistem', Monitor], ['dark', 'Gelap', Moon], ['light', 'Terang', Sun]]
 
 /** Menu ⚙: tema, peta simbol, keluar. Keyboard: panah/Home/End, Esc menutup, klik di luar menutup. */
-function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenChartSettings, onOpenSymbolMap, onLogout, open, onOpen }: {
+function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenChartSettings, onOpenSymbolMap, onLogout, open, onOpen, eco }: {
   open: boolean; onOpen: (v: boolean) => void
   theme: ThemePref; onTheme: (t: ThemePref) => void; candleTimer: boolean; onCandleTimer: (on: boolean) => void
   onOpenChartSettings: () => void; onOpenSymbolMap: () => void; onLogout: () => void
+  eco?: EcoMenu
 }) {
   const setOpen = onOpen
   const [pos, setPos] = useState<{ top: number; right: number }>({ top: 46, right: 8 })
@@ -66,6 +67,15 @@ function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenChartS
                   title="Hitung mundur sampai bar tutup, di bawah label harga">
             <Timer size={14} aria-hidden /><span className="grow">Timer candle</span>{candleTimer && <Check size={14} aria-hidden />}
           </button>
+          {eco && (
+            <>
+              <button role="menuitemcheckbox" aria-checked={eco.on} className="menu-item" onClick={() => eco.onToggle(!eco.on)}
+                      title="Membuat Forge lebih ringan di laptop dengan RAM kecil">
+                <Leaf size={14} aria-hidden /><span className="grow">Mode hemat untuk laptop ringan</span>{eco.on && <Check size={14} aria-hidden />}
+              </button>
+              <div className="menu-note muted">Gerakan layar dimatikan, maksimal 2 chart, dan harga diperbarui sedikit lebih jarang.{eco.restart ? ' Tutup lalu buka Forge lagi supaya jeda harga ikut berubah.' : ''}</div>
+            </>
+          )}
           <button role="menuitem" className="menu-item" onClick={run(onOpenChartSettings)} title="Warna, grid, skala, watermark, zona waktu">
             <SlidersHorizontal size={14} aria-hidden /><span className="grow">Pengaturan chart…</span>
           </button>
@@ -81,6 +91,9 @@ function SettingsMenu({ theme, onTheme, candleTimer, onCandleTimer, onOpenChartS
     </div>
   )
 }
+
+/** Sakelar Mode hemat di menu ⚙ (hanya ada di aplikasi desktop). */
+export interface EcoMenu { on: boolean; restart: boolean; onToggle: (on: boolean) => void }
 
 interface Props {
   accounts: Account[]
@@ -115,6 +128,7 @@ interface Props {
   onFocus: () => void
   layoutMenu?: ReactNode            // T13C-2
   gridPicker?: ReactNode            // T13A-2: pemilih grid multi-chart (disembunyikan di HP lewat CSS)
+  eco?: EcoMenu                     // T16-2
 }
 
 export function Topbar(p: Props) {
@@ -154,7 +168,7 @@ export function Topbar(p: Props) {
         {p.focusOn ? <Shrink size={14} aria-hidden /> : <Fullscreen size={14} aria-hidden />}
         <span className="hide-m keep-d"> {p.focusOn ? 'Keluar' : 'Layar penuh'}</span>
       </button>
-      <SettingsMenu open={p.settingsOpen} onOpen={p.onSettingsOpen} theme={p.theme} onTheme={p.onTheme} candleTimer={p.candleTimer} onCandleTimer={p.onCandleTimer} onOpenChartSettings={p.onOpenChartSettings} onOpenSymbolMap={p.onOpenSymbolMap} onLogout={p.onLogout} />
+      <SettingsMenu open={p.settingsOpen} onOpen={p.onSettingsOpen} theme={p.theme} onTheme={p.onTheme} candleTimer={p.candleTimer} onCandleTimer={p.onCandleTimer} onOpenChartSettings={p.onOpenChartSettings} onOpenSymbolMap={p.onOpenSymbolMap} onLogout={p.onLogout} eco={p.eco} />
       </div>
     </header>
   )
