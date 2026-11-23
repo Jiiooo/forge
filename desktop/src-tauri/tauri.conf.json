@@ -1,7 +1,7 @@
 {
   "productName": "Forge",
   "mainBinaryName": "Forge",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "identifier": "id.forge.desktop",
   "build": {
     "frontendDist": "../ui"
