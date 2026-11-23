@@ -44,3 +44,5 @@ Dikerjakan 2026-11-23 (Sonnet). Tidak menyentuh kode order, data/instalasi pengg
 **Catatan untuk reviewer**: (1) `bucketStart` replay membagi epoch UTC untuk TF jam, jadi H4/H6/H8/H12 di replay belum sejajar awal hari jam broker (H4 sudah begitu sebelumnya); perbaikan cocok di T17-2 (`aggregate()`). (2) Uji tampilan HP (lembar pilihan TF) belum dilakukan, hanya CSS. (3) Header chart KLineChart menampilkan angka periode saja ("· 2"), perilaku lama. (4) Terminal salinan di scratch (login demo) mungkin masih berjalan; server uji 8782 milik sesi ini.
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-23: **LULUS.** Satu sumber `shared/timeframes.json` + tes tanpa literal; candle 5 TF baru identik dengan `copy_rates`; favorit tersimpan; bundel +4,8 KB; kode order tidak disentuh. Catatan (1) pindah ke T17-2: replay `bucketStart` TF jam belum sejajar awal hari jam broker, diselesaikan bersama `aggregate()`. Sisa: uji HP fisik lembar TF (TODOS).
