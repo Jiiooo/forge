@@ -277,3 +277,8 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - Ukur efek `MemoryUsageTargetLevel` (jendela diminimalkan) dan Mode hemat di laptop spek rendah sungguhan; uji HP untuk dialog tawaran Mode hemat.
 - Bila chart berkedip/blank di laptop pengguna: hapus `WEBVIEW_LEAN_ARGS` (`--in-process-gpu --enable-low-end-device-mode`) di `desktop/src-tauri/src/config.rs`.
 - Opsional: impor malas `mt5ind`/bots di server (±3 MB) dan batas bar per chart; tidak dikerjakan karena tidak sepadan.
+
+### Ikon desktop Forge kosong/generik di laptop pengguna (2026-11-23)
+**What:** Explorer di laptop pengguna (layar 125%) tidak menampilkan ikon dari file `.ico`/`.exe` yang ada di `%LOCALAPPDATA%`/`%APPDATA%` (termasuk Forge.exe 0.17.1 dan salinan ikon Discord), padahal file yang sama tampil benar dari `%USERPROFILE%`. Ikon PNG-only di `icon.ico` lama juga gagal, dan sudah diganti dengan entri BMP (0.17.1). Penyebab di folder AppData belum ketemu; ACL, cache ikon, dan sandbox sudah disingkirkan.
+**Solusi sementara (dipasang manual 2026-11-23):** ikon disalin ke `%USERPROFILE%\.forge\forge.ico`, dan shortcut Desktop/Start Menu memakai `IconLocation` itu. Terbukti tampil benar.
+**Untuk installer:** hook post-install menyalin ikon ke `%USERPROFILE%\.forge\forge.ico` lalu menyetel ikon shortcut ke file itu. Uninstall menghapusnya.
