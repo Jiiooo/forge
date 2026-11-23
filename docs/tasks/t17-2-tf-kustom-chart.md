@@ -57,3 +57,5 @@ Penyejajaran tidak bisa dibuat cocok dengan MT5, atau butuh keputusan pengguna.
 5. Tidak ada uji HP fisik untuk form "Buat timeframe sendiri" (menu bisa terpotong di layar pendek tapi bisa di-scroll).
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-23: **LULUS.** pytest 1174 dan Vitest 823 dijalankan ulang, lulus. `aggregate()` murni, sejajar awal hari jam broker, D<n> dari epoch, tanpa kotak kosong; pembanding nyata H2/H4/M10/M2 identik dengan terminal. Kode order tidak disentuh. Batas 1-5 di Laporan diterima: offset non-nol belum diuji di broker nyata dan timer di kotak terakhir hari (TODOS); alert/bot lanjut di T17-3.
