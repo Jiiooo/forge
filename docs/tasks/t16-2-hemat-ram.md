@@ -67,3 +67,5 @@ Target S1 < 450 MB: **tercapai** pada hitungan tugas (WebView2 + Python + Forge.
 **Sisa**: (1) efek MemoryUsageTargetLevel dan laptop sungguhan belum terukur; (2) uji HP dialog tawaran Mode hemat tertunda; (3) "S2" bukan 2 akun; (4) `--enable-low-end-device-mode` dan `--in-process-gpu` bukan flag yang didokumentasikan Microsoft; bila di laptop pengguna chart berkedip/blank, hapus konstanta `WEBVIEW_LEAN_ARGS` di `config.rs`.
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-23: **LULUS.** RAM S1 680 jadi 438 MB WS (180 MB PWS), target tercapai dan diukur dengan skrip yang sama. Penyimpangan diterima karena didukung angka: Mode hemat tidak mematikan GPU (`--disable-gpu` justru menaikkan WS), batas bar dan impor malas Python tidak dikerjakan (hemat kecil). Kode order tidak berubah; `tahap2_check` 15/15. Risiko yang dicatat: dua flag WebView2 tidak resmi. Bila chart berkedip atau kosong di laptop pengguna, buang `WEBVIEW_LEAN_ARGS`. Setelah dipasang pengguna: shortcut desktop sempat berikon generik karena cache ikon Windows. Opus menyetel `IconLocation` ke `Forge.exe,0` dan menyegarkan cache.
