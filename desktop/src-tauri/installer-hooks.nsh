@@ -20,3 +20,10 @@
   RMDir /r "$INSTDIR\frontend"
   RMDir /r "$INSTDIR\shared"
 !macroend
+
+; Ikon desktop (2026-11-23, TODOS "Ikon desktop Forge kosong"): launcher menyalin forge.ico ke %USERPROFILE%\.forge
+; dan menyetel ikon shortcut Forge ke sana (Explorer pengguna tidak menampilkan ikon dari AppData). Uninstall membersihkannya.
+!macro NSIS_HOOK_POSTUNINSTALL
+  Delete "$PROFILE\.forge\forge.ico"
+  RMDir "$PROFILE\.forge"
+!macroend

@@ -1,7 +1,7 @@
 {
   "productName": "Forge",
   "mainBinaryName": "Forge",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "identifier": "id.forge.desktop",
   "build": {
     "frontendDist": "../ui"
@@ -35,7 +35,8 @@
       "../bundle/runtime": "runtime",
       "../bundle/backend": "backend",
       "../bundle/frontend": "frontend",
-      "../bundle/shared": "shared"
+      "../bundle/shared": "shared",
+      "icons/icon.ico": "forge.ico"
     }
   }
 }

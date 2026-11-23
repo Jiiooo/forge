@@ -32,6 +32,26 @@ if ($DataDirArg) {
     $env:FORGE_METRICS = Join-Path $DataDir 'metrics'
 }
 if ($isBundle -and (Test-Path $frontendDist)) { $env:FORGE_FRONTEND = (Resolve-Path $frontendDist).Path }
+# Ikon desktop (TODOS "Ikon desktop Forge kosong"): Explorer pengguna tidak menampilkan ikon dari file di AppData, tetapi tampil
+# dari folder profil. Salin forge.ico ke %USERPROFILE%\.forge dan arahkan shortcut Forge ke sana. Gagal = diam (hanya kosmetik).
+if ($isBundle -and -not $DryRun) {
+    try {
+        $icoSrc = Join-Path $backend '..\forge.ico'
+        if (Test-Path $icoSrc) {
+            $icoDir = Join-Path $env:USERPROFILE '.forge'; $ico = Join-Path $icoDir 'forge.ico'
+            New-Item -ItemType Directory -Force -Path $icoDir | Out-Null
+            if (-not (Test-Path $ico) -or (Get-FileHash $ico).Hash -ne (Get-FileHash $icoSrc).Hash) { Copy-Item $icoSrc $ico -Force }
+            $exe = (Resolve-Path (Join-Path $backend '..\Forge.exe') -ErrorAction SilentlyContinue).Path
+            $wsh = New-Object -ComObject WScript.Shell
+            foreach ($lnk in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) | ForEach-Object { Join-Path $_ 'Forge.lnk' }) {
+                if (-not (Test-Path $lnk)) { continue }
+                $s = $wsh.CreateShortcut($lnk)
+                if ($exe -and $s.TargetPath -ne $exe) { continue }   # hanya shortcut milik instalasi ini
+                if ($s.IconLocation -ne "$ico,0") { $s.IconLocation = "$ico,0"; $s.Save() }
+            }
+        }
+    } catch { }
+}
 $profileDir = Join-Path $dataDir 'desktop-profile'
 $logFile = Join-Path $dataDir ("launcher-server-$Port.log")
 $url = "http://127.0.0.1:$Port"
