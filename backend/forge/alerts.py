@@ -20,7 +20,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import indicators, mt5ind
-from .bar_history import HIST_KEEP, MT5_WINDOW, TF_MS, BarHistory
+from .bar_history import HIST_KEEP, MT5_WINDOW, BarHistory
+from .timeframes import TF_MS
 
 log = logging.getLogger("forge.alerts")
 
@@ -166,7 +167,7 @@ def validate_message(v: Any) -> str:
 
 def validate_ref_indicator(ref: Any, cond: str) -> dict:
     """Validasi `ref` alert indikator: {ind, n, tf, value?}. RSI wajib `value`; MA dibandingkan dengan close."""
-    from .protocol import TIMEFRAMES
+    from .timeframes import TIMEFRAMES
     if not isinstance(ref, dict):
         raise AlertError("ref indikator wajib objek")
     ind, n, tf = ref.get("ind"), ref.get("n"), ref.get("tf")
@@ -230,7 +231,7 @@ def _value_buffer(spec: dict, key: Any) -> str:
 
 def validate_ref_mt5(ref: Any, cond: str) -> dict:
     """Validasi ref alert indikator MT5: {type, inputs, tf, buffer, op, value?|other?|color?}. Input dinormalisasi."""
-    from .protocol import TIMEFRAMES
+    from .timeframes import TIMEFRAMES
     if not isinstance(ref, dict):
         raise AlertError("ref indikator wajib objek")
     spec, inputs = _mt5_spec(ref.get("type"), ref.get("inputs"))
@@ -285,7 +286,7 @@ def validate_line(v: Any) -> str:
 
 def drawing_ref(drawing: dict, tf: Any, line: Any) -> dict:
     """Bentuk `ref` alert gambar dari baris gambar (salinan titik). Alat tidak didukung/titik kurang → AlertError."""
-    from .protocol import TIMEFRAMES
+    from .timeframes import TIMEFRAMES
     tool = drawing["tool"]
     if tool not in DRAWING_TOOLS:
         raise AlertError("Alat gambar ini belum bisa dipasangi alert")

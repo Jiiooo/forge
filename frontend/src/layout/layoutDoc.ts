@@ -1,6 +1,6 @@
 // Dokumen layout tersimpan (Tahap 10, D10-1). `active` (slot/layout aktif) sengaja TIDAK ada di sini (E10-3):
 // itu state per perangkat, bukan isi layout yang di-autosave.
-import { TIMEFRAMES, type Tf } from '../api'
+import { isTf as isKnownTf, type Tf } from '../timeframes'
 import {
   DEFAULT_PREFS, normalizeIndicators, normalizeLayout as normalizePanels,
   type ChartType, type IndicatorInstance, type LayoutPrefs, type UiPrefs,
@@ -35,7 +35,7 @@ export interface LayoutDoc {
 }
 
 const DEFAULT_SYNC: LayoutSync = { crosshair: false, symbol: false, tf: false, time: false }
-const isTf = (x: unknown): x is Tf => (TIMEFRAMES as readonly string[]).includes(x as string)
+const isTf = isKnownTf
 
 export function normalizeSlot(raw: unknown, fallbackId: string): ChartSlot | null {
   if (!raw || typeof raw !== 'object') return null

@@ -109,8 +109,8 @@ class FakeMT5:
         return SimpleNamespace(bid=p, ask=round(p + 0.0002, 5), time=int(t), time_msc=int(t * 1000))
 
     def _bars(self, end_server_s: float, tf: str, count: int) -> list[dict]:
-        step = {"M1": 60, "M5": 300, "M15": 900, "M30": 1800, "H1": 3600, "H4": 14400,
-                "D1": 86400, "W1": 604800, "MN1": 2592000}[tf]
+        from forge.timeframes import tf_ms
+        step = 2592000 if tf == "MN1" else tf_ms(tf) // 1000
         last = int(end_server_s // step * step)
         out = []
         for i in range(count):

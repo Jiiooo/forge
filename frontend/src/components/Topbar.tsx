@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { TIMEFRAMES, type Account, type Health, type Tf } from '../api'
+import type { Account, Health, Tf } from '../api'
+import { TfPicker } from './TfPicker'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Search, Sigma, BellRing, Rewind, Settings, LogOut, Monitor, Moon, Sun, Map as MapIcon, Check, Timer, Leaf, Fullscreen, Shrink, SlidersHorizontal, BookOpen } from 'lucide-react'
 import type { ChartType, ThemePref } from '../store'
@@ -104,6 +105,8 @@ interface Props {
   onOpenSymbol: () => void
   tf: Tf
   onTf: (tf: Tf) => void
+  tfFavs: Tf[]
+  onToggleTfFav: (tf: Tf) => void
   chartType: ChartType
   onChartType: (t: ChartType) => void
   chartTypeFavs: ChartType[]
@@ -147,11 +150,7 @@ export function Topbar(p: Props) {
         </select>
       </label>
       <button className="btn btn--ghost btn--sm sym" onClick={p.onOpenSymbol} title="Cari simbol"><Search size={14} aria-hidden /> <b>{p.symbolLabel}</b></button>
-      <div className="tfs seg-ctl" role="group" aria-label="Timeframe">
-        {TIMEFRAMES.map((t) => (
-          <button key={t} className={t === p.tf ? 'on' : ''} aria-pressed={t === p.tf} onClick={() => p.onTf(t)}>{t}</button>
-        ))}
-      </div>
+      <TfPicker value={p.tf} favorites={p.tfFavs} onChange={p.onTf} onToggleFav={p.onToggleTfFav} />
       <ChartTypeMenu value={p.chartType} favorites={p.chartTypeFavs} onChange={p.onChartType} onToggleFav={p.onToggleChartTypeFav} />
       <ChartTypeFavs value={p.chartType} favorites={p.chartTypeFavs} onChange={p.onChartType} />
       <button className="btn btn--ghost btn--sm" onClick={p.onOpenIndicators} title="Indikator" aria-label="Indikator"><Sigma size={14} aria-hidden /><span className="hide-m"> Indikator</span></button>

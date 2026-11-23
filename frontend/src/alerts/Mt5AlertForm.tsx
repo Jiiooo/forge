@@ -5,7 +5,9 @@ import { summary } from '../components/IndicatorDialog'
 import { Mt5Picker } from './Mt5Picker'
 import { defaultInputs, normalizeInputs, specOf, SPECS } from '../indicators/mt5/specs'
 import type { IndicatorInstance, IndicatorSpec, Inputs, InputValue } from '../indicators/mt5/types'
-import { ALERT_TFS, colorName, MAX_MESSAGE, mt5BufferText } from './alertLines'
+import { TfSelect } from '../components/TfSelect'
+import { isTf } from '../timeframes'
+import { colorName, MAX_MESSAGE, mt5BufferText } from './alertLines'
 import { Button } from '../components/Button'
 
 /** Sama dengan ABSOLUTE_LEVEL_TYPES / ABSOLUTE_MSG di backend/forge/alerts.py (R6). */
@@ -87,7 +89,7 @@ export function Mt5AlertForm({ accountId, symbol, chartTf, instance, instances, 
   const init = (instance && specOf(instance.type)) || SPECS.find((s) => s.type === 'MT5_RSI') || SPECS[0]
   const [type, setType] = useState(init.type)
   const [inputs, setInputs] = useState<Inputs>(instance ? normalizeInputs(init, instance.inputs) : defaultInputs(init))
-  const [tf, setTf] = useState<string>((ALERT_TFS as readonly string[]).includes(chartTf) ? chartTf : 'H1')
+  const [tf, setTf] = useState<string>(isTf(chartTf) ? chartTf : 'H1')
   const [buffer, setBuffer] = useState(valueBuffers(init)[0].key)
   const [op, setOp] = useState<Mt5AlertOp>('cross_value')
   const [cond, setCond] = useState<AlertCond>('cross')
@@ -152,9 +154,7 @@ export function Mt5AlertForm({ accountId, symbol, chartTf, instance, instances, 
           <Mt5Picker type={type} spec={spec} inputs={inputs} ariaLabel="Indikator alert" onType={pickType} onInput={setInput} />
         )}
       <label>Timeframe
-        <select value={tf} aria-label="Timeframe indikator" onChange={(e) => setTf(e.target.value)}>
-          {ALERT_TFS.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
+        <TfSelect value={tf} ariaLabel="Timeframe indikator" onChange={setTf} />
       </label>
       <label>Kondisi
         <select value={effOp} aria-label="Jenis kondisi" onChange={(e) => setOp(e.target.value as Mt5AlertOp)}>

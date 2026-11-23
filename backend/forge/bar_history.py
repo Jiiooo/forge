@@ -15,13 +15,13 @@ import logging
 import threading
 from typing import Any, Awaitable, Callable
 
+from .timeframes import TF_MS
+
 log = logging.getLogger("forge.bars")
 
 HIST_KEEP = 5000                      # bar tutup yang disimpan per kunci: alert gambar + indikator lama memakai semuanya (R7)
 MT5_WINDOW = 2000                     # jendela hitung alert MT5 dan bot: slice bar tutup terakhir (R5)
 HIST_BARS = MT5_WINDOW
-TF_MS = {"M1": 60_000, "M5": 300_000, "M15": 900_000, "M30": 1_800_000, "H1": 3_600_000, "H4": 14_400_000,
-         "D1": 86_400_000, "W1": 604_800_000, "MN1": 2_678_400_000}
 
 Key = tuple[str, str, str]
 

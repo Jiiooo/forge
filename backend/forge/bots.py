@@ -25,7 +25,8 @@ from typing import Any, Awaitable, Callable
 
 from .bar_history import HIST_BARS, BarHistory, HistoryError  # noqa: F401  (HIST_BARS: R5, 2000 bar)
 from .orders import comment_for
-from .protocol import TIMEFRAMES, State
+from .protocol import State
+from .timeframes import TIMEFRAMES
 from .supervisor import KEY_BLOCK_PREFIX
 from .strategies import Context, Intent, StrategyError, make, names as strategy_names
 

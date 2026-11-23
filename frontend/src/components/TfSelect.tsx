@@ -1,0 +1,14 @@
+import { TF_GROUPS, tfLabel, type Tf } from '../timeframes'
+
+/** Dropdown timeframe bergrup (Menit / Jam / Hari), dipakai di form alert dan tempat lain yang butuh memilih TF. */
+export function TfSelect({ value, onChange, ariaLabel }: { value: Tf; onChange: (tf: Tf) => void; ariaLabel: string }) {
+  return (
+    <select value={value} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value)}>
+      {TF_GROUPS.map((g) => (
+        <optgroup key={g.group} label={g.group}>
+          {g.tfs.map((t) => <option key={t} value={t}>{t} · {tfLabel(t)}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  )
+}

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { TIMEFRAMES, type Tf } from '../api'
+import { TF_GROUPS, TIMEFRAMES, type Tf } from '../timeframes'
 import { Modal } from '../components/Modal'
 import { toolById } from './catalog'
 import type { Drawing } from './store'
@@ -74,8 +74,12 @@ export function PropsDialog({ d, onSave, onClose }: { d: Drawing; onSave: (patch
       </div>
       {!allTf && (
         <div className="tf-grid" role="group" aria-label="Timeframe yang menampilkan gambar">
-          {TIMEFRAMES.map((tf) => (
-            <label key={tf} className="op-check"><input type="checkbox" checked={tfs.includes(tf)} onChange={() => toggle(tf)} /> {tf}</label>
+          {TF_GROUPS.map((g) => (
+            <div key={g.group} className="tf-group"><span className="muted small">{g.group}</span>
+              {g.tfs.map((tf) => (
+                <label key={tf} className="op-check"><input type="checkbox" checked={tfs.includes(tf)} onChange={() => toggle(tf)} /> {tf}</label>
+              ))}
+            </div>
           ))}
         </div>
       )}

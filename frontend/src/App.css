@@ -97,7 +97,13 @@ input, select { font: inherit; color: var(--text); background: var(--panel2); bo
 .drawing-hint { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px 4px 10px; font-size: 12px; }
 .drawing-hint button { padding: 4px 10px; }
 .draw-fab { display: none; }
-.tf-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px 10px; margin: 0 0 8px 80px; }
+.tf-grid { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px 80px; }
+.tf-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.tf-group > .muted { width: 48px; }
+.tf-menu { max-height: min(78vh, 640px); overflow-y: auto; min-width: 230px; }
+.tf-menu-title { padding: var(--sp-1) var(--sp-2); font-size: 11px; color: var(--text-subtle); text-transform: uppercase; letter-spacing: .04em; }
+.tf-cur { display: none; font-weight: 600; }
+@media (max-width: 820px) { .tf-favs { display: none; } .tf-cur { display: inline; } }
 /* pohon objek */
 .objtree { padding: 4px 0; }
 .obj-row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; cursor: pointer; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { effectiveTfFavorites, toggleTfFavorite } from './components/TfPicker'
 import { api, live, setUnauthorizedHandler, type Account, type Health, type SymbolRow, type Tf, type TradeSettings } from './api'
 import { Login } from './Login'
 import { usePrefs, DEFAULT_PREFS, type UiPrefs } from './store'
@@ -473,6 +474,8 @@ function Main({ onLogout }: { onLogout: () => void }) {
         onAccount={(id) => updatePrefs((p) => ({ ...p, account: id }))}
         symbolLabel={display(per.symbol)} onOpenSymbol={() => setDialog('symbol')}
         tf={per.tf} onTf={(tf) => setPer({ tf })}
+        tfFavs={effectiveTfFavorites(prefs.tfFavorites)}
+        onToggleTfFav={(tf) => updatePrefs((p) => ({ ...p, tfFavorites: toggleTfFavorite(effectiveTfFavorites(p.tfFavorites), tf) }))}
         chartType={prefs.chartType} onChartType={(chartType) => updatePrefs((p) => ({ ...p, chartType }))}
         chartTypeFavs={prefs.chartTypeFavorites ?? []}
         onToggleChartTypeFav={(t) => updatePrefs((p) => ({ ...p, chartTypeFavorites: toggleFavorite(p.chartTypeFavorites ?? [], t) }))}

@@ -101,7 +101,7 @@ def test_validate_color_buffer_resolution():
 
 
 @pytest.mark.parametrize("over", [
-    {"type": "MT5_NOPE"}, {"type": 5}, {"buffer": "XYZ"}, {"op": "aneh"}, {"tf": "M2"}, {"inputs": "x"},
+    {"type": "MT5_NOPE"}, {"type": 5}, {"buffer": "XYZ"}, {"op": "aneh"}, {"tf": "M7"}, {"inputs": "x"},
     {"value": "1"}, {"value": float("nan")}, {"value": True}, {"buffer": "COLOR"},
     {"op": "cross_buffer", "other": None}, {"op": "cross_buffer", "other": {"buffer": "MAIN"}},
     {"op": "cross_buffer", "other": {"buffer": "NOPE"}}, {"op": "cross_buffer", "other": {"type": "MT5_NOPE", "buffer": "X"}},

@@ -1,6 +1,7 @@
 // Pengendali bar replay (Tahap 4 T3): murni, tanpa React/kanvas. Menyimpan bar TF dasar + kursor, dan menyajikan bar
 // TF mana pun hingga kursor (bar terakhir parsial untuk TF lebih besar). Invarian: tidak ada bar dengan timestamp > kursor.
-import type { Tf } from '../api'
+import type { Tf } from '../timeframes'
+import { tfMs } from '../timeframes'
 
 export interface RBar { timestamp: number; open: number; high: number; low: number; close: number; volume: number }
 /** Ambil maks `limit` bar TF `tf` terbaru dengan waktu buka <= `to` (UTC ms); naik menurut waktu. */
@@ -12,18 +13,14 @@ export const SPEEDS = [0.5, 1, 2, 3, 5, 10] as const
 export const CONTEXT_BARS = 1000
 export const LOAD_BLOCK = 2000
 export const AHEAD_MIN = 500
-const MIN = 60_000
 const DAY = 86_400_000
-const TF_MS: Record<Tf, number> = {
-  M1: MIN, M5: 5 * MIN, M15: 15 * MIN, M30: 30 * MIN, H1: 60 * MIN, H4: 240 * MIN, D1: DAY, W1: 7 * DAY, MN1: 31 * DAY,
-}
-export const tfMs = (tf: Tf) => TF_MS[tf]
+export { tfMs }
 
 /** Awal periode TF yang memuat `ts` (UTC): M1…H4 pembagian epoch, D1 hari UTC, W1 Senin UTC, MN1 awal bulan UTC. */
 export function bucketStart(ts: number, tf: Tf): number {
   if (tf === 'MN1') { const d = new Date(ts); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) }
   if (tf === 'W1') { const days = Math.floor(ts / DAY); return (days - ((days + 3) % 7)) * DAY }  // 1 Jan 1970 = Kamis
-  const p = TF_MS[tf]
+  const p = tfMs(tf)
   return Math.floor(ts / p) * p
 }
 
@@ -182,7 +179,7 @@ export class ReplayController {
     return nb
   }
   /** TF yang bisa disajikan tanpa memuat ulang: sama dengan atau lebih besar dari TF dasar. */
-  canServe(tf: Tf): boolean { return this.active && tfMs(tf) >= tfMs(this.baseTf) }
+  canServe(tf: Tf): boolean { return this.active && tfMs(tf) >= tfMs(this.baseTf) && (tf === 'MN1' || tf === 'W1' || tfMs(tf) % tfMs(this.baseTf) === 0) }
 
   /** Semua bar yang terlihat pada TF `tf` (kosong bila TF lebih kecil dari TF dasar: panggil `rebase` dulu). */
   visibleBars(tf: Tf): RBar[] {

@@ -1,6 +1,6 @@
 import { emitCrosshair, emitTime, registerChart } from '../layout/syncBus'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { dispose, init, type Chart, type KLineData, type OverlayEvent, type Period } from 'klinecharts'
+import { dispose, init, type Chart, type KLineData, type OverlayEvent } from 'klinecharts'
 import { api, live, newClientId, sendCommand, type Bar, type Health, type PendingOrder, type Position, type Tf } from '../api'
 import type { ChartType, IndicatorInstance } from '../store'
 import { defOf } from '../chart/chartTypes'
@@ -19,17 +19,13 @@ import { benchCount, runBench, type BenchResult } from '../drawing/bench'
 import type { CursorMode } from '../drawing/catalog'
 import type { ReplaySource } from '../replay/useReplay'
 import { useResolvedTheme } from '../theme'
+import { tfPeriod } from '../timeframes'
 import { STALE_AFTER_MS, barCloseMs, formatCountdown, updateSkew } from '../chart/candleTimer'
 import { X } from 'lucide-react'
 import { overlayRightClickRecent, priceAt } from '../chart/chartMenuLogic'
 import { attachLongPress } from '../chart/useLongPress'
 import { backgroundCss, extraSettings, mergeStyles, watermarkText, type ChartSettings } from '../chart/chartSettings'
 
-const PERIOD: Record<Tf, Period> = {
-  M1: { type: 'minute', span: 1 }, M5: { type: 'minute', span: 5 }, M15: { type: 'minute', span: 15 },
-  M30: { type: 'minute', span: 30 }, H1: { type: 'hour', span: 1 }, H4: { type: 'hour', span: 4 },
-  D1: { type: 'day', span: 1 }, W1: { type: 'week', span: 1 }, MN1: { type: 'month', span: 1 },
-}
 const CANDLE_PANE = 'candle_pane'
 const RIGHT_MARGIN_PX = 80   // sama dengan bawaan KLineChart
 
@@ -168,7 +164,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
     appliedRef.current = new Map()
     applyIndicators(chart, latest.current.indicators, appliedRef.current)
     chart.setSymbol({ ticker: symbol, pricePrecision: extraSettings(settingsRef.current ?? {}).pricePrecision ?? digits, volumePrecision: 0 })
-    chart.setPeriod(PERIOD[tf])
+    chart.setPeriod(tfPeriod(tf))
     let unsub: (() => void) | undefined
     const rp = replayRef.current
     resetSeen.current = rp?.resetKey ?? -1

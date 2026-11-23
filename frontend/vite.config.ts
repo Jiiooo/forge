@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   server: {
+    fs: { allow: ['..'] },   // shared/*.json di luar folder frontend
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,

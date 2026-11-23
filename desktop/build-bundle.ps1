@@ -51,6 +51,7 @@ New-Item -ItemType Directory -Force (Join-Path $out 'frontend') | Out-Null
 Copy-Item (Join-Path $repo 'frontend\dist') (Join-Path $out 'frontend\dist') -Recurse
 New-Item -ItemType Directory -Force (Join-Path $out 'shared') | Out-Null
 Copy-Item (Join-Path $repo 'shared\mt5_specs.json') (Join-Path $out 'shared')
+Copy-Item (Join-Path $repo 'shared\timeframes.json') (Join-Path $out 'shared')
 
 # Pangkas: bin/, tests/ paket, cache, stub tipe.
 Remove-Item (Join-Path $sp 'bin') -Recurse -Force -ErrorAction SilentlyContinue

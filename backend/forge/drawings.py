@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .protocol import TIMEFRAMES
+from .timeframes import TIMEFRAMES
 
 MAX_PER_SYMBOL = 2000
 MAX_POINTS = 200

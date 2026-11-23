@@ -190,8 +190,8 @@ export function newClientId(): string {
   return Array.from(b, (x) => chars[x % chars.length]).join('')
 }
 
-export const TIMEFRAMES = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN1'] as const
-export type Tf = (typeof TIMEFRAMES)[number]
+export { TIMEFRAMES, type Tf } from './timeframes'
+import type { Tf } from './timeframes'
 
 export interface LayoutMeta { id: string; name: string; version: number; updated_at: number }
 export interface ServerLayout extends LayoutMeta { doc: unknown; created_at: number }

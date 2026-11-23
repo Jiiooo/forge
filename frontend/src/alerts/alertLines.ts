@@ -105,7 +105,6 @@ export function checkDraft(priceText: string, message: string): DraftCheck {
   return { price, error: null }
 }
 
-export const ALERT_TFS = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN1'] as const
 export type IndKind = 'rsi' | 'sma' | 'ema'
 
 export interface IndDraft { ind: IndKind; n: string; tf: string; value: string }

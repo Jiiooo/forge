@@ -1,0 +1,105 @@
+// Pemilih timeframe di topbar (T17-1): tombol favorit + ▾ daftar lengkap per grup (☆ = favorit) + pintasan ketik angka+huruf.
+import { createPortal } from 'react-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, Star } from 'lucide-react'
+import { DEFAULT_FAVORITES, TF_GROUPS, isTf, parseTfShortcut, tfLabel, type Tf } from '../timeframes'
+
+/** Favorit tersimpan → daftar yang dipakai; belum pernah diubah = 9 TF bawaan; nama tak dikenal dibuang. */
+export function effectiveTfFavorites(saved: readonly string[] | undefined): Tf[] {
+  if (!Array.isArray(saved)) return [...DEFAULT_FAVORITES]
+  return [...new Set(saved.filter(isTf))]
+}
+export function toggleTfFavorite(favs: readonly Tf[], tf: Tf): Tf[] {
+  return favs.includes(tf) ? favs.filter((f) => f !== tf) : [...favs, tf]
+}
+
+interface Props { value: Tf; favorites: Tf[]; onChange: (tf: Tf) => void; onToggleFav: (tf: Tf) => void }
+
+export function TfPicker({ value, favorites, onChange, onToggleFav }: Props) {
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState({ top: 46, left: 8 })
+  const btn = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const shown = favorites.includes(value) ? favorites : [...favorites, value]
+  useLayoutEffect(() => {
+    if (!open) return
+    const b = btn.current?.getBoundingClientRect()
+    if (b) setPos({ top: b.bottom + 4, left: Math.max(8, Math.min(b.left, window.innerWidth - 270)) })
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (!btn.current?.contains(t) && !menu.current?.contains(t)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus() } }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey) }
+  }, [open])
+
+  // Pintasan: ketik angka lalu huruf (mis. 2 lalu h = H2). Diabaikan saat mengetik di kolom isian.
+  const cb = useRef(onChange)
+  cb.current = onChange
+  useEffect(() => {
+    let buf = ''
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
+      const el = e.target as HTMLElement | null
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      if (/\d/.test(e.key)) {
+        buf = (buf + e.key).slice(-2)
+      } else if (buf) {
+        const tf = parseTfShortcut(buf + e.key)
+        buf = ''
+        if (tf) { e.preventDefault(); cb.current(tf) }
+      } else return
+      clearTimeout(timer)
+      timer = setTimeout(() => { buf = '' }, 1500)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('keydown', onKey); clearTimeout(timer) }
+  }, [])
+
+  return (
+    <>
+      <div className="tfs seg-ctl tf-favs" role="group" aria-label="Timeframe favorit">
+        {shown.map((t) => (
+          <button key={t} className={t === value ? 'on' : ''} aria-pressed={t === value} onClick={() => onChange(t)}>{t}</button>
+        ))}
+      </div>
+      <button ref={btn} type="button" className={`btn btn--ghost btn--sm tf-more${open ? ' on' : ''}`} aria-haspopup="menu" aria-expanded={open}
+              aria-label={`Timeframe: ${tfLabel(value)}. Buka daftar lengkap`} title="Semua timeframe (ketik angka + huruf, mis. 2 lalu H)"
+              onClick={() => setOpen(!open)}>
+        <span className="tf-cur">{value}</span><ChevronDown size={12} aria-hidden />
+      </button>
+      {open && createPortal(
+        <div className="menu tf-menu" ref={menu} role="menu" aria-label="Pilih timeframe" style={pos}>
+          {TF_GROUPS.map((g) => (
+            <div key={g.group} className="tf-menu-group" role="group" aria-label={g.group}>
+              <div className="tf-menu-title">{g.group}</div>
+              {g.tfs.map((t) => {
+                const fav = favorites.includes(t)
+                return (
+                  <div key={t} className="ctype-row">
+                    <button type="button" role="menuitemradio" aria-checked={value === t} className="menu-item grow"
+                            onClick={() => { onChange(t); setOpen(false) }}>
+                      <b>{t}</b><span className="grow muted small">{tfLabel(t)}</span>
+                      {value === t && <Check size={14} aria-hidden />}
+                    </button>
+                    <button type="button" className={`ctype-star${fav ? ' on' : ''}`} aria-pressed={fav} aria-label={`Favorit ${t}`}
+                            title={fav ? 'Hapus dari tombol cepat' : 'Jadikan tombol cepat di topbar'} onClick={() => onToggleFav(t)}>
+                      <Star size={14} aria-hidden fill={fav ? 'currentColor' : 'none'} />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}

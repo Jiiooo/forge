@@ -1,11 +1,9 @@
-import type { Tf } from '../api'
+import type { Tf } from '../timeframes'
+import { tfMs } from '../timeframes'
 
 /** Fungsi murni timer candle (T9-4): waktu tutup bar, format hitung mundur, skew jam server. */
 
 const MIN = 60_000
-const TF_MS: Record<Exclude<Tf, 'D1' | 'W1' | 'MN1'>, number> = {
-  M1: MIN, M5: 5 * MIN, M15: 15 * MIN, M30: 30 * MIN, H1: 60 * MIN, H4: 240 * MIN,
-}
 const DAY = 86_400_000
 export const SKEW_LIMIT_MS = 60_000
 export const STALE_AFTER_MS = 2 * MIN   // lewat batas ini sejak tutup bar → pasar dianggap tutup/tanpa tick
@@ -18,7 +16,7 @@ export function barCloseMs(barStart: number, tf: Tf): number {
     const d = new Date(barStart)
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)
   }
-  return barStart + TF_MS[tf]
+  return barStart + tfMs(tf)
 }
 
 const p2 = (n: number) => String(n).padStart(2, '0')

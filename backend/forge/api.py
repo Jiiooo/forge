@@ -51,7 +51,8 @@ from .orders import KINDS, CommandStore, ConflictError, ValidationError, canonic
 from .replay_store import ReplayConflict, ReplayError, ReplayStore, validate as validate_replay
 from .push import PushError, PushStore, Pusher, validate_subscription
 from .logging_setup import setup_logging
-from .protocol import AccountSpec, State, TIMEFRAMES
+from .protocol import AccountSpec, State
+from .timeframes import TIMEFRAMES
 from . import eco
 from .registry import Registry, load_accounts_file
 from .supervisor import REAL_SERVER_LOCKED, Supervisor
@@ -1701,7 +1702,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     async def preview_bot(body: dict = Body(...)) -> dict:
         """T8C-0 (F5): sinyal strategi pada 20 bar tutup terakhir. Baca-saja: tidak memanggil submit/handle_intent
         dan tidak menulis commands/bots."""
-        from .protocol import TIMEFRAMES
+        from .timeframes import TIMEFRAMES
         acc_id, symbol, tf = body.get("account_id"), body.get("symbol"), body.get("tf")
         if not isinstance(acc_id, str) or not isinstance(symbol, str) or not symbol or tf not in TIMEFRAMES                 or not isinstance(body.get("strategy"), str):
             raise HTTPException(422, "account_id, symbol, tf, strategy wajib valid")

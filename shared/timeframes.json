@@ -1,0 +1,121 @@
+{
+ "defaultFavorites": [
+  "M1",
+  "M5",
+  "M15",
+  "M30",
+  "H1",
+  "H4",
+  "D1",
+  "W1",
+  "MN1"
+ ],
+ "timeframes": [
+  {
+   "name": "M1",
+   "ms": 60000,
+   "group": "Menit"
+  },
+  {
+   "name": "M2",
+   "ms": 120000,
+   "group": "Menit"
+  },
+  {
+   "name": "M3",
+   "ms": 180000,
+   "group": "Menit"
+  },
+  {
+   "name": "M4",
+   "ms": 240000,
+   "group": "Menit"
+  },
+  {
+   "name": "M5",
+   "ms": 300000,
+   "group": "Menit"
+  },
+  {
+   "name": "M6",
+   "ms": 360000,
+   "group": "Menit"
+  },
+  {
+   "name": "M10",
+   "ms": 600000,
+   "group": "Menit"
+  },
+  {
+   "name": "M12",
+   "ms": 720000,
+   "group": "Menit"
+  },
+  {
+   "name": "M15",
+   "ms": 900000,
+   "group": "Menit"
+  },
+  {
+   "name": "M20",
+   "ms": 1200000,
+   "group": "Menit"
+  },
+  {
+   "name": "M30",
+   "ms": 1800000,
+   "group": "Menit"
+  },
+  {
+   "name": "H1",
+   "ms": 3600000,
+   "group": "Jam"
+  },
+  {
+   "name": "H2",
+   "ms": 7200000,
+   "group": "Jam"
+  },
+  {
+   "name": "H3",
+   "ms": 10800000,
+   "group": "Jam"
+  },
+  {
+   "name": "H4",
+   "ms": 14400000,
+   "group": "Jam"
+  },
+  {
+   "name": "H6",
+   "ms": 21600000,
+   "group": "Jam"
+  },
+  {
+   "name": "H8",
+   "ms": 28800000,
+   "group": "Jam"
+  },
+  {
+   "name": "H12",
+   "ms": 43200000,
+   "group": "Jam"
+  },
+  {
+   "name": "D1",
+   "ms": 86400000,
+   "group": "Hari"
+  },
+  {
+   "name": "W1",
+   "ms": 604800000,
+   "group": "Hari"
+  },
+  {
+   "name": "MN1",
+   "ms": null,
+   "calendar": true,
+   "group": "Hari"
+  }
+ ]
+}

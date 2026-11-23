@@ -232,7 +232,7 @@ def test_api_indicator_create_and_validation(api):
     assert a["kind"] == "indicator" and a["ref"] == {"ind": "sma", "n": 2, "tf": "M1"} and a["ref_side"] == -1
     bad = [
         {"ref": {"ind": "macd", "n": 2, "tf": "M1"}}, {"ref": {"ind": "sma", "n": 1, "tf": "M1"}},
-        {"ref": {"ind": "sma", "n": 501, "tf": "M1"}}, {"ref": {"ind": "sma", "n": 2, "tf": "M2"}},
+        {"ref": {"ind": "sma", "n": 501, "tf": "M1"}}, {"ref": {"ind": "sma", "n": 2, "tf": "M7"}},
         {"ref": {"ind": "rsi", "n": 14, "tf": "M1"}}, {"ref": {"ind": "rsi", "n": 14, "tf": "M1", "value": "30"}},
         {"ref": "x"}, {"kind": "aneh"},
     ]

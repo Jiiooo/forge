@@ -22,7 +22,7 @@ class State(str, Enum):
 # Status yang menghentikan loop restart sampai pengguna menekan "Coba lagi".
 TERMINAL_STATES = {State.IDENTITY_MISMATCH, State.NEEDS_LOGIN, State.FAILED}
 
-TIMEFRAMES = ("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
+from .timeframes import TIMEFRAMES  # noqa: E402,F401  (satu sumber: shared/timeframes.json)
 
 
 @dataclass(frozen=True)

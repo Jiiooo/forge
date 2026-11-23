@@ -1,6 +1,7 @@
 // Preferensi tampilan, disimpan di backend (/api/settings/ui) dengan debounce 500 ms.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, TIMEFRAMES, type Tf } from './api'
+import { api, type Tf } from './api'
+import { isTf } from './timeframes'
 import { MAX_INSTANCES, type IndicatorInstance } from './indicators/mt5/types'
 import { makeInstance, normalizeInstance, specOf } from './indicators/mt5/specs'
 import { normalizeChartSettings, normalizeTemplates, type ChartSettings, type ChartSettingTemplate } from './chart/chartSettings'
@@ -52,6 +53,7 @@ export interface UiPrefs {
   perAccount: Record<string, { symbol: string; tf: Tf }>
   chartType: ChartType
   chartTypeFavorites?: ChartType[]   // T12a: tombol cepat di topbar (maks 4)
+  tfFavorites?: string[]             // T17-1: TF tombol cepat di topbar; tidak ada = 9 TF bawaan
   indicators: IndicatorInstance[]
   indicatorNote?: 'macd'          // catatan sekali tampil: MACD lama diganti MACD gaya MT5 (dihapus saat dialog dibuka)
   drawing: DrawingPrefs
@@ -189,7 +191,7 @@ export function normalizePrefs(raw: unknown): UiPrefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<UiPrefs>
   const perAccount: UiPrefs['perAccount'] = {}
   for (const [k, v] of Object.entries(r.perAccount ?? {})) {
-    if (v && typeof v.symbol === 'string' && (TIMEFRAMES as readonly string[]).includes(v.tf)) perAccount[k] = v
+    if (v && typeof v.symbol === 'string' && isTf(v.tf)) perAccount[k] = v
   }
   const ind = normalizeIndicators(r.indicators)
   const layout = normalizeLayout(r.layout)
@@ -203,6 +205,7 @@ export function normalizePrefs(raw: unknown): UiPrefs {
     perAccount,
     chartType: isReadyType(r.chartType) ? r.chartType : DEFAULT_PREFS.chartType,
     ...(favs.length ? { chartTypeFavorites: favs } : {}),
+    ...(Array.isArray(r.tfFavorites) ? { tfFavorites: [...new Set(r.tfFavorites.filter(isTf))] } : {}),
     indicators: ind.list,
     ...(note ? { indicatorNote: 'macd' as const } : {}),
     drawing: normalizeDrawing(r.drawing),
