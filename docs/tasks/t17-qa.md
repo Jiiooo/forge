@@ -52,3 +52,5 @@ Dikerjakan 2026-11-23 (Sonnet). Server uji 8782 (DB uji, salinan terminal demo d
 **Installer**: `desktop/src-tauri/target/release/bundle/nsis/Forge_0.18.0_x64-setup.exe`, 30.734.735 byte (±29,3 MB), versi 0.18.0 di tauri.conf.json/Cargo.toml/Cargo.lock; `shared/timeframes.json` ada di `desktop/bundle/shared`. Tidak dipasang.
 
 ## Review (diisi perancang)
+
+Opus, 2026-11-23: **LULUS.** 10 butir lulus, regresi CSS strip favorit di HP diperbaiki, bundel +9,4 KB, installer 0.18.0 terbangun dengan `timeframes.json`. Sisa: uji HP fisik (TODOS). Installer dipasang Opus di laptop pengguna.
