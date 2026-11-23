@@ -288,3 +288,6 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 - **Topbar HP (lama, bukan T17):** pada lebar 375 px zona tengah topbar (akun/simbol/TF/indikator/alert/replay) hanya ±60 px dan harus digeser; perlu dilihat di HP fisik, mungkin diganti baris kedua atau menu.
 - **Slot 1 layout tanpa akun:** pada DB baru yang belum pernah memilih akun (hanya 1 akun terdaftar), `prefs.account` kosong sehingga slot 1 tidak menyimpan TF/simbol (judul sel multi-chart tetap "M15" dan TF chart 1 kembali ke M15 saat chart lain aktif). Dengan akun terisi (kasus pengguna dengan ≥2 akun) normal. Perbaikan kecil: isi `account` slot pertama saat dokumen layout dibuat/di-migrasi.
 - Sisa dari T17: uji HP fisik (lembar TF, form buat TF), replay `D<n>`/MN1 saat pasar tutup, alert garis TF kustom hingga terpicu nyata.
+
+### Ikon desktop Forge: SELESAI di 0.18.1 (2026-11-24)
+Hook `NSIS_HOOK_POSTINSTALL` (`desktop/src-tauri/installer-hooks.nsh`) menyalin `forge.ico` ke `%USERPROFILE%\.forge` dan menyetel ikon shortcut Desktop/Start Menu yang ada. Terbukti: ikon dikosongkan, installer `/S` dijalankan, ikon pulih sebelum Forge dibuka. Batas: pada pemasangan interaktif, shortcut Desktop dibuat di halaman akhir (setelah hook), jadi ikonnya baru benar setelah launcher jalan pertama kali (perilaku lama).

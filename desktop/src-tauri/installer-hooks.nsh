@@ -27,3 +27,21 @@
   Delete "$PROFILE\.forge\forge.ico"
   RMDir "$PROFILE\.forge"
 !macroend
+
+; Ikon permanen (2026-11-24): installer menulis ulang shortcut tanpa pengaturan ikon, sehingga ikon Desktop kosong sampai
+; launcher jalan pertama kali. Setelah semua file dan shortcut dibuat, salin forge.ico ke %USERPROFILE%\.forge dan arahkan
+; shortcut Forge yang ADA (Desktop dan Start Menu) ke sana. Gagal = diam (hanya kosmetik).
+!macro NSIS_HOOK_POSTINSTALL
+  IfFileExists "$INSTDIR\forge.ico" 0 forge_ico_done
+    CreateDirectory "$PROFILE\.forge"
+    ClearErrors
+    CopyFiles /SILENT "$INSTDIR\forge.ico" "$PROFILE\.forge\forge.ico"
+    IfErrors forge_ico_done 0
+    IfFileExists "$DESKTOP\Forge.lnk" 0 +3
+      CreateShortCut "$DESKTOP\Forge.lnk" "$INSTDIR\Forge.exe" "" "$PROFILE\.forge\forge.ico" 0
+      !insertmacro SetLnkAppUserModelId "$DESKTOP\Forge.lnk"
+    IfFileExists "$SMPROGRAMS\Forge.lnk" 0 +3
+      CreateShortCut "$SMPROGRAMS\Forge.lnk" "$INSTDIR\Forge.exe" "" "$PROFILE\.forge\forge.ico" 0
+      !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\Forge.lnk"
+  forge_ico_done:
+!macroend
