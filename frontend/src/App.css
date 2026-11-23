@@ -105,7 +105,8 @@ input, select { font: inherit; color: var(--text); background: var(--panel2); bo
 .tf-make { padding: var(--sp-1) var(--sp-2); display: grid; gap: var(--sp-1); }
 .tf-make-row { display: flex; gap: var(--sp-1); align-items: center; }
 .tf-cur { display: none; font-weight: 600; }
-@media (max-width: 820px) { .tf-favs { display: none; } .tf-cur { display: inline; } }
+@media (pointer: coarse) { .tf-make input, .tf-make select, .tf-make button { min-height: 40px; } }
+@media (max-width: 820px) { .tfs.tf-favs { display: none; } .tf-cur { display: inline; } }   /* .tfs.: menang atas .seg-ctl { display: inline-flex } yang ditulis lebih akhir */
 /* pohon objek */
 .objtree { padding: 4px 0; }
 .obj-row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; cursor: pointer; }

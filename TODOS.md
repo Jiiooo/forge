@@ -282,3 +282,9 @@ Mulai dengan menjalankan `/plan-eng-review` sebelum membangun tahap tersebut.
 **What:** Explorer di laptop pengguna (layar 125%) tidak menampilkan ikon dari file `.ico`/`.exe` yang ada di `%LOCALAPPDATA%`/`%APPDATA%` (termasuk Forge.exe 0.17.1 dan salinan ikon Discord), padahal file yang sama tampil benar dari `%USERPROFILE%`. Ikon PNG-only di `icon.ico` lama juga gagal, dan sudah diganti dengan entri BMP (0.17.1). Penyebab di folder AppData belum ketemu; ACL, cache ikon, dan sandbox sudah disingkirkan.
 **Solusi sementara (dipasang manual 2026-11-23):** ikon disalin ke `%USERPROFILE%\.forge\forge.ico`, dan shortcut Desktop/Start Menu memakai `IconLocation` itu. Terbukti tampil benar.
 **Untuk installer:** hook post-install menyalin ikon ke `%USERPROFILE%\.forge\forge.ico` lalu menyetel ikon shortcut ke file itu. Uninstall menghapusnya.
+
+## T17-QA temuan (2026-11-23)
+- **SELESAI di T17-QA:** strip favorit TF tidak tersembunyi di HP (`.seg-ctl` menimpa `.tf-favs`, regresi T17-1) dan target sentuh form "Buat timeframe sendiri" kecil: diperbaiki di `App.css`.
+- **Topbar HP (lama, bukan T17):** pada lebar 375 px zona tengah topbar (akun/simbol/TF/indikator/alert/replay) hanya ±60 px dan harus digeser; perlu dilihat di HP fisik, mungkin diganti baris kedua atau menu.
+- **Slot 1 layout tanpa akun:** pada DB baru yang belum pernah memilih akun (hanya 1 akun terdaftar), `prefs.account` kosong sehingga slot 1 tidak menyimpan TF/simbol (judul sel multi-chart tetap "M15" dan TF chart 1 kembali ke M15 saat chart lain aktif). Dengan akun terisi (kasus pengguna dengan ≥2 akun) normal. Perbaikan kecil: isi `account` slot pertama saat dokumen layout dibuat/di-migrasi.
+- Sisa dari T17: uji HP fisik (lembar TF, form buat TF), replay `D<n>`/MN1 saat pasar tutup, alert garis TF kustom hingga terpicu nyata.
