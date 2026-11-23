@@ -73,6 +73,10 @@ SCHEMA = (
 RC_PLACED, RC_DONE, RC_DONE_PARTIAL, RC_NO_CHANGES = 10008, 10009, 10010, 10025
 AMBIGUOUS_RETCODES = {10011: "Kesalahan pemrosesan di server", 10012: "Waktu habis (timeout)",
                       10031: "Tidak ada koneksi ke server broker"}
+# Ditolak karena harga (pasti tidak tereksekusi): worker mencoba ulang dengan harga baru (open/close market saja).
+PRICE_RETRY_RETCODES = frozenset({10004, 10020, 10021})
+PRICE_RETRIES = 3
+PRICE_RETRY_DELAY_S = 0.3
 REJECT_TEXT = {
     10004: "Harga berubah (requote)",
     10006: "Ditolak broker",

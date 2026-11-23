@@ -547,16 +547,31 @@ class WorkerCore:
         if self.crash_after_sending and self.trade_mode == "demo":
             os._exit(17)  # uji nyata: worker mati setelah SENDING, sebelum order_send
         err = ""
-        try:
-            result = self.gw.order_send(request)
-        except Exception as e:  # hasil ambigu, bukan REJECTED (R3-2)
-            result, err = None, f"order_send exception: {e}"
-        finally:
-            self.busy_until = None
+        attempt = 0
+        while True:
+            try:
+                result = self.gw.order_send(request)
+            except Exception as e:  # hasil ambigu, bukan REJECTED (R3-2)
+                result, err = None, f"order_send exception: {e}"
+            outcome = orders.outcome_from_result(kind, req, result)
+            # 10004/10020/10021 = ditolak PASTI (tidak tereksekusi) karena harga basi/tidak ada. Aman dikirim ulang
+            # dengan harga baru; sering terjadi saat beberapa order dikirim beruntun (tutup semua posisi).
+            if (outcome.status != "REJECTED" or outcome.retcode not in orders.PRICE_RETRY_RETCODES
+                    or attempt >= orders.PRICE_RETRIES or kind not in ("open", "close")
+                    or orders.is_pending_open(kind, req)):
+                break
+            attempt += 1
+            self.sleep(orders.PRICE_RETRY_DELAY_S)
+            tick = self.gw.symbol_info_tick(req["symbol"])
+            if tick is None or not tick.bid:
+                break
+            request = orders.build_request(client_id, kind, req, filling_mode=int(getattr(info, "filling_mode", 0) or 0),
+                                           bid=float(tick.bid), ask=float(tick.ask),
+                                           deviation=int(req.get("deviation") or DEFAULT_DEVIATION))
+        self.busy_until = None
         if result is None and not err:
             code, msg = self.gw.last_error()
             err = f"order_send None ({code}): {msg}"
-        outcome = orders.outcome_from_result(kind, req, result)
         if outcome.status is not None:
             self.store.finish(client_id, outcome, self._now_ms(), resolved_by="worker")
         else:

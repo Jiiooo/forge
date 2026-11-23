@@ -163,6 +163,30 @@ def test_partial_and_reject(tmp_path):
     assert (row["status"], row["retcode"], row["retcode_text"]) == ("REJECTED", 10019, "Margin tidak cukup")
 
 
+def test_price_off_retried_with_fresh_price(tmp_path):
+    """10021 (tidak ada harga) = pasti tidak tereksekusi: dikirim ulang dengan harga baru, lalu berhasil."""
+    core, fake, store, events, clock = make(tmp_path)
+    fake.price_off_left = 2
+    core.handle(ExecuteCommand(queue_cmd(store, clock)))
+    row = store.get("abcd1234")
+    assert row["status"] == "FILLED" and len(fake.sent) == 3
+
+
+def test_price_off_gives_up_after_retries(tmp_path):
+    core, fake, store, events, clock = make(tmp_path)
+    fake.price_off_left = 99
+    core.handle(ExecuteCommand(queue_cmd(store, clock)))
+    row = store.get("abcd1234")
+    assert (row["status"], row["retcode"]) == ("REJECTED", 10021) and len(fake.sent) == 4
+
+
+def test_other_reject_not_retried(tmp_path):
+    core, fake, store, events, clock = make(tmp_path)
+    fake.send_mode = "reject"
+    core.handle(ExecuteCommand(queue_cmd(store, clock)))
+    assert len(fake.sent) == 1
+
+
 def test_filling_follows_symbol_bitmask(tmp_path):
     core, fake, store, events, clock = make(tmp_path)
     fake.filling_mode = 1

@@ -199,6 +199,9 @@ class FakeMT5:
         self.sent = getattr(self, "sent", [])
         self.sent.append(dict(request))
         mode = self.send_mode
+        if getattr(self, "price_off_left", 0) > 0:  # 10021 sebanyak N kali, lalu normal
+            self.price_off_left -= 1
+            return SimpleNamespace(retcode=10021, order=0, deal=0, volume=0.0, comment="No prices")
         if mode in ("reject", "lost"):
             self.error = (-2, "IPC send failed") if mode == "lost" else self.error
             return None if mode == "lost" else SimpleNamespace(retcode=10019, order=0, deal=0, volume=0.0,
