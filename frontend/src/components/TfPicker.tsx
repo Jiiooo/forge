@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Star } from 'lucide-react'
-import { DEFAULT_FAVORITES, TF_GROUPS, isTf, parseTfShortcut, tfLabel, type Tf } from '../timeframes'
+import { DEFAULT_FAVORITES, TF_GROUPS, describeCustom, isCustomTf, isTf, parseTfShortcut, tfLabel, tfMs, type CustomUnit, type Tf } from '../timeframes'
 
 /** Favorit tersimpan → daftar yang dipakai; belum pernah diubah = 9 TF bawaan; nama tak dikenal dibuang. */
 export function effectiveTfFavorites(saved: readonly string[] | undefined): Tf[] {
@@ -17,6 +17,9 @@ interface Props { value: Tf; favorites: Tf[]; onChange: (tf: Tf) => void; onTogg
 
 export function TfPicker({ value, favorites, onChange, onToggleFav }: Props) {
   const [open, setOpen] = useState(false)
+  const [making, setMaking] = useState(false)
+  const [unit, setUnit] = useState<CustomUnit>('M')
+  const [num, setNum] = useState('')
   const [pos, setPos] = useState({ top: 46, left: 8 })
   const btn = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -27,7 +30,7 @@ export function TfPicker({ value, favorites, onChange, onToggleFav }: Props) {
     if (b) setPos({ top: b.bottom + 4, left: Math.max(8, Math.min(b.left, window.innerWidth - 270)) })
   }, [open])
   useEffect(() => {
-    if (!open) return
+    if (!open) { setMaking(false); return }
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node
       if (!btn.current?.contains(t) && !menu.current?.contains(t)) setOpen(false)
@@ -49,7 +52,7 @@ export function TfPicker({ value, favorites, onChange, onToggleFav }: Props) {
       const el = e.target as HTMLElement | null
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
       if (/\d/.test(e.key)) {
-        buf = (buf + e.key).slice(-2)
+        buf = (buf + e.key).slice(-4)
       } else if (buf) {
         const tf = parseTfShortcut(buf + e.key)
         buf = ''
@@ -61,6 +64,32 @@ export function TfPicker({ value, favorites, onChange, onToggleFav }: Props) {
     window.addEventListener('keydown', onKey)
     return () => { window.removeEventListener('keydown', onKey); clearTimeout(timer) }
   }, [])
+
+  const customList = [...new Set([...favorites, value].filter(isCustomTf))].sort((a, b) => tfMs(a) - tfMs(b))
+  const draft = describeCustom(unit, num)
+  const makeIt = () => {
+    if (!draft.tf) return
+    if (!favorites.includes(draft.tf)) onToggleFav(draft.tf)   // supaya tidak hilang dari daftar; ☆ untuk melepas
+    onChange(draft.tf)
+    setNum('')
+    setOpen(false)
+  }
+  const renderRow = (t: Tf) => {
+    const fav = favorites.includes(t)
+    return (
+      <div key={t} className="ctype-row">
+        <button type="button" role="menuitemradio" aria-checked={value === t} className="menu-item grow"
+                onClick={() => { onChange(t); setOpen(false) }}>
+          <b>{t}</b><span className="grow muted small">{tfLabel(t)}</span>
+          {value === t && <Check size={14} aria-hidden />}
+        </button>
+        <button type="button" className={`ctype-star${fav ? ' on' : ''}`} aria-pressed={fav} aria-label={`Favorit ${t}`}
+                title={fav ? 'Hapus dari tombol cepat' : 'Jadikan tombol cepat di topbar'} onClick={() => onToggleFav(t)}>
+          <Star size={14} aria-hidden fill={fav ? 'currentColor' : 'none'} />
+        </button>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -79,24 +108,33 @@ export function TfPicker({ value, favorites, onChange, onToggleFav }: Props) {
           {TF_GROUPS.map((g) => (
             <div key={g.group} className="tf-menu-group" role="group" aria-label={g.group}>
               <div className="tf-menu-title">{g.group}</div>
-              {g.tfs.map((t) => {
-                const fav = favorites.includes(t)
-                return (
-                  <div key={t} className="ctype-row">
-                    <button type="button" role="menuitemradio" aria-checked={value === t} className="menu-item grow"
-                            onClick={() => { onChange(t); setOpen(false) }}>
-                      <b>{t}</b><span className="grow muted small">{tfLabel(t)}</span>
-                      {value === t && <Check size={14} aria-hidden />}
-                    </button>
-                    <button type="button" className={`ctype-star${fav ? ' on' : ''}`} aria-pressed={fav} aria-label={`Favorit ${t}`}
-                            title={fav ? 'Hapus dari tombol cepat' : 'Jadikan tombol cepat di topbar'} onClick={() => onToggleFav(t)}>
-                      <Star size={14} aria-hidden fill={fav ? 'currentColor' : 'none'} />
-                    </button>
-                  </div>
-                )
-              })}
+              {g.tfs.map((t) => renderRow(t))}
             </div>
           ))}
+          {customList.length > 0 && (
+            <div className="tf-menu-group" role="group" aria-label="Buatan sendiri">
+              <div className="tf-menu-title">Buatan sendiri</div>
+              {customList.map((t) => renderRow(t))}
+            </div>
+          )}
+          <div className="tf-menu-group">
+            {!making
+              ? <button type="button" role="menuitem" className="menu-item" onClick={() => setMaking(true)}>Buat timeframe sendiri…</button>
+              : (
+                <form className="tf-make" onSubmit={(e) => { e.preventDefault(); makeIt() }}>
+                  <div className="tf-menu-title">Buat timeframe sendiri</div>
+                  <div className="tf-make-row">
+                    <input inputMode="numeric" autoFocus maxLength={4} aria-label="Angka" placeholder="mis. 45" value={num}
+                           onChange={(e) => setNum(e.target.value)} style={{ width: 70 }} />
+                    <select aria-label="Satuan" value={unit} onChange={(e) => setUnit(e.target.value as CustomUnit)}>
+                      <option value="M">menit</option><option value="H">jam</option><option value="D">hari</option>
+                    </select>
+                    <button type="submit" className="btn btn--sm btn--primary" disabled={!draft.tf}>Pakai</button>
+                  </div>
+                  <div className={`small ${draft.error ? 'error' : 'muted'}`} role="status">{draft.error || draft.preview || 'Contoh: 45 menit, 5 jam, 2 hari.'}</div>
+                </form>
+              )}
+          </div>
         </div>,
         document.body,
       )}

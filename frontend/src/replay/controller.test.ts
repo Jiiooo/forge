@@ -48,6 +48,36 @@ describe('bucketStart', () => {
   })
 })
 
+describe('bucketStart sejajar jam broker (T17-2)', () => {
+  const H = 3_600_000, OFF = 3 * H           // broker UTC+3
+  const day = Date.UTC(2026, 0, 5) - OFF      // awal hari broker 5 Jan 2026
+  it('H4 resmi mulai dari 00:00 jam broker, bukan epoch UTC', () => {
+    expect(bucketStart(day + 5 * H, 'H4', OFF)).toBe(day + 4 * H)
+    expect(bucketStart(day + 5 * H, 'H4', 0)).not.toBe(day + 4 * H)
+  })
+  it('TF kustom: hari baru memulai kotak baru, kotak terakhir lebih pendek', () => {
+    expect(bucketStart(day + 22 * H, 'H5', OFF)).toBe(day + 20 * H)
+    expect(bucketStart(day + 24 * H + H, 'H5', OFF)).toBe(day + 24 * H)
+    expect(bucketStart(day + 100 * 60_000, 'M45', OFF)).toBe(day + 90 * 60_000)
+  })
+  it('D1 dan D<n> pada hari broker, kelipatan dari epoch', () => {
+    expect(bucketStart(day + 10 * H, 'D1', OFF)).toBe(day)
+    const n = Math.floor((day + OFF) / 86_400_000)
+    const start = Math.floor(n / 2) * 2 * 86_400_000 - OFF
+    expect(bucketStart(day + 10 * H, 'D2', OFF)).toBe(start)
+  })
+  it('replay M45: canServe habis dibagi, M45 dari M15 tersusun benar', async () => {
+    const { c } = make()
+    c.offsetMs = OFF
+    await c.start('M15', Date.UTC(2026, 0, 5, 10, 15))
+    expect(c.canServe('M45')).toBe(true)
+    expect(c.canServe('M20')).toBe(false)
+    expect(c.canServe('M7')).toBe(false)
+    const bars = c.visibleBars('M45')
+    for (const b of bars) expect((b.timestamp + OFF) % (15 * 60_000)).toBe(0)
+  })
+})
+
 describe('ReplayController', () => {
   it('H1 dari M15 di kursor 10:15 → bar H1 10:00 parsial sampai 10:15', async () => {
     const { c } = make()

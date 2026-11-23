@@ -16,12 +16,17 @@ export const AHEAD_MIN = 500
 const DAY = 86_400_000
 export { tfMs }
 
-/** Awal periode TF yang memuat `ts` (UTC): M1…H4 pembagian epoch, D1 hari UTC, W1 Senin UTC, MN1 awal bulan UTC. */
-export function bucketStart(ts: number, tf: Tf): number {
-  if (tf === 'MN1') { const d = new Date(ts); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) }
-  if (tf === 'W1') { const days = Math.floor(ts / DAY); return (days - ((days + 3) % 7)) * DAY }  // 1 Jan 1970 = Kamis
+/** Awal periode TF yang memuat `ts` (UTC ms), disejajarkan seperti MT5 pada jam broker (`offsetMs` = jam broker − UTC):
+ *  M/H dari awal hari broker (kotak terakhir hari itu boleh lebih pendek), D1/D<n> kelipatan hari dari 1 Jan 1970,
+ *  W1 Senin, MN1 awal bulan. Cermin backend/forge/aggregate.py. */
+export function bucketStart(ts: number, tf: Tf, offsetMs = 0): number {
+  const local = ts + offsetMs
+  if (tf === 'MN1') { const d = new Date(local); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - offsetMs }
+  if (tf === 'W1') { const days = Math.floor(local / DAY); return (days - ((days + 3) % 7)) * DAY - offsetMs }  // 1 Jan 1970 = Kamis
   const p = tfMs(tf)
-  return Math.floor(ts / p) * p
+  if (p >= DAY) return Math.floor(local / p) * p - offsetMs
+  const day = Math.floor(local / DAY) * DAY
+  return day + Math.floor((local - day) / p) * p - offsetMs
 }
 
 /** append = kursor maju 1 bar; reset = data berubah total (mundur, lompat, mulai, keluar); state = hanya play/kecepatan. */
@@ -39,6 +44,8 @@ export class ReplayController {
   private gen = 0
   private aheadJob: Promise<void> | null = null
   private baseTf: Tf = 'M1'
+  /** Selisih jam broker − UTC (ms); diisi dari jawaban /candles sebelum bar disusun. */
+  offsetMs = 0
   private caches = new Map<Tf, RBar[]>()
   private timerId: unknown = null
   private listeners = new Set<(kind: ReplayEvent) => void>()
@@ -167,7 +174,7 @@ export class ReplayController {
     return out
   }
   private addToBuckets(out: RBar[], tf: Tf, b: RBar): RBar {
-    const start = bucketStart(b.timestamp, tf)
+    const start = bucketStart(b.timestamp, tf, this.offsetMs)
     const last = out[out.length - 1]
     if (last && last.timestamp === start) {
       last.high = Math.max(last.high, b.high); last.low = Math.min(last.low, b.low)

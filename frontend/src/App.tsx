@@ -438,7 +438,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
                         onMove={(kind, price) => setDraftMove((m) => ({ nonce: (m?.nonce ?? 0) + 1, kind, price }))} />
             <ReplayLines chart={chart} positions={replay.sim.positions} currency={replay.sim.currency} digits={digits(per.symbol)} />
             {rtMarks && replay.mode === 'play' && rtMarks.trade.account_id === accountId && rtMarks.trade.symbol === per.symbol && (
-              <ReplayTradeMarks chart={chart} trade={rtMarks.trade} deals={rtMarks.deals} sltp={rtMarks.sltp} tf={rtMarks.tf} cursorTime={replay.state.cursorTime} digits={digits(per.symbol)} />
+              <ReplayTradeMarks chart={chart} trade={rtMarks.trade} deals={rtMarks.deals} sltp={rtMarks.sltp} tf={rtMarks.tf} cursorTime={replay.state.cursorTime} digits={digits(per.symbol)} offsetMs={replay.offsetMs} />
             )}
             {rtMsg && replay.mode === 'play' && <div className="chart-error ok" role="status" onClick={() => setRtMsg('')}>{rtMsg} <X size={12} aria-hidden /></div>}
             {replay.notice && <div className="chart-error ok" role="status" onClick={replay.clearNotice}>{replay.notice} <X size={12} aria-hidden /></div>}

@@ -6,7 +6,7 @@ import { Mt5Picker } from './Mt5Picker'
 import { defaultInputs, normalizeInputs, specOf, SPECS } from '../indicators/mt5/specs'
 import type { IndicatorInstance, IndicatorSpec, Inputs, InputValue } from '../indicators/mt5/types'
 import { TfSelect } from '../components/TfSelect'
-import { isTf } from '../timeframes'
+import { TIMEFRAMES } from '../timeframes'
 import { colorName, MAX_MESSAGE, mt5BufferText } from './alertLines'
 import { Button } from '../components/Button'
 
@@ -89,7 +89,7 @@ export function Mt5AlertForm({ accountId, symbol, chartTf, instance, instances, 
   const init = (instance && specOf(instance.type)) || SPECS.find((s) => s.type === 'MT5_RSI') || SPECS[0]
   const [type, setType] = useState(init.type)
   const [inputs, setInputs] = useState<Inputs>(instance ? normalizeInputs(init, instance.inputs) : defaultInputs(init))
-  const [tf, setTf] = useState<string>(isTf(chartTf) ? chartTf : 'H1')
+  const [tf, setTf] = useState<string>(TIMEFRAMES.includes(chartTf) ? chartTf : 'H1')
   const [buffer, setBuffer] = useState(valueBuffers(init)[0].key)
   const [op, setOp] = useState<Mt5AlertOp>('cross_value')
   const [cond, setCond] = useState<AlertCond>('cross')

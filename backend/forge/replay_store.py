@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .timeframes import TIMEFRAMES
+from .timeframes import is_valid as is_valid_tf
 
 MAX_TRADES = 500
 MAX_BODY_BYTES = 256 * 1024
@@ -64,7 +64,7 @@ def validate(body: Any) -> dict:
     symbol = body.get("symbol")
     if not isinstance(symbol, str) or not 0 < len(symbol) <= 32:
         raise ReplayError("symbol wajib diisi")
-    if body.get("tf") not in TIMEFRAMES:
+    if not is_valid_tf(body.get("tf")):
         raise ReplayError("tf tidak valid")
     if not _int(body.get("start_ms")) or not _int(body.get("end_ms")) or body["start_ms"] < 0 or body["end_ms"] < body["start_ms"]:
         raise ReplayError("start_ms/end_ms harus UTC ms dan end_ms >= start_ms")

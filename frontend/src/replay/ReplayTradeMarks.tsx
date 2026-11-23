@@ -43,18 +43,18 @@ function register() {
 
 const COLORS = { buy: '#2962ff', sell: '#f23645', exit: '#e0a800', sl: '#f23645', tp: '#089981' }
 
-export function ReplayTradeMarks({ chart, trade, deals, sltp, tf, cursorTime, digits }: {
-  chart: Chart | null; trade: JournalTrade; deals: TradeDeal[]; sltp?: SltpRow[]; tf: Tf; cursorTime: number | null; digits: number
+export function ReplayTradeMarks({ chart, trade, deals, sltp, tf, cursorTime, digits, offsetMs = 0 }: {
+  chart: Chart | null; trade: JournalTrade; deals: TradeDeal[]; sltp?: SltpRow[]; tf: Tf; cursorTime: number | null; digits: number; offsetMs?: number
 }) {
   const shown = visibleExits(deals, cursorTime)
   const segs = cursorTime === null || trade.open_ms === null ? [] : sltpSegments(sltp ?? [], trade.open_ms, (exitDeals(deals).at(-1)?.time_ms) ?? Infinity, cursorTime, { sl: trade.initial_sl, tp: trade.initial_tp ?? null })
   const segKey = segs.map((g) => `${g.kind}${g.from}-${g.to}@${g.price}`).join('|')
-  const key = `${trade.position_id}:${trade.seq}:${tf}:${shown.map((d) => d.ticket).join(',')}:${cursorTime !== null}:${segKey}`
+  const key = `${trade.position_id}:${trade.seq}:${tf}:${offsetMs}:${shown.map((d) => d.ticket).join(',')}:${cursorTime !== null}:${segKey}`
   useEffect(() => {
     if (!chart || cursorTime === null || trade.open_ms === null) return
     register()
     chart.removeOverlay({ groupId: GROUP })
-    const t0 = bucketStart(trade.open_ms, tf)
+    const t0 = bucketStart(trade.open_ms, tf, offsetMs)
     const buy = trade.side === 'buy'
     const add = (id: string, pts: { timestamp: number; value: number }[], ext: Ext) =>
       chart.createOverlay({ name: NAME, groupId: GROUP, id, paneId: CANDLE_PANE, lock: true, zLevel: 9, points: pts, extendData: ext })
@@ -67,13 +67,13 @@ export function ReplayTradeMarks({ chart, trade, deals, sltp, tf, cursorTime, di
     for (const g of segs) {
       const n = counter[g.kind]++
       const lastOne = rest(n, g.kind)
-      const fromTs = bucketStart(g.from, tf), toTs = Math.max(bucketStart(g.to, tf), fromTs + (lastOne ? 3 * tfMs(tf) : 0))
+      const fromTs = bucketStart(g.from, tf, offsetMs), toTs = Math.max(bucketStart(g.to, tf, offsetMs), fromTs + (lastOne ? 3 * tfMs(tf) : 0))
       add(`${g.kind}-${n}`, [{ timestamp: fromTs, value: g.price }, { timestamp: toTs, value: g.price }],
           { kind: g.kind, color: COLORS[g.kind], dashed: !g.exact || !hasHist, noLabel: !lastOne, mark: g.changed,
             label: `${g.kind.toUpperCase()} ${g.price.toFixed(digits)}` })
     }
     for (const d of shown) {
-      add(`exit-${d.ticket}`, [{ timestamp: bucketStart(d.time_ms, tf), value: d.price }],
+      add(`exit-${d.ticket}`, [{ timestamp: bucketStart(d.time_ms, tf, offsetMs), value: d.price }],
           { kind: 'exit', color: COLORS.exit, label: `EXIT ${d.price.toFixed(digits)} (${d.profit >= 0 ? '+' : '−'}${Math.abs(d.profit).toFixed(2)})` })
     }
     return () => { chart.removeOverlay({ groupId: GROUP }) }

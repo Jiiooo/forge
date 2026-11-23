@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { TF_GROUPS, TIMEFRAMES, type Tf } from '../timeframes'
+import { TF_GROUPS, TIMEFRAMES, describeCustom, isCustomTf, tfMs, type CustomUnit, type Tf } from '../timeframes'
 import { Modal } from '../components/Modal'
 import { toolById } from './catalog'
 import type { Drawing } from './store'
@@ -55,6 +55,11 @@ export function PropsDialog({ d, onSave, onClose }: { d: Drawing; onSave: (patch
   const [width, setWidth] = useState(d.style.width)
   const [allTf, setAllTf] = useState(d.tf_visibility === 'all')
   const [tfs, setTfs] = useState<Tf[]>(d.tf_visibility === 'all' ? [...TIMEFRAMES] : d.tf_visibility)
+  const [cUnit, setCUnit] = useState<CustomUnit>('M')
+  const [cNum, setCNum] = useState('')
+  const cDraft = describeCustom(cUnit, cNum)
+  const customTfs = [...new Set(tfs.filter(isCustomTf))].sort((a, b) => tfMs(a) - tfMs(b))
+  const addCustom = () => { const t = cDraft.tf; if (t) { setTfs((cur) => (cur.includes(t) ? cur : [...cur, t])); setCNum('') } }
   const toggle = (tf: Tf) => setTfs((cur) => (cur.includes(tf) ? cur.filter((x) => x !== tf) : [...cur, tf]))
   const valid = allTf || tfs.length > 0
   return (
@@ -81,6 +86,18 @@ export function PropsDialog({ d, onSave, onClose }: { d: Drawing; onSave: (patch
               ))}
             </div>
           ))}
+          <div className="tf-group"><span className="muted small">Buatan sendiri</span>
+            {customTfs.map((tf) => (
+              <label key={tf} className="op-check"><input type="checkbox" checked onChange={() => toggle(tf)} /> {tf}</label>
+            ))}
+            <input aria-label="Angka timeframe sendiri" inputMode="numeric" maxLength={4} placeholder="mis. 45" value={cNum} style={{ width: 64 }}
+                   onChange={(e) => setCNum(e.target.value)} />
+            <select aria-label="Satuan timeframe sendiri" value={cUnit} onChange={(e) => setCUnit(e.target.value as CustomUnit)}>
+              <option value="M">menit</option><option value="H">jam</option><option value="D">hari</option>
+            </select>
+            <Button variant="secondary" size="sm" disabled={!cDraft.tf} onClick={addCustom}>Tambah</Button>
+          </div>
+          {cDraft.error && <p className="error small">{cDraft.error}</p>}
         </div>
       )}
       {!valid && <p className="error small">Pilih minimal satu timeframe</p>}
@@ -88,7 +105,7 @@ export function PropsDialog({ d, onSave, onClose }: { d: Drawing; onSave: (patch
         <Button variant="secondary" size="sm" onClick={onClose}>Batal</Button>
         <Button variant="primary" size="sm" disabled={!valid} onClick={() => onSave({
           style: { ...d.style, color, width, ...(tool?.needsText ? { text } : {}) },
-          tf_visibility: allTf ? 'all' : TIMEFRAMES.filter((tf) => tfs.includes(tf)),
+          tf_visibility: allTf ? 'all' : [...TIMEFRAMES.filter((tf) => tfs.includes(tf)), ...customTfs],
         })}>Simpan</Button>
       </div>
     </Modal>

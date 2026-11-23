@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .timeframes import TIMEFRAMES
+from .timeframes import is_valid as is_valid_tf, tf_ms
 
 MAX_PER_SYMBOL = 2000
 MAX_POINTS = 200
@@ -85,10 +85,10 @@ def validate(body: dict) -> dict:
     if len(style_json.encode()) > MAX_STYLE_BYTES:
         raise DrawingError(f"style melebihi {MAX_STYLE_BYTES} byte")
     tfv = body.get("tf_visibility", "all")
-    if tfv != "all" and not (isinstance(tfv, list) and tfv and all(tf in TIMEFRAMES for tf in tfv)):
+    if tfv != "all" and not (isinstance(tfv, list) and tfv and all(is_valid_tf(tf) for tf in tfv)):
         raise DrawingError("tf_visibility harus \"all\" atau daftar timeframe")
     out = {"tool": tool, "points": points, "style": style_json,
-           "tf_visibility": "all" if tfv == "all" else json.dumps(sorted(set(tfv), key=TIMEFRAMES.index))}
+           "tf_visibility": "all" if tfv == "all" else json.dumps(sorted(set(tfv), key=lambda x: (tf_ms(x), x)))}
     for flag in ("locked", "visible"):
         v = body.get(flag, flag == "visible")
         if not isinstance(v, bool):

@@ -34,6 +34,7 @@ export interface ReplayApi {
   sim: SimView
   notice: string
   savedCount: number
+  offsetMs?: number         // jam broker − UTC (ms), untuk menyejajarkan penanda dengan candle
   clearNotice: () => void
   startPick: () => void
   cancelPick: () => void
@@ -74,13 +75,17 @@ export function useReplay(accountId: string, symbol: string, tf: Tf): ReplayApi 
   const sessRef = useRef<Session | null>(null)
   const bump = useCallback(() => setTick((n) => n + 1), [])
 
+  const ctlRef = useRef<ReplayController>(null as unknown as ReplayController)
   const ctl = useMemo(() => {
     const fetchBars: FetchBars = async (t, limit, to) => {
       const { accountId: a, symbol: s } = ctxRef.current
       const r = await api.candles(a, s, t, limit, to)
+      if (typeof r.offset_s === 'number') ctlRef.current.offsetMs = r.offset_s * 1000
       return r.bars.map((b) => ({ timestamp: b.t, open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v }))
     }
-    return new ReplayController(fetchBars, realTimer)
+    const c = new ReplayController(fetchBars, realTimer)
+    ctlRef.current = c
+    return c
   }, [])
 
   // ---------- sesi simulasi ----------
@@ -185,7 +190,7 @@ export function useReplay(accountId: string, symbol: string, tf: Tf): ReplayApi 
   }
 
   return {
-    mode, state: ctl.state, source, sim: view, notice, savedCount, clearNotice: () => setNotice(''),
+    mode, state: ctl.state, source, sim: view, notice, savedCount, offsetMs: ctl.offsetMs, clearNotice: () => setNotice(''),
     startPick: () => { if (!ctl.active) setPicking(true) },
     cancelPick: () => setPicking(false),
     pickBar: startAt,

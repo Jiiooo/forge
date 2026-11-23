@@ -13,7 +13,9 @@ from pathlib import Path
 from typing import Callable
 
 from . import orders, terminals
+from .aggregate import aggregate
 from .config import env
+from .timeframes import MAX_SOURCE_BARS, is_custom, source_tf, tf_ms
 from .mt5gw import ACCOUNT_TRADE_MODE, Gateway
 from .protocol import (
     AccountSnapshot, AccountSpec, Bar, CalcRisk, CommandUpdate, ExecuteCommand, GetCandles, GetHistory, GetHistoryOrders, GetPositions, GetSymbolInfo, GetTickProfile,
@@ -231,6 +233,8 @@ class WorkerCore:
         ])
 
     def candles(self, cmd: GetCandles) -> Reply:
+        if is_custom(cmd.tf):
+            return self.custom_candles(cmd)
         if cmd.tf not in TIMEFRAMES:
             return Reply(cmd.req_id, False, error=f"timeframe tidak dikenal: {cmd.tf}")
         self.gw.symbol_select(cmd.symbol, True)
@@ -243,10 +247,61 @@ class WorkerCore:
             code, msg = self.gw.last_error()
             return Reply(cmd.req_id, False, error=f"copy_rates gagal ({code}): {msg}")
         return Reply(cmd.req_id, True, {
-            "offset_known": self.offset_known,
+            "offset_known": self.offset_known, "offset_s": self.offset_s,
             "bars": [{"t": self.to_utc_ms(r["time"] * 1000), "o": r["open"], "h": r["high"], "l": r["low"],
                       "c": r["close"], "v": r["tick_volume"]} for r in rows],
         })
+
+    def _src_bars(self, rows: list[dict]) -> list[dict]:
+        return [{"t": self.to_utc_ms(r["time"] * 1000), "o": r["open"], "h": r["high"], "l": r["low"],
+                 "c": r["close"], "v": r["tick_volume"]} for r in rows]
+
+    def custom_candles(self, cmd: GetCandles) -> Reply:
+        """TF kustom: ambil candle TF resmi sumber lalu gabungkan (forge/aggregate.py)."""
+        src = source_tf(cmd.tf)
+        ratio = max(1, tf_ms(cmd.tf) // tf_ms(src))
+        need = cmd.limit * ratio + 2 * ratio     # +2 kotak: kotak tertua bisa tidak lengkap
+        if need > MAX_SOURCE_BARS:
+            return Reply(cmd.req_id, False, error=(
+                f"Timeframe {cmd.tf} butuh terlalu banyak data. Pilih timeframe kustom yang lebih besar, "
+                "atau kurangi jumlah candle."))
+        self.gw.symbol_select(cmd.symbol, True)
+        if cmd.to_ms is None:
+            rows = self.gw.copy_rates_from_pos(cmd.symbol, src, 0, need)
+        else:
+            rows = self.gw.copy_rates_from(cmd.symbol, src, cmd.to_ms // 1000 + (self.offset_s or 0), need)
+        if rows is None:
+            code, msg = self.gw.last_error()
+            return Reply(cmd.req_id, False, error=f"copy_rates gagal ({code}): {msg}")
+        bars = aggregate(self._src_bars(rows), cmd.tf, (self.offset_s or 0) * 1000)
+        if rows and len(rows) >= need and bars:
+            bars = bars[1:]          # data sumber habis dipotong: kotak tertua belum tentu lengkap
+        return Reply(cmd.req_id, True, {
+            "offset_known": self.offset_known, "offset_s": self.offset_s,
+            "bars": [{"t": b["t"], "o": b["o"], "h": b["h"], "l": b["l"], "c": b["c"], "v": b["v"]}
+                     for b in bars[-cmd.limit:]],
+        })
+
+    def poll_custom_bar(self, sym: str, tf: str) -> tuple[list[str], Bar | None]:
+        """Candle berjalan TF kustom. Murah: satu candle sumber dicek dulu, digabung ulang hanya bila berubah."""
+        src = source_tf(tf)
+        rows = self.gw.copy_rates_from_pos(sym, src, 0, 1)
+        if not rows:
+            code, msg = self.gw.last_error()
+            return [f"{sym} {tf}: bar kosong ({code}) {msg}"], None
+        r = rows[-1]
+        key = (r["time"], r["open"], r["high"], r["low"], r["close"], r["tick_volume"])
+        if self.last_bar.get((sym, tf)) == key:
+            return [], None
+        ratio = max(1, tf_ms(tf) // tf_ms(src))
+        more = self.gw.copy_rates_from_pos(sym, src, 0, ratio + 1)
+        if not more:
+            code, msg = self.gw.last_error()
+            return [f"{sym} {tf}: bar kosong ({code}) {msg}"], None
+        last = aggregate(self._src_bars(more), tf, (self.offset_s or 0) * 1000)[-1]
+        # ratio+1 candle sumber selalu mencakup seluruh kotak terakhir (satu kotak memuat maks `ratio` candle sumber)
+        self.last_bar[(sym, tf)] = key
+        return [], Bar(self.spec.id, sym, tf, last["t"], last["o"], last["h"], last["l"], last["c"], last["v"])
 
     # ---------- polling ----------
     def poll(self) -> None:
@@ -277,6 +332,12 @@ class WorkerCore:
                 self.tick_age_samples.append(now * 1000 - self.to_utc_ms(t.time_msc))
                 self.emit(Tick(self.spec.id, sym, float(t.bid), float(t.ask), self.to_utc_ms(int(t.time_msc)), int(now * 1000)))
         for sym, tf in sorted(self.bar_subs):
+            if is_custom(tf):
+                errs, bar = self.poll_custom_bar(sym, tf)
+                errors.extend(errs)
+                if bar is not None:
+                    self.emit(bar)
+                continue
             rows = self.gw.copy_rates_from_pos(sym, tf, 0, 1)
             if not rows:
                 code, msg = self.gw.last_error()

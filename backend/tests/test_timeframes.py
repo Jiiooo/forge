@@ -19,7 +19,7 @@ def test_21_tf_resmi_urut_dan_turunan_sama():
 
 def test_durasi_dan_validasi():
     assert T.tf_ms("M2") == 120_000 and T.tf_ms("H12") == 43_200_000 and T.tf_ms("W1") == 604_800_000
-    assert T.is_valid("H6") and not T.is_valid("M7") and not T.is_valid(None) and not T.is_valid(5)
+    assert T.is_valid("H6") and T.is_valid("M7") and not T.is_valid(None) and not T.is_valid(5)
     rows = json.loads((ROOT / "shared" / "timeframes.json").read_text(encoding="utf-8"))["timeframes"]
     assert [r["name"] for r in rows] == OFFICIAL
     assert next(r for r in rows if r["name"] == "MN1")["calendar"] is True

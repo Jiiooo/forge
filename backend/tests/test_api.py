@@ -128,6 +128,12 @@ def test_candles_validation(env):
     assert client.get("/api/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": "M15", "limit": 5001}).status_code == 422
     assert client.get("/api/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": "X7"}).status_code == 422
     assert client.get("/api/candles", params={"account_id": "nope", "symbol": "XAUUSD", "tf": "M15"}).status_code == 404
+    # T17-2: TF kustom sah lolos, yang duplikat TF resmi / di luar batas ditolak dengan pesan ramah
+    ok = client.get("/api/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": "M45", "limit": 12})
+    assert ok.status_code == 200 and len(ok.json()["bars"]) == 12
+    for bad in ("M60", "H24", "D8", "m45"):
+        r = client.get("/api/candles", params={"account_id": "ex1", "symbol": "XAUUSD", "tf": bad})
+        assert r.status_code == 422 and "menit 1-1439" in r.json()["detail"]
 
 
 def test_symbol_map_confirm_and_validation(env):

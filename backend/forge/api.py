@@ -52,7 +52,7 @@ from .replay_store import ReplayConflict, ReplayError, ReplayStore, validate as 
 from .push import PushError, PushStore, Pusher, validate_subscription
 from .logging_setup import setup_logging
 from .protocol import AccountSpec, State
-from .timeframes import TIMEFRAMES
+from .timeframes import TIMEFRAMES, is_valid as is_valid_tf, tf_error_text
 from . import eco
 from .registry import Registry, load_accounts_file
 from .supervisor import REAL_SERVER_LOCKED, Supervisor
@@ -934,8 +934,8 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
     async def candles(account_id: str, symbol: str, tf: str,
                       limit: int = Query(1000, ge=1, le=MAX_CANDLES), to: int | None = Query(None, ge=0)) -> dict:
         account(account_id)
-        if tf not in TIMEFRAMES:
-            raise HTTPException(422, f"timeframe harus salah satu dari {', '.join(TIMEFRAMES)}")
+        if not is_valid_tf(tf):
+            raise HTTPException(422, tf_error_text())
         reply = await st["sup"].candles(account_id, symbol, tf, limit, to)
         if not reply.ok:
             raise HTTPException(503, reply.error)
@@ -1856,7 +1856,7 @@ def create_app(settings: Settings | None = None, spawn: Callable[[AccountSpec], 
                     continue
                 if t in ("subscribe", "unsubscribe"):
                     tf, symbol = msg.get("tf"), str(msg.get("symbol", ""))
-                    if not symbol or (tf is not None and tf not in TIMEFRAMES):
+                    if not symbol or (tf is not None and not is_valid_tf(tf)):
                         client.push({"type": "error", "error": f"Langganan tidak valid: {symbol} {tf}"})
                         continue
                     if tf is None:
