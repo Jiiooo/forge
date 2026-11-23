@@ -35,6 +35,23 @@ const sent = async () => {
 beforeEach(() => { h.api.alerts.create.mockResolvedValue({ alert: {}, created: true }) })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+describe('Mt5AlertForm: TF kustom (T17-3)', () => {
+  it('TF chart kustom dipakai apa adanya, tidak kembali ke H1', async () => {
+    mount({ chartTf: 'M45' })
+    expect((screen.getByLabelText('Timeframe indikator') as HTMLSelectElement).value).toBe('M45')
+    fireEvent.change(screen.getByLabelText('Nilai alert'), { target: { value: '70' } })
+    submit()
+    expect(await sent()).toMatchObject({ ref: { tf: 'M45' } })
+  })
+  it('TF kustom dari favorit muncul di grup Buatan sendiri dan bisa dipilih', async () => {
+    render(<Mt5AlertForm accountId="ex1" symbol="XAUUSD" chartTf="H1" customTfs={['H5']} instances={[]} onClose={onClose} onCreated={onCreated} />)
+    fireEvent.change(screen.getByLabelText('Timeframe indikator'), { target: { value: 'H5' } })
+    fireEvent.change(screen.getByLabelText('Nilai alert'), { target: { value: '70' } })
+    submit()
+    expect(await sent()).toMatchObject({ ref: { tf: 'H5' } })
+  })
+})
+
 describe('Mt5AlertForm: 4 op', () => {
   it('cross_value: RSI melewati nilai, TF chart, input default', async () => {
     mount({ chartTf: 'M15' })

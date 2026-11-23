@@ -15,7 +15,7 @@ import logging
 import threading
 from typing import Any, Awaitable, Callable
 
-from .timeframes import TF_MS
+from .timeframes import is_valid as is_valid_tf, tf_ms
 
 log = logging.getLogger("forge.bars")
 
@@ -163,7 +163,7 @@ class BarHistory:
             if bar["t"] == cur["t"]:
                 h["cur"] = bar
                 return
-            gap = bar["t"] - cur["t"] > TF_MS.get(key[2], 0)    # bar terlewat (server mati/akhir pekan): muat ulang
+            gap = bar["t"] - cur["t"] > (tf_ms(key[2]) if is_valid_tf(key[2]) else 0)    # bar terlewat (server mati/akhir pekan): muat ulang
             h["bars"].append(cur)
             del h["bars"][:-self.limit]
             h["cur"] = bar

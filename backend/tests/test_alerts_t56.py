@@ -232,7 +232,7 @@ def test_api_indicator_create_and_validation(api):
     assert a["kind"] == "indicator" and a["ref"] == {"ind": "sma", "n": 2, "tf": "M1"} and a["ref_side"] == -1
     bad = [
         {"ref": {"ind": "macd", "n": 2, "tf": "M1"}}, {"ref": {"ind": "sma", "n": 1, "tf": "M1"}},
-        {"ref": {"ind": "sma", "n": 501, "tf": "M1"}}, {"ref": {"ind": "sma", "n": 2, "tf": "M7"}},
+        {"ref": {"ind": "sma", "n": 501, "tf": "M1"}}, {"ref": {"ind": "sma", "n": 2, "tf": "X7"}},
         {"ref": {"ind": "rsi", "n": 14, "tf": "M1"}}, {"ref": {"ind": "rsi", "n": 14, "tf": "M1", "value": "30"}},
         {"ref": "x"}, {"kind": "aneh"},
     ]
@@ -281,3 +281,23 @@ def test_api_drawing_unsupported_tool_and_other_account(api):
     r = api.post("/api/alerts", json=body(account_id="ic1", kind="drawing", price=None,
                                           ref={"drawing_id": "d1d1d1d1", "tf": "M15"}), headers=H)
     assert r.status_code == 422
+
+
+def test_t17_3_alert_indikator_tf_kustom_diterima(api):
+    seed_api(api)
+    r = api.post("/api/alerts", json=ibody(id="alertcust1", ref={"ind": "sma", "n": 2, "tf": "M45"}), headers=H)
+    assert r.status_code == 200, r.text
+    assert r.json()["alert"]["ref"]["tf"] == "M45"
+
+
+def test_t17_3_indicator_fires_on_custom_tf_m45(rig):
+    step = 45 * 60_000
+    closes = [10, 10, 10, 9, 9]
+    rig.checker.set_history(("ex1", "XAUUSD", "M45"),
+                            [{"t": i * step, "o": c, "h": c + 1, "l": c - 1, "c": c, "v": 1} for i, c in enumerate(closes)])
+    add_ind(rig, "alert0001", {"ind": "sma", "n": 2, "tf": "M45"})
+    assert ("sub", "ex1", "XAUUSD", "M45") in rig.subs
+    rig.checker.on_bar({"account_id": "ex1", "symbol": "XAUUSD", "tf": "M45", "t": 4 * step, "c": 11.0})
+    assert rig.fired_ids() == []
+    rig.checker.on_bar({"account_id": "ex1", "symbol": "XAUUSD", "tf": "M45", "t": 5 * step, "c": 11.5})
+    assert rig.fired_ids() == ["alert0001"]

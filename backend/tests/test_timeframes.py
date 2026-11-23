@@ -5,7 +5,7 @@ from pathlib import Path
 
 from forge import timeframes as T
 from forge.protocol import TIMEFRAMES as P_TFS
-from forge.bar_history import TF_MS as B_MS
+from forge import bar_history as BH
 
 ROOT = Path(__file__).resolve().parents[2]
 OFFICIAL = ["M1", "M2", "M3", "M4", "M5", "M6", "M10", "M12", "M15", "M20", "M30",
@@ -14,7 +14,7 @@ OFFICIAL = ["M1", "M2", "M3", "M4", "M5", "M6", "M10", "M12", "M15", "M20", "M30
 
 def test_21_tf_resmi_urut_dan_turunan_sama():
     assert list(T.TIMEFRAMES) == OFFICIAL
-    assert P_TFS == T.TIMEFRAMES and B_MS is T.TF_MS
+    assert P_TFS == T.TIMEFRAMES and BH.tf_ms is T.tf_ms
 
 
 def test_durasi_dan_validasi():

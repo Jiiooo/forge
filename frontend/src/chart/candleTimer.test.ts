@@ -3,6 +3,26 @@ import { barCloseMs, formatCountdown, updateSkew } from './candleTimer'
 
 const T = Date.UTC(2026, 10, 10, 12, 0, 0)
 
+describe('barCloseMs TF kustom (T17-3)', () => {
+  const DAY = 86_400_000
+  const D0 = Date.UTC(2026, 10, 10)
+  it('kotak biasa = +durasi', () => {
+    expect(barCloseMs(D0 + 45 * 60_000, 'M45')).toBe(D0 + 90 * 60_000)
+  })
+  it('kotak terakhir hari lebih pendek: berakhir di awal hari berikutnya (offset 0)', () => {
+    expect(barCloseMs(D0 + 20 * 3_600_000, 'H5')).toBe(D0 + DAY)               // 20:00 + 5 j = 25:00 → dipotong 24:00
+    expect(barCloseMs(D0 + 15 * 3_600_000, 'H5')).toBe(D0 + 20 * 3_600_000)
+  })
+  it('memakai awal hari jam broker (offset +3 j)', () => {
+    const off = 3 * 3_600_000
+    const start = D0 - off + 20 * 3_600_000                                    // 20:00 jam broker
+    expect(barCloseMs(start, 'H5', off)).toBe(D0 - off + DAY)
+  })
+  it('TF resmi tidak berubah', () => {
+    expect(barCloseMs(D0 + 20 * 3_600_000, 'H4', 3_600_000)).toBe(D0 + 24 * 3_600_000)
+  })
+})
+
 describe('barCloseMs', () => {
   it('M1..H4 = +tf', () => {
     expect(barCloseMs(T, 'M1')).toBe(T + 60_000)

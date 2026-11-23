@@ -101,7 +101,7 @@ def test_validate_color_buffer_resolution():
 
 
 @pytest.mark.parametrize("over", [
-    {"type": "MT5_NOPE"}, {"type": 5}, {"buffer": "XYZ"}, {"op": "aneh"}, {"tf": "M7"}, {"inputs": "x"},
+    {"type": "MT5_NOPE"}, {"type": 5}, {"buffer": "XYZ"}, {"op": "aneh"}, {"tf": "X7"}, {"inputs": "x"},
     {"value": "1"}, {"value": float("nan")}, {"value": True}, {"buffer": "COLOR"},
     {"op": "cross_buffer", "other": None}, {"op": "cross_buffer", "other": {"buffer": "MAIN"}},
     {"op": "cross_buffer", "other": {"buffer": "NOPE"}}, {"op": "cross_buffer", "other": {"type": "MT5_NOPE", "buffer": "X"}},
@@ -470,3 +470,9 @@ def test_api_mt5_needs_history_422_when_too_short(api):
     api.app.state.alerts.set_history(KEY, bars_of([9, 9]))
     r = api.post("/api/alerts", json=mbody(), headers=H)
     assert r.status_code == 422 and "belum cukup" in r.json()["detail"]
+
+
+def test_t17_3_validate_mt5_tf_kustom():
+    assert al.validate_ref_mt5(ref(tf="H5"), "cross")["tf"] == "H5"
+    with pytest.raises(AlertError, match="Timeframe"):
+        al.validate_ref_mt5(ref(tf="M60"), "cross")        # sama dengan H1 resmi

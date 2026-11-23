@@ -607,7 +607,7 @@ def test_route_buat_bot_akun_non_demo_403(api):
     assert r.status_code == 403
     assert client.get("/api/bots").json()["bots"] == []
     assert client.post("/api/bots", json={**NEW, "account_id": "nope"}, headers=H).status_code == 404
-    assert client.post("/api/bots", json={**NEW, "tf": "M7"}, headers=H).status_code == 422
+    assert client.post("/api/bots", json={**NEW, "tf": "X7"}, headers=H).status_code == 422
     assert client.post("/api/bots", json={**NEW, "strategy": "x"}, headers=H).status_code == 422
     assert client.post("/api/bots", json={**NEW, "limits": {"daily_loss_pct": 11}}, headers=H).status_code == 422
 
@@ -654,3 +654,10 @@ def test_integrasi_intent_lewat_submit_command_sampai_fake_mt5(api):
     assert last["kind"] == "order_sent", last
     cid = last["detail"]["client_id"]
     assert runner.store.owner(cid) == bid and len(handles["demo1"].fake.sent) == 1
+
+
+def test_t17_3_bot_tf_kustom_diterima(api):
+    client, _ = api
+    r = client.post("/api/bots", json={**NEW, "tf": "M45"}, headers=H)
+    assert r.status_code == 200, r.text
+    assert r.json()["bot"]["tf"] == "M45"

@@ -10,9 +10,10 @@ import { Button } from '../components/Button'
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`)
 
-export function AlertDialog({ accountId, symbol, label, digits, chartTf = 'H1', instances = [], lockedInstance, initialPrice, onClose, onCreated }: {
+export function AlertDialog({ accountId, symbol, label, digits, chartTf = 'H1', customTfs, instances = [], lockedInstance, initialPrice, onClose, onCreated }: {
   accountId: string; symbol: string; label: string; digits: number; onClose: () => void; onCreated: () => void
   chartTf?: string
+  customTfs?: readonly string[]
   /** instance MT5 aktif di chart (pembanding lintas indikator) */
   instances?: IndicatorInstance[]
   /** jalan dari chart: alert indikator dengan tipe/input terkunci */
@@ -63,7 +64,7 @@ export function AlertDialog({ accountId, symbol, label, digits, chartTf = 'H1', 
         </label>
       )}
       {kind === 'indicator'
-        ? <Mt5AlertForm accountId={accountId} symbol={symbol} chartTf={chartTf} instance={lockedInstance} instances={instances}
+        ? <Mt5AlertForm accountId={accountId} symbol={symbol} chartTf={chartTf} customTfs={customTfs} instance={lockedInstance} instances={instances}
                         onClose={onClose} onCreated={onCreated} />
         : (
           <form className="alert-form" onSubmit={(e) => { e.preventDefault(); void submit() }}>

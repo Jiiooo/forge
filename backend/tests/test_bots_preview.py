@@ -68,7 +68,7 @@ def test_preview_data_kurang_422(api):
 def test_preview_param_salah_422(api):
     client, _ = api
     seed(client)
-    for bad in ({**BODY, "params": {}}, {**BODY, "strategy": "nope"}, {**BODY, "tf": "M7"}, {**BODY, "symbol": ""}):
+    for bad in ({**BODY, "params": {}}, {**BODY, "strategy": "nope"}, {**BODY, "tf": "X7"}, {**BODY, "symbol": ""}):
         assert client.post("/api/bots/preview", json=bad, headers=H).status_code == 422
     assert client.post("/api/bots/preview", json={**BODY, "account_id": "nope"}, headers=H).status_code == 404
 
@@ -88,3 +88,15 @@ def test_preview_wajib_csrf_dan_sesi(api, tmp_path):
     client, _ = api
     assert client.post("/api/bots/preview", json=BODY).status_code == 403
     assert client.post("/api/bots/preview", json=BODY, headers={"X-Forge": "0"}).status_code == 403
+
+
+
+def test_t17_3_preview_tf_kustom_200(api):
+    client, _ = api
+    key = ("demo1", "XAUUSD", "M7")
+    step = 7 * 60_000
+    bars = [{"t": 1_800_000_000_000 + i * step, "o": 100.0, "h": 101.0, "l": 99.0, "c": 100.0, "v": 1} for i in range(331)]
+    client.app.state.bots.history.set_history(key, bars)
+    r = client.post("/api/bots/preview", json={**BODY, "tf": "M7"}, headers=H)
+    assert r.status_code == 200, r.text
+    assert len(r.json()["entries"]) == 20 and r.json()["warmup_ok"] is True

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { effectiveTfFavorites, toggleTfFavorite } from './components/TfPicker'
+import { isCustomTf } from './timeframes'
 import { api, live, setUnauthorizedHandler, type Account, type Health, type SymbolRow, type Tf, type TradeSettings } from './api'
 import { Login } from './Login'
 import { usePrefs, DEFAULT_PREFS, type UiPrefs } from './store'
@@ -591,7 +592,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
       {alerts.toast && <div className="alert-toast" role="status" onClick={alerts.dismissToast}>{alerts.toast} <X size={12} aria-hidden /></div>}
       {dialog === 'alert' && (
         <AlertDialog accountId={accountId} symbol={per.symbol} label={display(per.symbol)} digits={digits(per.symbol)}
-                     chartTf={per.tf} instances={prefs.indicators.filter((i) => scriptIdOf(i.type) === null)} lockedInstance={alertInst ?? undefined}
+                     chartTf={per.tf} customTfs={effectiveTfFavorites(prefs.tfFavorites).filter(isCustomTf)} instances={prefs.indicators.filter((i) => scriptIdOf(i.type) === null)} lockedInstance={alertInst ?? undefined}
                      initialPrice={alertPrice}
                      onClose={() => { setDialog(null); setAlertInst(null); setAlertPrice(undefined) }} onCreated={alerts.reload} />
       )}

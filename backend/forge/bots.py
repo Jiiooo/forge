@@ -26,7 +26,7 @@ from typing import Any, Awaitable, Callable
 from .bar_history import HIST_BARS, BarHistory, HistoryError  # noqa: F401  (HIST_BARS: R5, 2000 bar)
 from .orders import comment_for
 from .protocol import State
-from .timeframes import TIMEFRAMES
+from .timeframes import is_valid as is_valid_tf, tf_error_text
 from .supervisor import KEY_BLOCK_PREFIX
 from .strategies import Context, Intent, StrategyError, make, names as strategy_names
 
@@ -811,8 +811,8 @@ class BotRunner:
             raise BotError(409, "Mode akun belum diketahui; tunggu akun HEALTHY lalu coba lagi")
         if not isinstance(symbol, str) or not 0 < len(symbol) <= 32:
             raise BotError(422, "symbol wajib diisi")
-        if tf not in TIMEFRAMES:
-            raise BotError(422, f"tf harus salah satu dari {', '.join(TIMEFRAMES)}")
+        if not is_valid_tf(tf):
+            raise BotError(422, tf_error_text())
         try:
             params = make(strategy, body.get("params")).params
         except StrategyError as e:

@@ -21,7 +21,7 @@ from typing import Any, Callable
 
 from . import indicators, mt5ind
 from .bar_history import HIST_KEEP, MT5_WINDOW, BarHistory
-from .timeframes import TF_MS
+from .timeframes import is_valid as is_valid_tf, tf_error_text, tf_ms as tf_ms_of
 
 log = logging.getLogger("forge.alerts")
 
@@ -110,7 +110,7 @@ def level_at(alert: dict, t_ms: float, times: list[int] | None = None) -> float 
     tool, pts = ref["tool"], ref["points"]
     if tool == "hline":
         return pts[0]["p"]
-    tf_ms = TF_MS.get(ref["tf"])
+    tf_ms = tf_ms_of(ref["tf"]) if is_valid_tf(ref["tf"]) else None
     if not times or tf_ms is None:
         return None
     i = bar_index(times, tf_ms, t_ms)
@@ -167,7 +167,6 @@ def validate_message(v: Any) -> str:
 
 def validate_ref_indicator(ref: Any, cond: str) -> dict:
     """Validasi `ref` alert indikator: {ind, n, tf, value?}. RSI wajib `value`; MA dibandingkan dengan close."""
-    from .timeframes import TIMEFRAMES
     if not isinstance(ref, dict):
         raise AlertError("ref indikator wajib objek")
     ind, n, tf = ref.get("ind"), ref.get("n"), ref.get("tf")
@@ -175,8 +174,8 @@ def validate_ref_indicator(ref: Any, cond: str) -> dict:
         raise AlertError(f"Indikator harus salah satu dari {', '.join(indicators.INDICATORS)}")
     if not isinstance(n, int) or isinstance(n, bool) or not MIN_N <= n <= MAX_N:
         raise AlertError(f"n harus bilangan bulat {MIN_N}–{MAX_N}")
-    if tf not in TIMEFRAMES:
-        raise AlertError(f"tf harus salah satu dari {', '.join(TIMEFRAMES)}")
+    if not is_valid_tf(tf):
+        raise AlertError(tf_error_text())
     out: dict = {"ind": ind, "n": n, "tf": tf}
     if ind == "rsi":
         v = ref.get("value")
@@ -231,13 +230,12 @@ def _value_buffer(spec: dict, key: Any) -> str:
 
 def validate_ref_mt5(ref: Any, cond: str) -> dict:
     """Validasi ref alert indikator MT5: {type, inputs, tf, buffer, op, value?|other?|color?}. Input dinormalisasi."""
-    from .timeframes import TIMEFRAMES
     if not isinstance(ref, dict):
         raise AlertError("ref indikator wajib objek")
     spec, inputs = _mt5_spec(ref.get("type"), ref.get("inputs"))
     tf, op = ref.get("tf"), ref.get("op")
-    if tf not in TIMEFRAMES:
-        raise AlertError(f"tf harus salah satu dari {', '.join(TIMEFRAMES)}")
+    if not is_valid_tf(tf):
+        raise AlertError(tf_error_text())
     if op not in MT5_OPS:
         raise AlertError(f"op harus salah satu dari {', '.join(MT5_OPS)}")
     type_ = ref["type"]
@@ -286,15 +284,14 @@ def validate_line(v: Any) -> str:
 
 def drawing_ref(drawing: dict, tf: Any, line: Any) -> dict:
     """Bentuk `ref` alert gambar dari baris gambar (salinan titik). Alat tidak didukung/titik kurang → AlertError."""
-    from .timeframes import TIMEFRAMES
     tool = drawing["tool"]
     if tool not in DRAWING_TOOLS:
         raise AlertError("Alat gambar ini belum bisa dipasangi alert")
     need = {"hline": 1, "hray": 1, "parallel": 3}.get(tool, 2)
     if len(drawing["points"]) < need:
         raise AlertError("Gambar belum lengkap")
-    if tf not in TIMEFRAMES:
-        raise AlertError(f"tf harus salah satu dari {', '.join(TIMEFRAMES)}")
+    if not is_valid_tf(tf):
+        raise AlertError(tf_error_text())
     line = validate_line(line if line is not None else "main")
     if line != "main" and tool != "parallel":
         raise AlertError("Pilihan garis hanya untuk kanal")

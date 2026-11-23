@@ -1,5 +1,5 @@
 import type { Tf } from '../timeframes'
-import { tfMs } from '../timeframes'
+import { isCustomTf, tfMs } from '../timeframes'
 
 /** Fungsi murni timer candle (T9-4): waktu tutup bar, format hitung mundur, skew jam server. */
 
@@ -8,15 +8,19 @@ const DAY = 86_400_000
 export const SKEW_LIMIT_MS = 60_000
 export const STALE_AFTER_MS = 2 * MIN   // lewat batas ini sejak tutup bar → pasar dianggap tutup/tanpa tick
 
-/** Waktu tutup bar (UTC ms) dari waktu buka bar. */
-export function barCloseMs(barStart: number, tf: Tf): number {
+/** Waktu tutup bar (UTC ms) dari waktu buka bar. `offsetMs` = jam broker − UTC: TF intraday kustom (M45, H5, ...)
+ *  berakhir paling lambat di awal hari broker berikutnya, jadi kotak terakhir hari bisa lebih pendek dari durasinya. */
+export function barCloseMs(barStart: number, tf: Tf, offsetMs = 0): number {
   if (tf === 'D1') return barStart + DAY
   if (tf === 'W1') return barStart + 7 * DAY
   if (tf === 'MN1') {
     const d = new Date(barStart)
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)
   }
-  return barStart + tfMs(tf)
+  const nominal = barStart + tfMs(tf)
+  if (!isCustomTf(tf) || tfMs(tf) >= DAY) return nominal
+  const local = barStart + offsetMs
+  return Math.min(nominal, (Math.floor(local / DAY) + 1) * DAY - offsetMs)
 }
 
 const p2 = (n: number) => String(n).padStart(2, '0')

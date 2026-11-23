@@ -189,6 +189,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
             if (type === 'init') setDataReady((n) => n + 1)
           } else if (type === 'init') {
             const r = await api.candles(accountId, symbol, tf, 1000)
+            if (typeof r.offset_s === 'number') brokerOffsetMs.current = r.offset_s * 1000
             callback(r.bars.map(toK), { forward: r.bars.length > 0, backward: false })
             setDataReady((n) => n + 1)  // garis trading butuh bar terakhir sebagai titik waktu
           } else if (type === 'forward' && timestamp != null) {
@@ -350,6 +351,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
 
   // timer candle: skew jam server dari quote live (hanya akun/simbol aktif)
   const skewRef = useRef<number | null>(null)
+  const brokerOffsetMs = useRef(0)
   useEffect(() => {
     skewRef.current = null
     return live.subscribeQuotes(accountId, symbol, (q) => { skewRef.current = updateSkew(skewRef.current, q.time_ms - Date.now()) })
@@ -364,7 +366,7 @@ export function LiveChart({ accountId, symbol, digits, tf, chartType, indicators
         const skew = skewRef.current
         if (!candleTimer || replayRef.current || skew === null) return ''
         const now = Date.now() + skew
-        const close = barCloseMs(data.timestamp, tf)
+        const close = barCloseMs(data.timestamp, tf, brokerOffsetMs.current)
         if (now > close + STALE_AFTER_MS) return ''
         return formatCountdown(close - now, tf) ?? ''
       },

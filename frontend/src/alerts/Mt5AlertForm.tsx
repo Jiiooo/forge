@@ -6,7 +6,7 @@ import { Mt5Picker } from './Mt5Picker'
 import { defaultInputs, normalizeInputs, specOf, SPECS } from '../indicators/mt5/specs'
 import type { IndicatorInstance, IndicatorSpec, Inputs, InputValue } from '../indicators/mt5/types'
 import { TfSelect } from '../components/TfSelect'
-import { TIMEFRAMES } from '../timeframes'
+import { isTf } from '../timeframes'
 import { colorName, MAX_MESSAGE, mt5BufferText } from './alertLines'
 import { Button } from '../components/Button'
 
@@ -77,8 +77,10 @@ export function buildMt5Ref(d: Mt5Draft, instances: IndicatorInstance[]): { ref?
   return { ref: base, error: null }
 }
 
-export function Mt5AlertForm({ accountId, symbol, chartTf, instance, instances, onClose, onCreated }: {
+export function Mt5AlertForm({ accountId, symbol, chartTf, customTfs, instance, instances, onClose, onCreated }: {
   accountId: string; symbol: string; chartTf: string
+  /** TF buatan sendiri (dari favorit) yang ditawarkan di pilihan timeframe */
+  customTfs?: readonly string[]
   /** terisi = jalan dari chart: tipe dan input terkunci */
   instance?: IndicatorInstance
   /** instance MT5 yang aktif di chart (untuk pembanding lintas indikator) */
@@ -89,7 +91,7 @@ export function Mt5AlertForm({ accountId, symbol, chartTf, instance, instances, 
   const init = (instance && specOf(instance.type)) || SPECS.find((s) => s.type === 'MT5_RSI') || SPECS[0]
   const [type, setType] = useState(init.type)
   const [inputs, setInputs] = useState<Inputs>(instance ? normalizeInputs(init, instance.inputs) : defaultInputs(init))
-  const [tf, setTf] = useState<string>(TIMEFRAMES.includes(chartTf) ? chartTf : 'H1')
+  const [tf, setTf] = useState<string>(isTf(chartTf) ? chartTf : 'H1')
   const [buffer, setBuffer] = useState(valueBuffers(init)[0].key)
   const [op, setOp] = useState<Mt5AlertOp>('cross_value')
   const [cond, setCond] = useState<AlertCond>('cross')
@@ -154,7 +156,7 @@ export function Mt5AlertForm({ accountId, symbol, chartTf, instance, instances, 
           <Mt5Picker type={type} spec={spec} inputs={inputs} ariaLabel="Indikator alert" onType={pickType} onInput={setInput} />
         )}
       <label>Timeframe
-        <TfSelect value={tf} ariaLabel="Timeframe indikator" onChange={setTf} />
+        <TfSelect value={tf} ariaLabel="Timeframe indikator" onChange={setTf} extra={[chartTf, ...(customTfs ?? [])]} />
       </label>
       <label>Kondisi
         <select value={effOp} aria-label="Jenis kondisi" onChange={(e) => setOp(e.target.value as Mt5AlertOp)}>

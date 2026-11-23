@@ -143,3 +143,30 @@ def test_listener_exception_does_not_break_others():
     r.h.listeners.insert(0, lambda k, why: 1 / 0)
     r.h.set_history(KEY, mk(4))
     assert r.events == [(KEY, "load")]
+
+
+def test_t17_3_tf_kustom_kotak_terakhir_hari_tidak_dianggap_celah():
+    """M45: kotak terakhir hari (23:15, hanya 45 mnt) lalu kotak hari baru 00:00 = 45 mnt; kotak pendek
+    (mis. M50: 23:20 lalu 00:00 = 40 mnt) juga bukan celah. Bar diterima apa adanya (tanpa penggabungan ganda)."""
+    key = ("ex1", "XAUUSD", "M50")
+    day = 86_400_000
+    m = 60_000
+    r = Rig(limit=40)
+    bars = [{"t": i * 50 * m, "o": 1, "h": 2, "l": 0, "c": 1, "v": 1} for i in range(28)]   # sampai 22:30
+    bars.append({"t": 28 * 50 * m + 0, "o": 1, "h": 2, "l": 0, "c": 1, "v": 1})              # 23:20 (kotak pendek)
+    r.h.set_history(key, bars)
+    r.events.clear()
+    nxt = {"account_id": "ex1", "symbol": "XAUUSD", "tf": "M50", "t": day, "o": 1, "h": 1, "l": 1, "c": 1, "v": 1}
+    r.h.on_bar(nxt)
+    assert key in r.h.hist and r.h.hist[key]["cur"]["t"] == day     # tidak dibuang sebagai celah
+    assert r.events == [(key, "bar")]
+    assert len(r.h.hist[key]["bars"]) == 29                         # bar lama utuh, tidak digabung lagi
+
+
+def test_t17_3_tf_kustom_celah_nyata_tetap_muat_ulang():
+    key = ("ex1", "XAUUSD", "M45")
+    r = Rig(limit=10)
+    r.h.set_history(key, [{"t": i * 45 * 60_000, "o": 1, "h": 1, "l": 1, "c": 1, "v": 1} for i in range(3)])
+    r.h.on_bar({"account_id": "ex1", "symbol": "XAUUSD", "tf": "M45", "t": 10 * 45 * 60_000,
+                "o": 1, "h": 1, "l": 1, "c": 1, "v": 1})
+    assert key not in r.h.hist
