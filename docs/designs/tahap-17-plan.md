@@ -1,6 +1,6 @@
 # Tahap 17: Timeframe lengkap
 
-Status: DRAFT, menunggu persetujuan pengguna (2026-11-23)
+Status: DISETUJUI pengguna 2026-11-23. D1 = TF kustom juga di alert dan bot.
 Sumber: permintaan pengguna 2026-11-23: "buatkan rencana tambah timeframe lengkap".
 
 ## Keadaan sekarang
@@ -48,7 +48,7 @@ Contoh: M7, M45, H5, D2. Dibuat dengan menggabungkan candle TF resmi.
 - Tanpa order (tidak menyentuh kode order).
 
 ## Urutan
-T17-1 (21 TF resmi) → `/review` → T17-2 (TF kustom) → `/review` → QA → installer 0.18.0 → pasang di laptop pengguna.
+T17-1 (21 TF resmi) → `/review` → T17-2 (TF kustom: chart, replay, gambar) → `/review` → T17-3 (TF kustom di alert dan bot, `bar_history`) → `/review` → QA → installer 0.18.0 → pasang di laptop pengguna.
 
 ## Review rencana (Opus, gaya /plan-eng-review, 2026-11-23)
 - Risiko 1: daftar TF tersebar di 25 file, sehingga mudah ada yang terlewat. Mitigasi: satu sumber `shared/timeframes.json` + tes grep yang gagal bila ada literal daftar TF di luar modul itu.
