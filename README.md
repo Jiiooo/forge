@@ -8,7 +8,26 @@ Forge is a single-user, multi-account app. A FastAPI backend talks to local Meta
 
 ## Screenshots
 
-There are no screenshots yet. The real UI needs a running backend and an MT5 terminal, so it cannot be rendered in a plain `npm run dev` session, and the static prototype in [`mockup/`](mockup/) uses simulated data and a different chart engine. Screenshots will be added here once they can be captured from the real app.
+All screenshots are the real UI (React + KLineChart) running against the demo server described in [Demo mode](#demo-mode-no-mt5-needed): fake gateway, made-up prices and placeholder accounts. No broker data is shown.
+
+![Main chart with drawing tools, watchlist and order panel](docs/screenshots/chart.png)
+*Live chart with indicators, drawings (trend line, Fibonacci, long-position projection, rectangle, text), open positions with SL/TP lines, watchlist and the order panel.*
+
+![Order ticket with draft SL/TP lines on the chart](docs/screenshots/order-ticket.png)
+*Order ticket: typing SL/TP draws draft lines and a risk readout on the chart; pending orders are listed below.*
+
+![Server-side price alerts](docs/screenshots/alerts.png)
+*Server-side alerts, evaluated by the backend even when the browser is closed.*
+
+![Bar-by-bar replay with simulated trading](docs/screenshots/replay.png)
+*Replay: step through history bar by bar and practise entries with simulated orders.*
+
+![Dark theme with the drawings list](docs/screenshots/dark-theme.png)
+*Dark theme, with the object list for the active symbol.*
+
+| Phone: chart | Phone: order sheet |
+|---|---|
+| ![Phone layout, chart](docs/screenshots/mobile-chart.png) | ![Phone layout, order sheet](docs/screenshots/mobile-order.png) |
 
 ## Features
 
@@ -132,6 +151,26 @@ npm run dev      # Vite on http://127.0.0.1:5173, proxies /api to the backend on
 npm run build    # produces frontend/dist, which the backend serves
 npm test         # Vitest
 ```
+
+### Demo mode (no MT5 needed)
+
+`backend/scripts/demo_server.py` starts the real API with a **fake MT5 gateway** (the same `FakeMT5` the tests use, extended with moving prices, generated candles and a few sample positions/orders). It is **demo only**: it never touches a broker, uses placeholder accounts (`10000001`, `10000002`) and keeps its data in a throw-away folder. It works on Linux, macOS and Windows. This is how the screenshots above were produced.
+
+```bash
+cd backend
+pip install -e ".[dev]"                       # or any env with the backend dependencies
+cd ../frontend && npm ci && npm run build && cd ../backend
+
+python scripts/demo_server.py --password "choose-a-demo-password"   # http://127.0.0.1:8000
+```
+
+Optional, in a second terminal: open the page once and log in (this lets the fake broker clock be detected), then add a demo watchlist, drawings and alerts:
+
+```bash
+python scripts/demo_seed.py --password "choose-a-demo-password"
+```
+
+Pass `--data-dir <folder>` to keep the demo data, and `--port` to change the port. The server only binds to `127.0.0.1`.
 
 ### Configuration
 
